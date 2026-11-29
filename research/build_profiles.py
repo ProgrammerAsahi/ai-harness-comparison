@@ -17,10 +17,10 @@ ROOT=Path(__file__).resolve().parent.parent
 BASE=ROOT/'research/editorial-baseline'
 OUT=ROOT/'report'
 FIG=OUT/'figures/profiles'
-FIG.mkdir(parents=True, exist_ok=True)
 SHORT_NOTE='*简档：保留定位、总体结构和能力边界；上手命令、试用任务和模型路线不再随事实刷新维护，选型请参考[第 05 章的场景表](05-按场景选择组合.md)与[第 06 章的集中表](06-模型搭配与成本.md)。*'
 
 def diagram(key, name, p):
+    FIG.mkdir(parents=True, exist_ok=True)
     special=draw_special(key,name)
     if special:
         (FIG/(key+'.svg')).write_text(special)
@@ -134,24 +134,28 @@ def insert_authored(text,letter):
         text=text[:at]+'## '+key+' '+title+'\n\n'+body+'\n\n'+text[at:]
     return text
 
-counts=[]
-for file in sorted(BASE.glob('03*.md')):
-    text=read_baseline(file);focus_here=[]
-    if file.name.startswith('03D'):
-        text=re.sub(r'### Aider 为什么仍值得读[\s\S]*?(?=## 另外三种)',profile_expansions_d.HISTORY_BASE+'\n\n',text)
-    text=insert_authored(text,file.name[2])
-    def replace(m):
-        key,title,body=m[1],m[2],m[3]
-        if key not in PROFILES:return m[0]
-        result=assemble(key,title,body)
-        if is_focus(key):focus_here.append(key+' '+title.split('：')[0])
-        counts.append({'id':key,'tier':'focus' if is_focus(key) else 'short','chinese_characters':len(re.findall('[\u4e00-\u9fff]',result))})
-        return result
-    text=re.sub(r'^## ([ABCDH]\d{2}) (.+)\n([\s\S]*?)(?=^## |\Z)',replace,text,flags=re.M)
-    group=('本组的重点档案是 '+'、'.join(focus_here)+'，其余为简档。') if focus_here else '本组均为简档。'
-    note='\n\n**档案读法：** 工具档案分两层。重点档案是作者自己日常使用、会持续复查的工具，按七个维度完整展开，包括下一层架构图、上手步骤、试用任务和模型路线；简档保留定位、总体结构和能力边界。分层只反映本报告的维护范围，不代表产品优劣或推荐强度。'+group+'代码块是命令或操作示例，不表示本报告已经运行全部工具。\n'
-    first=text.index('\n<a id="')
-    text=text[:first]+note+text[first:]
-    (OUT/file.name).write_text(text)
-(ROOT/'research/profile-coverage.json').write_text(json.dumps(counts,ensure_ascii=False,indent=2))
-print(json.dumps({'expanded':len(counts),'min_characters':min(x['chinese_characters'] for x in counts),'max_characters':max(x['chinese_characters'] for x in counts)},ensure_ascii=False))
+def main():
+    counts=[]
+    for file in sorted(BASE.glob('03*.md')):
+        text=read_baseline(file);focus_here=[]
+        if file.name.startswith('03D'):
+            text=re.sub(r'### Aider 为什么仍值得读[\s\S]*?(?=## 另外三种)',profile_expansions_d.HISTORY_BASE+'\n\n',text)
+        text=insert_authored(text,file.name[2])
+        def replace(m):
+            key,title,body=m[1],m[2],m[3]
+            if key not in PROFILES:return m[0]
+            result=assemble(key,title,body)
+            if is_focus(key):focus_here.append(key+' '+title.split('：')[0])
+            counts.append({'id':key,'tier':'focus' if is_focus(key) else 'short','chinese_characters':len(re.findall('[\u4e00-\u9fff]',result))})
+            return result
+        text=re.sub(r'^## ([ABCDH]\d{2}) (.+)\n([\s\S]*?)(?=^## |\Z)',replace,text,flags=re.M)
+        group=('本组的重点档案是 '+'、'.join(focus_here)+'，其余为简档。') if focus_here else '本组均为简档。'
+        note='\n\n**档案读法：** 工具档案分两层。重点档案是作者自己日常使用、会持续复查的工具，按七个维度完整展开，包括下一层架构图、上手步骤、试用任务和模型路线；简档保留定位、总体结构和能力边界。分层只反映本报告的维护范围，不代表产品优劣或推荐强度。'+group+'代码块是命令或操作示例，不表示本报告已经运行全部工具。\n'
+        first=text.index('\n<a id="')
+        text=text[:first]+note+text[first:]
+        (OUT/file.name).write_text(text)
+    (ROOT/'research/profile-coverage.json').write_text(json.dumps(counts,ensure_ascii=False,indent=2))
+    print(json.dumps({'expanded':len(counts),'min_characters':min(x['chinese_characters'] for x in counts),'max_characters':max(x['chinese_characters'] for x in counts)},ensure_ascii=False))
+
+if __name__=='__main__':
+    main()
