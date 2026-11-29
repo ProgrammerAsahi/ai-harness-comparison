@@ -3,18 +3,15 @@ import pathlib,json,csv,datetime,sys
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 R=ROOT/'research'
 snapshot=R/'repository-snapshot.json'
-rows=json.loads(snapshot.read_text()) if snapshot.exists() else []
-if '--refresh-local-snapshot' in sys.argv:
+
+def refresh_snapshot_rows(rows,repos_dir):
  updated={row['id']:row for row in rows}
- for p in sorted((R/'repos').glob('*')):
+ for p in sorted(repos_dir.glob('*')):
   if not all((p/f).exists() for f in ['manifest.json','metadata.json','tree.json']):continue
   m=json.loads((p/'manifest.json').read_text());a=json.loads((p/'metadata.json').read_text())
   updated[p.name]={'id':p.name,'repository':m['repo'],'sha':m['sha'],'retrieved_at':m['retrieved_at'],'stars':a['stargazers_count'],'pushed_at':a['pushed_at'],'archived':a['archived'],'license_metadata':(a.get('license') or {}).get('spdx_id','unknown'),'inventory_files':len(json.loads((p/'tree.json').read_text())),'captured_files':len(m['files']),'url':'https://github.com/'+m['repo']}
- rows=sorted(updated.values(),key=lambda row:row['id'])
-if not rows:raise SystemExit('Missing repository-snapshot.json; collect and explicitly refresh the source snapshot first.')
-with (R/'repository-snapshot.csv').open('w') as f:
- w=csv.DictWriter(f,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
-(R/'repository-snapshot.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+ return sorted(updated.values(),key=lambda row:row['id'])
+
 catalog=[
 ('A01','Claude Code','claude-code','模型原生代理；商业核心未完整公开'),('A02','Codex','codex','公开 Rust 核心＋不同产品入口'),('A03','Gemini CLI','gemini-cli','Gemini 原生终端代理；个人免费与 AI Pro／Ultra 用户已转向 Antigravity CLI'),('A04','Qwen Code','qwen-code','Qwen 原生＋多协议'),('A05','Kimi Code','kimi-code','当前 TypeScript 核心，区别于旧 kimi-cli'),('A06','MiMo Code','mimo-code','模型特定工具与任务状态'),('A07','DeepSeek Harness','deepseek-harness','开发者预览；插件化执行核心'),('A08','OpenCode','opencode','多模型、多入口的开放代理'),('A09','Pi','pi','可扩展核心；默认无内置权限系统'),('A10','Cline','cline','扩展／CLI／SDK；团队能力按入口区分'),('A11','Kilo Code','kilo','核心是 Kilo CLI（OpenCode 分叉），扩展是它的客户端；2026-07 被 Anaconda 收购'),('A12','Goose','goose','工具扩展中心；仓库已迁移'),('A13','Crush','crush','Go 实现的终端代理；FSL 源码可见许可'),('A14','Mistral Vibe','vibe','Mistral 官方代理；厂商生态补充'),('A15','OpenHands','openhands','主仓库为 Canvas，执行 SDK 另列'),('A16','Grok Build','grok-build','公开 Rust 运行时；内部大仓同步'),
 ('A17','Step Code','step-code','Pi 派生、Step 原生；新项目成熟度与用户规模待验证'),
@@ -25,13 +22,6 @@ catalog=[
 ('C01','Hermes Agent','hermes','会话检索、记忆、Skills 与自动化'),('C02','OpenClaw','openclaw','Gateway、渠道、设备与持续服务'),('C03','Agent Zero','agent-zero','通用计算环境与上下级代理'),('C04','Chatbox AI','chatbox','聊天＋工作模式；商业与社区版区分'),('C05','Cherry Studio','cherry-studio','桌面工作台＋Claude Code／Pi 代理驱动'),('C06','Open WebUI','open-webui','自托管门户、知识与可选执行能力'),('C07','LibreChat','librechat','共享对话产品＋Agent Builder'),('C08','LobeHub','lobehub','有状态的 Agent 与协作工作台'),('C09','AnythingLLM','anythingllm','资料工作空间、检索与 Flow'),
 ('C10','NanoClaw','nanoclaw','容器隔离的常驻助理；凭据经网关注入'),
 ('D01','Dify','dify','相邻：AI 应用与工作流'),('D02','n8n','n8n','相邻：业务自动化与 Agent 节点'),('D03','mini-SWE-agent','mini-swe-agent','相邻：研究与评测'),('D04','SWE-agent','swe-agent','转移重点：官方建议新用 mini'),('D05','Oh My OpenAgent／OmO','oh-my-openagent','相邻：编排体系，独立 omo 命令与 OpenCode 插件版；SUL-1.0 许可，限内部或非商业使用')]
-byid={x['id']:x for x in rows}
-status_file=R/'repository-status.json'
-status=json.loads(status_file.read_text()) if status_file.exists() else None
-if status:
- for s in status['repositories']:
-  byid[s['id']]={**byid[s['id']],'url':s['url'],'stars':s['stars'],'pushed_at':s['pushed_at'],'archived':s['archived'],'retrieved_at':status['retrieved_at']}
-STATUS_DATE=(status or {'retrieved_at':rows[0]['retrieved_at']})['retrieved_at'][:10]
 paths={'A':'03A-终端与开放编程代理.md','B':'03B-编辑器与托管工作台.md','C':'03C-个人助理与知识工作台.md','D':'03D-相邻路线与维护观察.md'}
 head='''# 02｜全景清单：哪些值得纳入，哪些需要保留判断
 
@@ -53,21 +43,46 @@ head='''# 02｜全景清单：哪些值得纳入，哪些需要保留判断
 
 以下星数与活动按 GitHub 元数据核实于 STATUS_DATESTATUS_EXTRA，“近期”指核实日前九十天；源码分析仍基于各档案引用的固定提交快照。精确时间见[状态记录](../research/repository-status.json)与[快照记录](../research/repository-snapshot.json)。它们没有经过热度加权，也没有拿来计算产品质量总分。商业产品的“未核验”表示没有统一公开使用量证据，不等于用户少。每组详情链接内有对应编号。
 '''
-status_ids={s['id'] for s in (status or {'repositories':[]})['repositories']}
-late=[(code,name,byid[key]['retrieved_at'][:10]) for code,name,key,note in catalog if key in byid and status and key not in status_ids]
-STATUS_EXTRA=('（'+'、'.join(f'{code} {name}' for code,name,_ in late)+' 不在该次状态记录里，'+('是 '+late[0][2]+' 收录时' if len({d for *_,d in late})==1 else '是各自收录时')+'读取的数据）') if late else ''
-parts=[head.replace('STATUS_DATESTATUS_EXTRA',STATUS_DATE+STATUS_EXTRA)]
-for group,title in [('A','终端与开放编程代理'),('B','编辑器与托管工作台'),('C','个人助理与知识工作台'),('D','相邻路线与转移重点')]:
- parts.append(f'\n### {group}｜{title}\n\n[阅读本组详细档案]({paths[group]})\n\n| 编号 | 工具／产品家族 | 关注度与活动证据 | 定位与当前边界 |\n|---|---|---|---|\n')
- for code,name,key,note in catalog:
-  if not code.startswith(group):continue
-  if key in byid:
-   r=byid[key];url=r['url']
-   recent=(datetime.datetime.fromisoformat(r['retrieved_at'].replace('Z','+00:00'))-datetime.datetime.fromisoformat(r['pushed_at'].replace('Z','+00:00'))).days<=90
-   ev=f"{r['stars']:,} ★；"+('已归档' if r['archived'] else '近期有推送' if recent else '推送间隔较长')
-  else:url=key;ev='官方产品与文档；使用量未独立核验'
-  parts.append(f'| {code} | [{name}]({paths[group]}#{code.lower()}) | {ev}；[来源]({url}) | {note} |\n')
-parts.append('''
+def apply_status(rows,status):
+ byid={x['id']:x for x in rows}
+ if status:
+  for s in status['repositories']:
+   byid[s['id']]={**byid[s['id']],'url':s['url'],'stars':s['stars'],'pushed_at':s['pushed_at'],'archived':s['archived'],'retrieved_at':status['retrieved_at']}
+ return byid
+
+def status_date(rows,status):
+ return (status or {'retrieved_at':rows[0]['retrieved_at']})['retrieved_at'][:10]
+
+def status_extra(cat,byid,status):
+ status_ids={s['id'] for s in (status or {'repositories':[]})['repositories']}
+ late=[(code,name,byid[key]['retrieved_at'][:10]) for code,name,key,note in cat if key in byid and status and key not in status_ids]
+ return ('（'+'、'.join(f'{code} {name}' for code,name,_ in late)+' 不在该次状态记录里，'+('是 '+late[0][2]+' 收录时' if len({d for *_,d in late})==1 else '是各自收录时')+'读取的数据）') if late else ''
+
+def evidence_cell(row=None):
+ if row is None:return '官方产品与文档；使用量未独立核验'
+ recent=(datetime.datetime.fromisoformat(row['retrieved_at'].replace('Z','+00:00'))-datetime.datetime.fromisoformat(row['pushed_at'].replace('Z','+00:00'))).days<=90
+ return f"{row['stars']:,} ★；"+('已归档' if row['archived'] else '近期有推送' if recent else '推送间隔较长')
+
+def main(argv=None):
+ if argv is None:argv=sys.argv
+ rows=json.loads(snapshot.read_text()) if snapshot.exists() else []
+ if '--refresh-local-snapshot' in argv:
+  rows=refresh_snapshot_rows(rows,R/'repos')
+ if not rows:raise SystemExit('Missing repository-snapshot.json; collect and explicitly refresh the source snapshot first.')
+ with (R/'repository-snapshot.csv').open('w') as f:
+  w=csv.DictWriter(f,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
+ snapshot.write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+ status_file=R/'repository-status.json'
+ status=json.loads(status_file.read_text()) if status_file.exists() else None
+ byid=apply_status(rows,status)
+ parts=[head.replace('STATUS_DATESTATUS_EXTRA',status_date(rows,status)+status_extra(catalog,byid,status))]
+ for group,title in [('A','终端与开放编程代理'),('B','编辑器与托管工作台'),('C','个人助理与知识工作台'),('D','相邻路线与转移重点')]:
+  parts.append(f'\n### {group}｜{title}\n\n[阅读本组详细档案]({paths[group]})\n\n| 编号 | 工具／产品家族 | 关注度与活动证据 | 定位与当前边界 |\n|---|---|---|---|\n')
+  for code,name,key,note in catalog:
+   if not code.startswith(group):continue
+   url=byid[key]['url'] if key in byid else key
+   parts.append(f'| {code} | [{name}]({paths[group]}#{code.lower()}) | {evidence_cell(byid.get(key))}；[来源]({url}) | {note} |\n')
+ parts.append('''
 ## 2.3 维护观察与历史条目
 
 {{table:maintenance}}
@@ -104,6 +119,9 @@ parts.append('''
 
 因此，这份清单适合建立主流选型地图和找到下一步验证对象。若目标是采购、组织级迁移或完整安全审计，还需要针对短名单补充实际测试、合同／账户条件与部署检查。
 ''')
-(ROOT/'report/02-全景清单.md').write_text(''.join(parts))
-(R/'catalog.json').write_text(json.dumps([{'id':a,'name':b,'source':c,'note':d,'chapter':paths[a[0]]} for a,b,c,d in catalog],ensure_ascii=False,indent=2))
-print('repositories',len(rows),'catalog',len(catalog))
+ (ROOT/'report/02-全景清单.md').write_text(''.join(parts))
+ (R/'catalog.json').write_text(json.dumps([{'id':a,'name':b,'source':c,'note':d,'chapter':paths[a[0]]} for a,b,c,d in catalog],ensure_ascii=False,indent=2))
+ print('repositories',len(rows),'catalog',len(catalog))
+
+if __name__ == "__main__":
+ main()
