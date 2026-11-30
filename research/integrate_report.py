@@ -2,13 +2,8 @@
 """Integrate all tools into generic comparison chapters, without editorial-addition banners."""
 from pathlib import Path
 import re
-from editorial import read_baseline
-ROOT=Path(__file__).resolve().parent.parent
-BASE=ROOT/'research/editorial-baseline'; OUT=ROOT/'report'
-# The quick-selection page is hand-written; copy it so resolve_volatile never edits the source.
-(OUT/'00-五分钟选型.md').write_text((ROOT/'research/quick-start.md').read_text())
 
-architecture=r'''## 4.12 同源核心、不同产品：怎样判断继承了什么，又改变了什么
+ARCHITECTURE = r'''## 4.12 同源核心、不同产品：怎样判断继承了什么，又改变了什么
 
 软件可以沿用同一套执行核心，再在账户、模型、权限、任务控制和交付上作出不同选择。源码血缘有助于解释结构相似，却不能直接预测当前体验。比较时先看不变的底座，再看产品层改变了哪些默认行为，最后看实际发行包启用了什么。
 
@@ -43,30 +38,15 @@ architecture=r'''## 4.12 同源核心、不同产品：怎样判断继承了什�
 
 更大的模型窗口与更完善的状态管理也不是互相替代。窗口解决本轮能装多少内容，检索决定装哪些，摘要帮助交接，检查点保存进度。它们配合得好，才能减少重读与遗漏；只扩大窗口可能增加重复输入，只积极压缩又可能丢掉重要条件。最终应比较同一成果需要的总调用、返工和人工检查。
 '''
-p=OUT/'04-架构分类与取舍.md';t=read_baseline(BASE/p.name);t=t[:t.index('## 4.12')]+architecture;p.write_text(t)
 
-p=OUT/'05-按场景选择组合.md';t=read_baseline(BASE/p.name);t=t[:t.index('## 5.7')]
-changes={
+SCENARIO_CHANGES = {
 '| 03 中型功能，涉及 API、界面和测试 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra／Sol |':'| 03 中型功能，涉及 API、界面和测试 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra／Sol；Step Code＋Step-5-Preview |',
 '| 09 只有截图，要还原网页 | Codex＋支持图像的当前 GPT | Antigravity＋Gemini 3.1 Pro |':'| 09 截图还原网页、静态原型或交互报告 | Codex＋支持图像的当前 GPT | Antigravity＋Gemini Pro；Step Code＋Step-5-Preview＋所需浏览器／静态发布工具 |',
 '| 13 单元测试与回归测试补齐 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra |':'| 13 单元测试与回归测试补齐 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra；Step Code＋可用 Flash／旗舰作成本对照 |',
 '| 28 深度行业／竞品研究 | Hermes＋强工具模型＋搜索工具 |':'| 28 深度行业／竞品研究 | Hermes＋已适配强工具模型（含可用 Step-5-Preview 路线）＋搜索工具 |',
 '| 30 技术文档随代码更新 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra |':'| 30 技术文档随代码更新 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra；Step Code＋Step-5-Preview |'}
-for a,b in changes.items():
-    assert a in t,a;t=t.replace(a,b)
-for a,b in [('Codex＋Terra／Sol','Codex＋{{m:openai.daily}}'),('Cline＋Sonnet 5','Cline＋目录内的 Claude Sonnet'),
-    ('Kiro＋Sonnet 5／GPT-5.6 Sol','Kiro＋Auto 或目录内的 Sonnet／GPT 日常档'),('Chatbox Chat＋Sonnet 5','Chatbox Chat＋{{m:anthropic.daily}}'),
-    ('Claude Code＋Sonnet 5','Claude Code＋{{m:anthropic.daily}}'),('GPT-5.6 Luna／Terra','{{m:openai.light}}／{{m:openai.daily}}'),
-    ('GPT-6 Astra／Sol','{{m:openai.flagship}}／{{m:openai.daily}}'),('GPT-5.6 Terra／Sol','{{m:openai.daily}}'),
-    ('GPT-5.6 Terra','{{m:openai.daily}}'),('GPT-5.6 Sol','{{m:openai.daily}}'),('GPT-6 Astra','{{m:openai.flagship}}'),
-    ('Gemini 3.8 Flash／3.1 Pro','{{m:google.fast}}／{{m:google.pro}}'),('Gemini 3.8 Flash／Pro','{{m:google.fast}}／可用 Pro'),
-    ('Step-5-Preview','{{m:step.flagship}}')]:
-    assert a in t,a;t=t.replace(a,b)
-assert not re.search(r'Sonnet 5|GPT-5\.6|GPT-6 |Gemini 3',t)
-t=t.replace('\n## 5.1 ','\n表中的具体型号取自[第 06 章的集中表](06-模型搭配与成本.md)，核实于 {{date:facts}}；型号更新时只改那张表。\n\n## 5.1 ',1)
-t=t.replace('原生工具循环省配置；先定接口','原生组合是试用起点，非实测胜负；先定接口')
-t=t.replace('模型看图只是起点，还要浏览器检查、字体和响应式调整','看图、页面验证和发布是三步；静态托管不包含应用后端与数据库')
-t+='''## 5.7 同一任务怎样在两个候选之间决定
+
+SCENARIO_GUIDANCE = '''## 5.7 同一任务怎样在两个候选之间决定
 
 先把候选缩到两三组，再选择一个真正影响工作的区别来验证。每轮保持其余条件稳定，逐项调整模型、工具、资料或环境，便于解释结果变化。
 
@@ -83,26 +63,14 @@ t+='''## 5.7 同一任务怎样在两个候选之间决定
 
 小说依然需要文风小样，严格离线依然需要正式权重与全链路本地部署，组织场景依然需要身份与权限。任何新旗舰都只是模型层的一个候选，不会自动补齐这些条件。
 '''
-p.write_text(t)
 
-# Models are compared by a shared set of questions; specifications and billing
-# examples are embedded in the relevant topic rather than a vendor supplement.
-p=OUT/'06-模型搭配与成本.md';t=read_baseline(BASE/p.name);t=t[:t.index('## 6.8')]
-t=re.sub(r'模型目录变化很快。原有型号依据 .*?这些型号用于说明当前候选，不是永久有效的安装清单。','模型目录变化很快。本报告把型号、价格、套餐和维护状态集中在少数几张标有核实日期的表里：型号见 6.2，价格与套餐见 6.5，维护状态见[第 02 章](02-全景清单.md)。其他章节和工具档案引用的具体型号都取自这些表；实际配置时，再按自己的账户、地区和入口核对。',t)
-t=t.replace('详见 6.8','按本章规格、协议与成本核对')
-row='| 选型推断 | 根据任务、工具与上下文特征提出 | 必须以自己的任务验证，不能冒充实测结论 |\n'
-assert t.count(row)==1 and t.count('## 6.1 三种搭配证据，强度不同')==1
-t=t.replace(row,row+'| 私有题库运行记录 | 作者在自建私有题库上用固定配置运行的汇总结果 | 只说明那批题、那组配置下的表现；题目与日志不公开，外部无法复核，不作跨产品排名 |\n')
-t=t.replace('## 6.1 三种搭配证据，强度不同','## 6.1 四种搭配证据，强度不同')
-t=re.sub(r'^\| 家族与已核实的当前例子.*?\n\n来源：\[OpenAI\].*?\n',lambda m:'{{table:model-families}}\n',t,count=1,flags=re.M|re.S)
-assert '{{table:model-families}}' in t
-open_weights='''**开放状态要按型号核对。** 有官方权重和模型卡的候选，与仅提供云端服务或仍在计划开放的型号不能混为一类。以 Step-5-Preview 为例：官方在 Hugging Face 公开了 FP8 与 BF16 两套权重，截至 {{date:facts}} 读取时无需申请即可访问，另有 NVFP4 版本和 ModelScope 镜像；模型许可为 StepFun Model License 1.0，对商业使用设有条件。这与 Step Code 等 Harness 的 MIT 许可是两回事，Harness 的许可不会转移给它调用的模型。第三方同名上传不能代替官方仓库。本报告只读取了仓库元数据和许可文本，没有下载或运行这些权重。[FP8 权重](https://huggingface.co/stepfun-ai/Step-5-Preview)、[BF16 权重](https://huggingface.co/stepfun-ai/Step-5-Preview-BF16)、[许可文本](https://huggingface.co/stepfun-ai/Step-5-Preview/raw/main/LICENSE.txt)
+OPEN_WEIGHTS = '''**开放状态要按型号核对。** 有官方权重和模型卡的候选，与仅提供云端服务或仍在计划开放的型号不能混为一类。以 Step-5-Preview 为例：官方在 Hugging Face 公开了 FP8 与 BF16 两套权重，截至 {{date:facts}} 读取时无需申请即可访问，另有 NVFP4 版本和 ModelScope 镜像；模型许可为 StepFun Model License 1.0，对商业使用设有条件。这与 Step Code 等 Harness 的 MIT 许可是两回事，Harness 的许可不会转移给它调用的模型。第三方同名上传不能代替官方仓库。本报告只读取了仓库元数据和许可文本，没有下载或运行这些权重。[FP8 权重](https://huggingface.co/stepfun-ai/Step-5-Preview)、[BF16 权重](https://huggingface.co/stepfun-ai/Step-5-Preview-BF16)、[许可文本](https://huggingface.co/stepfun-ai/Step-5-Preview/raw/main/LICENSE.txt)
 
 大型 MoE 尤其不能只按活跃参数买硬件。例如 Step-5-Preview 公布约 600B 总参数、每 Token 激活 27B；全部参数按 16 bit 保存的理论原始权重约 1.2 TB，理想化 4 bit 约 300 GB，还没有算额外数据和上下文缓存。官方 BF16 文件合计约 1.2 TB，FP8 文件约 650 GB，与算术估计一致。它与几十 B 的本地候选是不同的容量级别；这些数字只说明存储量级，不是部署承诺。[参数来源](https://www.stepfun.com/step-5-preview)、[BF16 文件清单](https://huggingface.co/stepfun-ai/Step-5-Preview-BF16/raw/main/model.safetensors.index.json)
 
 '''
-t=t.replace('## 6.5 成本要按',open_weights+'## 6.5 成本要按')
-billing='''### 把标价换算成任务费用
+
+BILLING = '''### 把标价换算成任务费用
 
 按量服务至少分未缓存输入、缓存命中输入和输出三项；订阅的 Credits 则可能另有换算规则。不同地区分别采用当地公布的价格、币种与计费规则。下面用公开价目提供一个可复算示例，**用量是演算假设，不是实测任务**，也不是跨厂商价格排名。
 
@@ -125,8 +93,8 @@ billing='''### 把标价换算成任务费用
 上述不同形态的来源与入口边界见 [Cursor 模型](https://cursor.com/docs/models)、[Amp 档位](https://ampcode.com/docs/markdown/models-and-subagents)、[Replit 预算](https://docs.replit.com/billing/managing-spend.md)、[Qoder 自定义模型](https://docs.qoder.com/qoder/custom-models.md)、[Factory BYOK](https://docs.factory.com/model-independence/byok.md)。模型服务与网页托管、远程工作机、发布服务又可能分开收费，最终应画出整套方案的账单路径。
 
 '''
-t=t.replace('## 6.6 订阅',billing+'## 6.6 订阅')
-t+='''## 6.8 从规格表到可用能力：用同一套问题读所有模型
+
+MODEL_GUIDANCE = '''## 6.8 从规格表到可用能力：用同一套问题读所有模型
 
 型号不同，真正要核对的问题相同。先区分模型本身、服务端点、Harness 适配和当前账户这四层。任何一层不支持，宣传页上的能力都未必能进入你的任务。
 
@@ -198,9 +166,8 @@ print(reply.choices[0].message.content)
 
 同理，mini-SWE-agent 的基准主张、IDE 厂商的任务分数和模型厂商的发布图，都需要还原为模型、工具、环境与预算组合。读者真正要选的是日常可用系统，应再用第七章的任务集验证结果、成本和人工负担。[mini 项目说明](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/README.md)、[试用与验收](07-试用迁移与验收.md)
 '''
-p.write_text(t)
 
-p=OUT/'07-试用迁移与验收.md';t=read_baseline(BASE/p.name);t=t[:t.index('## 7.8')]+'''## 7.8 按能力选验收项：同一张卡适用于不同产品
+ACCEPTANCE_GUIDANCE = '''## 7.8 按能力选验收项：同一张卡适用于不同产品
 
 下表提供待执行的试用方案，本报告未运行这些测试。按自己的需求和候选实际提供的能力选取检查项即可。
 
@@ -220,13 +187,9 @@ p=OUT/'07-试用迁移与验收.md';t=read_baseline(BASE/p.name);t=t[:t.index('#
 | 交付与迁出 | 打开文件、检查 PR 或测试发布样例，再导出配置 | 产物可用，退出方案清楚，托管范围符合需求 | Replit、StepPage、Copilot、桌面工作台 |
 
 公平比较有两条路线：研究模型时尽量固定 Harness、工具和材料；研究完整产品时允许各自使用原生组合，但同时记录费用、环境和人工介入。比如在同一 OpenCode 中比较 Claude 与 Step，回答的是模型适配问题；比较 Claude Code、Step Code 与 Codex 的原生组合，回答的是整套产品是否适合工作。两类结果应分开保存。
-''';p.write_text(t)
+'''
 
-# README is maintained directly for public readers; only report chapters are generated.
-p=OUT/'01-从零理解.md';t=read_baseline(BASE/p.name);t=re.sub(r'> 本报告原始观察截面.*?\n','> 建议先读本章，再看工具地图；已经有使用经验的读者，可以直接查工具档案和场景推荐。资料的采集时间与版本见参考索引。\n',t)
-t=t.replace('增补条目中还会用到以下几个词：','任务控制、部署与资料处理还会用到以下词语：')
-t=t.replace('| JSON Schema | 为数据规定字段、类型和格式的结构说明 | 格式合规不代表字段里的事实正确 |\n','')
-extra_terms='''| Turn / Step / Run | 一次交互轮次／一次模型与工具步骤／一段被宿主管理的运行 | 一轮可有多个步骤；文字停止、工具结束与整段运行结束不是一回事 |
+EXTRA_TERMS = '''| Turn / Step / Run | 一次交互轮次／一次模型与工具步骤／一段被宿主管理的运行 | 一轮可有多个步骤；文字停止、工具结束与整段运行结束不是一回事 |
 | Host / Core / Coordinator | 宿主／核心执行逻辑／协调器 | 分别可负责承载会话、推进任务、安排交接，实际边界要看具体工具 |
 | State Machine / 状态机 | 用有限状态和转换规则管理过程 | 清楚区分排队、等待批准、执行、取消与完成，便于判断当前进度 |
 | Event Bus / 事件总线 | 模块之间发布和接收事件的通信机制 | 实时通知不一定已经写入可恢复的日志 |
@@ -253,33 +216,129 @@ extra_terms='''| Turn / Step / Run | 一次交互轮次／一次模型与工具�
 | Work / Mission / Quest | 不同产品给工作模式、成组任务或目标执行起的名称 | 不能凭同类营销词推断它们使用同一种调度和恢复机制；其中有的名字已经改动，如 Qoder 的 Quest 窗口已退役，TRAE Work 已并入新 TRAE 的 Agent Mode |
 | k / M / B，bit / GB / TB | 千／百万／十亿；数字位数与存储容量单位 | 600B 参数约六千亿；Token 数、参数量与文件大小不能混用 |
 '''
-# Append rows without a blank line: a blank line ends the Markdown table.
-glossary_end='\n\n## 一次任务究竟经过哪些地方'
-assert t.count(glossary_end)==1, 'Expected a single glossary insertion boundary'
-t=t.replace(glossary_end,'\n'+extra_terms+'\n## 一次任务究竟经过哪些地方')
-p.write_text(t)
-p=OUT/'08-方法与参考资料.md';t=read_baseline(BASE/p.name);t=t.replace('原始研究以 **2026 年 9 月 22 日** 的公开材料为时间截面，先做','本报告先做')
-t=re.sub(r'\*\*9 月 23 日增补：\*\*[\s\S]*?\n\n','工具档案分两层。作者自己日常使用的 6 个工具是重点档案，按七个维度完整展开，配有责任分工图、下一层架构图、能力表、操作步骤、任务卡和模型路线；其余是简档，保留定位、总体结构图、能力表和资料依据。分层只反映维护范围，不代表产品优劣。可见源码和商业公开资料的证据深度不同，图示明确区分依据；文字长度不作为审计深度或产品质量的评分。\n\n',t)
-t=re.sub(r'Step 官方发布页的初始 HTML[\s\S]*?\n\n','动态页面可能需要读取实际呈现内容；网页、公开源码与发行二进制也可能不同步。报告按证据分别判断，不将抓到网页、找到源码或绘出概念图当作实际运行验证。各来源保留自己的采集时间，本报告没有将所有项目伪装成同一天全面重验。源码快照多数在 2026 年 9 月下旬采集，个别仓库后来补采；型号、价格、套餐和维护状态这类变化快的事实，在固定快照之外另做过几轮集中复查，最近一次核实于 {{date:facts}}。每轮的范围、读取的官方页面和内容哈希都记在 [fact-refresh-sources.json](../research/fact-refresh-sources.json)。\n\n',t)
-t=t.replace('Codex、OpenCode、Pi、Gemini、Qwen、Kimi、MiMo、DSH 等公开核心','Codex、OpenCode、Pi、Gemini、Qwen、Kimi、MiMo、DSH、Step 等公开核心')
-t=re.sub(r'^\| Step Code／Step-5-Preview.*?\n','',t,flags=re.M)
-t+='\n\n网页标题旁的标识用于识别工具，点击可查看官方来源。部分产品沿用厂商品牌或关联品牌，具体说明见[标识来源记录](../research/logo-sources.json)。标识保留原有权利，不代表厂商背书。重点档案的下一层架构图及局部放大图均有相邻证据；它们是针对关键路径的解释，不代表完整内部审计。\n'
-t=t.replace('51 个编号档案的产品分类与章节映射','54 个主要编号档案的产品分类与章节映射；另有 H01—H04 四份维护观察档案')
-t=t.replace('| `research/review-core*.txt`','| [profile-coverage.json](../research/profile-coverage.json) | 58 份档案的结构覆盖与篇幅记录 |\n| `research/review-core*.txt`')
-ext_row='| [external-references.csv](../research/external-references.csv) | 正文中全部外部链接的去重清单，包括手动添加的官方链接 |\n'
-assert t.count(ext_row)==1
-t=t.replace(ext_row,ext_row+'| [volatile-facts.json](../research/volatile-facts.json) | 型号、价格、套餐、维护状态与近期变化的集中表，正文通过占位符引用，并附核实日期 |\n'
- '| [fact-refresh-sources.json](../research/fact-refresh-sources.json) | 各轮易变事实复查读取的官方页面、读取时间与内容哈希，按轮次分组 |\n'
- '| [repository-status.json](../research/repository-status.json) | GitHub 当前星数、最近推送、归档与最新发行版；不改变上面的固定提交快照 |\n')
-for old,new in [('| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands |','| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Superset |'),('| Hermes、OpenClaw、Agent Zero |','| Hermes、OpenClaw、NanoClaw、Agent Zero |')]:
- assert t.count(old)==1,old
- t=t.replace(old,new)
-track='以及数据与日志实际流向。'
-assert t.count(track)==1
-t=t.replace(track,track+'近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI（迁移声明与订阅范围，见 [A03](03A-终端与开放编程代理.md#a03)）；Claude Code 默认改用由分类器审核的 auto 权限模式（默认权限变化，见 [A01](03A-终端与开放编程代理.md#a01)）；MiMo 先把 V2.5 旧型号 ID 路由到 V2.6、随后停用旧 ID，MiniMax 的旧型号停止接受新用户并排定退役日期（模型别名映射与型号退役，见[第 06 章](06-模型搭配与成本.md)与[第 02 章的近期产品变动表](02-全景清单.md)）。')
 
-row='| 本报告分析 | 架构取舍、潜在适用性、试用方案 | 没有做过的实测结果 |\n'
-assert t.count(row)==1 and t.count('## 8.2 来源分成四种，不混为一种结论')==1
-t=t.replace(row,row+'| 作者私有题库运行记录 | 那批题、那组配置下的汇总表现 | 跨产品排名、其他任务上的表现；题目与日志不公开，外部无法复核；本版正文尚未引用这类记录 |\n')
-t=t.replace('## 8.2 来源分成四种，不混为一种结论','## 8.2 来源分成五种，不混为一种结论')
-p.write_text(t)
+
+def integrate_chapter_00(t: str) -> str:
+    """Copy the hand-written quick-selection page without resolving placeholders."""
+    return t
+
+
+def integrate_chapter_04(t: str) -> str:
+    """Integrate chapter 04 from its source text without file I/O."""
+    t = t[:t.index('## 4.12')]+ARCHITECTURE
+    return t
+
+
+def integrate_chapter_05(t: str) -> str:
+    """Integrate chapter 05 from its source text without file I/O."""
+    t = t[:t.index('## 5.7')]
+    for a, b in SCENARIO_CHANGES.items():
+        assert a in t, a
+        t = t.replace(a, b)
+    for a, b in [('Codex＋Terra／Sol','Codex＋{{m:openai.daily}}'),('Cline＋Sonnet 5','Cline＋目录内的 Claude Sonnet'),
+        ('Kiro＋Sonnet 5／GPT-5.6 Sol','Kiro＋Auto 或目录内的 Sonnet／GPT 日常档'),('Chatbox Chat＋Sonnet 5','Chatbox Chat＋{{m:anthropic.daily}}'),
+        ('Claude Code＋Sonnet 5','Claude Code＋{{m:anthropic.daily}}'),('GPT-5.6 Luna／Terra','{{m:openai.light}}／{{m:openai.daily}}'),
+        ('GPT-6 Astra／Sol','{{m:openai.flagship}}／{{m:openai.daily}}'),('GPT-5.6 Terra／Sol','{{m:openai.daily}}'),
+        ('GPT-5.6 Terra','{{m:openai.daily}}'),('GPT-5.6 Sol','{{m:openai.daily}}'),('GPT-6 Astra','{{m:openai.flagship}}'),
+        ('Gemini 3.8 Flash／3.1 Pro','{{m:google.fast}}／{{m:google.pro}}'),('Gemini 3.8 Flash／Pro','{{m:google.fast}}／可用 Pro'),
+        ('Step-5-Preview','{{m:step.flagship}}')]:
+        assert a in t, a
+        t = t.replace(a, b)
+    assert not re.search(r'Sonnet 5|GPT-5\.6|GPT-6 |Gemini 3',t)
+    t = t.replace('\n## 5.1 ','\n表中的具体型号取自[第 06 章的集中表](06-模型搭配与成本.md)，核实于 {{date:facts}}；型号更新时只改那张表。\n\n## 5.1 ',1)
+    t = t.replace('原生工具循环省配置；先定接口','原生组合是试用起点，非实测胜负；先定接口')
+    t = t.replace('模型看图只是起点，还要浏览器检查、字体和响应式调整','看图、页面验证和发布是三步；静态托管不包含应用后端与数据库')
+    t += SCENARIO_GUIDANCE
+    return t
+
+
+def integrate_chapter_06(t: str) -> str:
+    """Integrate chapter 06 from its source text without file I/O."""
+    t = t[:t.index('## 6.8')]
+    t = re.sub(r'模型目录变化很快。原有型号依据 .*?这些型号用于说明当前候选，不是永久有效的安装清单。','模型目录变化很快。本报告把型号、价格、套餐和维护状态集中在少数几张标有核实日期的表里：型号见 6.2，价格与套餐见 6.5，维护状态见[第 02 章](02-全景清单.md)。其他章节和工具档案引用的具体型号都取自这些表；实际配置时，再按自己的账户、地区和入口核对。',t)
+    t = t.replace('详见 6.8','按本章规格、协议与成本核对')
+    row = '| 选型推断 | 根据任务、工具与上下文特征提出 | 必须以自己的任务验证，不能冒充实测结论 |\n'
+    assert t.count(row)==1 and t.count('## 6.1 三种搭配证据，强度不同')==1
+    t = t.replace(row,row+'| 私有题库运行记录 | 作者在自建私有题库上用固定配置运行的汇总结果 | 只说明那批题、那组配置下的表现；题目与日志不公开，外部无法复核，不作跨产品排名 |\n')
+    t = t.replace('## 6.1 三种搭配证据，强度不同','## 6.1 四种搭配证据，强度不同')
+    t = re.sub(r'^\| 家族与已核实的当前例子.*?\n\n来源：\[OpenAI\].*?\n',lambda m:'{{table:model-families}}\n',t,count=1,flags=re.M|re.S)
+    assert '{{table:model-families}}' in t
+    t = t.replace('## 6.5 成本要按',OPEN_WEIGHTS+'## 6.5 成本要按')
+    t = t.replace('## 6.6 订阅',BILLING+'## 6.6 订阅')
+    t += MODEL_GUIDANCE
+    return t
+
+
+def integrate_chapter_07(t: str) -> str:
+    """Integrate chapter 07 from its source text without file I/O."""
+    t = t[:t.index('## 7.8')]+ACCEPTANCE_GUIDANCE
+    return t
+
+
+def integrate_chapter_01(t: str) -> str:
+    """Integrate chapter 01 from its source text without file I/O."""
+    t = re.sub(r'> 本报告原始观察截面.*?\n','> 建议先读本章，再看工具地图；已经有使用经验的读者，可以直接查工具档案和场景推荐。资料的采集时间与版本见参考索引。\n',t)
+    t = t.replace('增补条目中还会用到以下几个词：','任务控制、部署与资料处理还会用到以下词语：')
+    t = t.replace('| JSON Schema | 为数据规定字段、类型和格式的结构说明 | 格式合规不代表字段里的事实正确 |\n','')
+    # Append rows without a blank line: a blank line ends the Markdown table.
+    glossary_end = '\n\n## 一次任务究竟经过哪些地方'
+    assert t.count(glossary_end)==1, 'Expected a single glossary insertion boundary'
+    t = t.replace(glossary_end,'\n'+EXTRA_TERMS+'\n## 一次任务究竟经过哪些地方')
+    return t
+
+
+def integrate_chapter_08(t: str) -> str:
+    """Integrate chapter 08 from its source text without file I/O."""
+    t = t.replace('原始研究以 **2026 年 9 月 22 日** 的公开材料为时间截面，先做','本报告先做')
+    t = re.sub(r'\*\*9 月 23 日增补：\*\*[\s\S]*?\n\n','工具档案分两层。作者自己日常使用的 6 个工具是重点档案，按七个维度完整展开，配有责任分工图、下一层架构图、能力表、操作步骤、任务卡和模型路线；其余是简档，保留定位、总体结构图、能力表和资料依据。分层只反映维护范围，不代表产品优劣。可见源码和商业公开资料的证据深度不同，图示明确区分依据；文字长度不作为审计深度或产品质量的评分。\n\n',t)
+    t = re.sub(r'Step 官方发布页的初始 HTML[\s\S]*?\n\n','动态页面可能需要读取实际呈现内容；网页、公开源码与发行二进制也可能不同步。报告按证据分别判断，不将抓到网页、找到源码或绘出概念图当作实际运行验证。各来源保留自己的采集时间，本报告没有将所有项目伪装成同一天全面重验。源码快照多数在 2026 年 9 月下旬采集，个别仓库后来补采；型号、价格、套餐和维护状态这类变化快的事实，在固定快照之外另做过几轮集中复查，最近一次核实于 {{date:facts}}。每轮的范围、读取的官方页面和内容哈希都记在 [fact-refresh-sources.json](../research/fact-refresh-sources.json)。\n\n',t)
+    t = t.replace('Codex、OpenCode、Pi、Gemini、Qwen、Kimi、MiMo、DSH 等公开核心','Codex、OpenCode、Pi、Gemini、Qwen、Kimi、MiMo、DSH、Step 等公开核心')
+    t = re.sub(r'^\| Step Code／Step-5-Preview.*?\n','',t,flags=re.M)
+    t += '\n\n网页标题旁的标识用于识别工具，点击可查看官方来源。部分产品沿用厂商品牌或关联品牌，具体说明见[标识来源记录](../research/logo-sources.json)。标识保留原有权利，不代表厂商背书。重点档案的下一层架构图及局部放大图均有相邻证据；它们是针对关键路径的解释，不代表完整内部审计。\n'
+    t = t.replace('51 个编号档案的产品分类与章节映射','54 个主要编号档案的产品分类与章节映射；另有 H01—H04 四份维护观察档案')
+    t = t.replace('| `research/review-core*.txt`','| [profile-coverage.json](../research/profile-coverage.json) | 58 份档案的结构覆盖与篇幅记录 |\n| `research/review-core*.txt`')
+    ext_row = '| [external-references.csv](../research/external-references.csv) | 正文中全部外部链接的去重清单，包括手动添加的官方链接 |\n'
+    assert t.count(ext_row)==1
+    t = t.replace(ext_row,ext_row+'| [volatile-facts.json](../research/volatile-facts.json) | 型号、价格、套餐、维护状态与近期变化的集中表，正文通过占位符引用，并附核实日期 |\n'
+     '| [fact-refresh-sources.json](../research/fact-refresh-sources.json) | 各轮易变事实复查读取的官方页面、读取时间与内容哈希，按轮次分组 |\n'
+     '| [repository-status.json](../research/repository-status.json) | GitHub 当前星数、最近推送、归档与最新发行版；不改变上面的固定提交快照 |\n')
+    for old, new in [('| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands |','| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Superset |'),('| Hermes、OpenClaw、Agent Zero |','| Hermes、OpenClaw、NanoClaw、Agent Zero |')]:
+        assert t.count(old) == 1, old
+        t = t.replace(old, new)
+    track = '以及数据与日志实际流向。'
+    assert t.count(track)==1
+    t = t.replace(track,track+'近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI（迁移声明与订阅范围，见 [A03](03A-终端与开放编程代理.md#a03)）；Claude Code 默认改用由分类器审核的 auto 权限模式（默认权限变化，见 [A01](03A-终端与开放编程代理.md#a01)）；MiMo 先把 V2.5 旧型号 ID 路由到 V2.6、随后停用旧 ID，MiniMax 的旧型号停止接受新用户并排定退役日期（模型别名映射与型号退役，见[第 06 章](06-模型搭配与成本.md)与[第 02 章的近期产品变动表](02-全景清单.md)）。')
+
+    row = '| 本报告分析 | 架构取舍、潜在适用性、试用方案 | 没有做过的实测结果 |\n'
+    assert t.count(row)==1 and t.count('## 8.2 来源分成四种，不混为一种结论')==1
+    t = t.replace(row,row+'| 作者私有题库运行记录 | 那批题、那组配置下的汇总表现 | 跨产品排名、其他任务上的表现；题目与日志不公开，外部无法复核；本版正文尚未引用这类记录 |\n')
+    t = t.replace('## 8.2 来源分成四种，不混为一种结论','## 8.2 来源分成五种，不混为一种结论')
+    return t
+
+
+def main():
+    # editorial loads revisions on import; keep that file I/O in the CLI entry point.
+    from editorial import read_baseline
+
+    root = Path(__file__).resolve().parent.parent
+    base = root / 'research/editorial-baseline'
+    out = root / 'report'
+    # Copy quick-start so resolve_volatile never edits the hand-written source.
+    (out / '00-五分钟选型.md').write_text(
+        integrate_chapter_00((root / 'research/quick-start.md').read_text()))
+    (out / '04-架构分类与取舍.md').write_text(
+        integrate_chapter_04(read_baseline(base / '04-架构分类与取舍.md')))
+    (out / '05-按场景选择组合.md').write_text(
+        integrate_chapter_05(read_baseline(base / '05-按场景选择组合.md')))
+    (out / '06-模型搭配与成本.md').write_text(
+        integrate_chapter_06(read_baseline(base / '06-模型搭配与成本.md')))
+    (out / '07-试用迁移与验收.md').write_text(
+        integrate_chapter_07(read_baseline(base / '07-试用迁移与验收.md')))
+    (out / '01-从零理解.md').write_text(
+        integrate_chapter_01(read_baseline(base / '01-从零理解.md')))
+    (out / '08-方法与参考资料.md').write_text(
+        integrate_chapter_08(read_baseline(base / '08-方法与参考资料.md')))
+
+
+if __name__ == "__main__":
+    main()
