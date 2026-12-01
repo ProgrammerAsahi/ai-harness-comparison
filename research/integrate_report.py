@@ -29,7 +29,7 @@ ARCHITECTURE = r'''## 4.12 同源核心、不同产品：怎样判断继承了�
 | 记住任务 | 会话、摘要、项目文件或数据库 | 存在磁盘上就等于下一轮全部读到 | Pi 会话树、Hermes 记忆、Chatbox 上下文快照 |
 | 持续推进 | 目标状态、停止条件、预算与取消 | 代理说完成就等于目标达到 | ZCode Goal Mode、Step goal、Factory 验证流程 |
 | 到点执行 | 调度器与持续运行的进程／服务 | 定时记录落盘后关机也会执行 | 本机 cron 路线与 Hermes／OpenClaw 服务、n8n 流程 |
-| 隔开并行工作 | 独立上下文、目录与系统边界 | 独立会话等于文件隔离，工作树等于沙箱 | 子代理、Git 工作树（如 Superset、Muse Code 的每任务工作树）、容器（如 NanoClaw 的代理组容器）分别解决不同问题 |
+| 隔开并行工作 | 独立上下文、目录与系统边界 | 独立会话等于文件隔离，工作树等于沙箱 | 子代理、Git 工作树（如 Paradev、Muse Code 的每任务工作树）、容器（如 NanoClaw 的代理组容器）分别解决不同问题 |
 | 交付成果 | 产物保存、验证、发布或审查 | 能上传网页等于能托管完整应用 | 静态发布、PR、托管应用是不同交付范围 |
 
 目标控制适合让当前任务继续，但完成判断仍要看实际成果。定时触发只决定何时发起；它是否能长期可靠执行，取决于电脑是否在线、服务是否恢复、失败是否重试以及重复动作怎样避免。配置一个时间表达式不能替代这些机制。各项实现依据见 [A 类](03A-终端与开放编程代理.md)、[B 类](03B-编辑器与托管工作台.md)、[C 类](03C-个人助理与知识工作台.md)和 [D 类档案](03D-相邻路线与维护观察.md)。
@@ -83,14 +83,14 @@ BILLING = '''### 把标价换算成任务费用
 | 计费形态 | 例子 | 应比较什么 | 常见误读 |
 |---|---|---|---|
 | Token 按量 | 官方 API 与支持的网关 | 输入、缓存、推理、输出及重试总量 | 把最终答案长度当作全部输出成本 |
-| 产品档位／路由 | Cursor Auto、Amp 档位、Replit 能力路线 | 完成任务的总消费及实际提供能力 | 把档位永久绑定某个型号 |
+| 产品档位／路由 | Cursor Auto、Amp 的默认推荐（Staff Pick）、Replit 能力路线 | 完成任务的总消费及实际提供能力 | 把档位永久绑定某个型号 |
 | BYOK 加平台能力 | Qoder、Factory 等入口 | 自有模型账单与辅助能力／平台消费 | 认为自有 Key 覆盖所有功能费用 |
 | Credits 套餐 | Step Plan 等额度池 | 扣除倍率、期限、加油包、可用模型与渠道 | 直接把 Credits 数量当 Token 数量 |
 | 自部署 | 本地推理与自托管环境 | 硬件、并发、速度、维护与停机 | 没有 API 账单就认为没有成本 |
 
 一个具体额度池示例是 Step Plan。下表的 Credits 与标价可以直接比较档位，却不能直接换算成可完成的任务数量；购买前，用自己的任务样本估算实际扣除量，再看套餐能覆盖多少日常工作。工作日高峰时段的双倍扣除说明，同一套餐在不同时段的实际额度也可能不同。\n\n{{table:plans}}
 
-上述不同形态的来源与入口边界见 [Cursor 模型](https://cursor.com/docs/models)、[Amp 档位](https://ampcode.com/docs/markdown/models-and-subagents)、[Replit 预算](https://docs.replit.com/billing/managing-spend.md)、[Qoder 自定义模型](https://docs.qoder.com/qoder/custom-models.md)、[Factory BYOK](https://docs.factory.com/model-independence/byok.md)。模型服务与网页托管、远程工作机、发布服务又可能分开收费，最终应画出整套方案的账单路径。
+上述不同形态的来源与入口边界见 [Cursor 模型](https://docs.grok.com/build/agents-window/models-and-pricing)、[Amp 模型选择器](https://ampcode.com/docs/markdown/model-selector)、[Replit 预算](https://docs.replit.com/billing/managing-spend.md)、[Qoder 自定义模型](https://docs.qoder.com/qoder/custom-models.md)、[Factory BYOK](https://docs.factory.com/model-independence/byok.md)。模型服务与网页托管、远程工作机、发布服务又可能分开收费，最终应画出整套方案的账单路径。
 
 '''
 
@@ -179,7 +179,7 @@ ACCEPTANCE_GUIDANCE = '''## 7.8 按能力选验收项：同一张卡适用于不
 | 多模态输入 | 使用已知内容的图片或其他支持附件 | 附件能经当前客户端完整传入，并得到符合内容的处理 | Gemini、GPT、Step 等模型与相应入口 |
 | 窗口与压缩 | 核对上下文、输出限制和实际压缩行为 | 保留关键约束，不悄悄沿用旧型号窗口 | Kimi、OpenCode、Step、自定义 Provider |
 | 中断与恢复 | 留下进度、失败原因和不能重复的动作，退出后继续 | 不重做有副作用的动作，能核对真实文件与外部状态 | Codex、Pi、MiMo、Hermes、目标型产品 |
-| 子代理与团队 | 两个独立调查，再测试取消、目录及用量 | 状态可跟踪，权限正确，集成与总费用可解释 | Cline Agent Teams、Factory、Qwen、Step、OmO、Superset |
+| 子代理与团队 | 两个独立调查，再测试取消、目录及用量 | 状态可跟踪，权限正确，集成与总费用可解释 | Cline Agent Teams、Factory、Qwen、Step、OmO、Paradev |
 | 安装包与实验能力 | 核对构建、依赖、注册和功能开关 | 能明确识别是否支持，并核对当前安装中的实际启用状态 | 原生模块、脚本编排、后台代理、ACP 后端 |
 | 长期目标 | 暂停、继续、修改目标和结束 | 停止条件有效，最终成果另有检查 | ZCode、Step、任务型平台 |
 | 触发与长期在线 | 停止进程、恢复服务、重复触发同一任务 | 明确是否继续、是否重试、是否重复写入 | n8n、Hermes、OpenClaw、本机定时能力 |
@@ -302,7 +302,7 @@ def integrate_chapter_08(t: str) -> str:
     t = t.replace(ext_row,ext_row+'| [volatile-facts.json](../research/volatile-facts.json) | 型号、价格、套餐、维护状态与近期变化的集中表，正文通过占位符引用，并附核实日期 |\n'
      '| [fact-refresh-sources.json](../research/fact-refresh-sources.json) | 各轮易变事实复查读取的官方页面、读取时间与内容哈希，按轮次分组 |\n'
      '| [repository-status.json](../research/repository-status.json) | GitHub 当前星数、最近推送、归档与最新发行版；不改变上面的固定提交快照 |\n')
-    for old, new in [('| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands |','| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Superset |'),('| Hermes、OpenClaw、Agent Zero |','| Hermes、OpenClaw、NanoClaw、Agent Zero |')]:
+    for old, new in [('| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands |','| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Paradev |'),('| Hermes、OpenClaw、Agent Zero |','| Hermes、OpenClaw、NanoClaw、Agent Zero |')]:
         assert t.count(old) == 1, old
         t = t.replace(old, new)
     track = '以及数据与日志实际流向。'

@@ -431,7 +431,7 @@ Step 官方发布页的初始 HTML 仅为空壳。
         self.assertIn('\n\n动态页面可能需要读取实际呈现内容；', out)
         self.assertNotIn('仅为空壳', out)
         self.assertIn('MiMo、DSH、Step 等公开核心', out)
-        self.assertIn('| 终端 | Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Superset |', out)
+        self.assertIn('| 终端 | Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Paradev |', out)
         self.assertIn('| 助理 | Hermes、OpenClaw、NanoClaw、Agent Zero |', out)
         self.assertIn('以及数据与日志实际流向。近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI', out)
 

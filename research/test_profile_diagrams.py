@@ -21,7 +21,7 @@ SPECIAL_NAMES = {
     'B17': 'Avante.nvim',
     'B18': 'CodeCompanion.nvim',
     'B20': 'Google Jules',
-    'B21': 'Superset',
+    'B21': 'Paradev（原 Superset）',
     'C02': 'OpenClaw',
     'C05': 'Cherry Studio',
     'C06': 'Open WebUI',

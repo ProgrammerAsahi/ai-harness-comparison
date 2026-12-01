@@ -179,9 +179,9 @@ class EvidenceCellTest(unittest.TestCase):
         # A repository key that has no snapshot row links to the key itself.
         self.assertEqual(evidence(chapter, 'A02'), f'{OFFICIAL}；[来源](codex)')
         # A documentation URL entry keeps its URL.
-        self.assertEqual(evidence(chapter, 'B01'), f'{OFFICIAL}；[来源](https://cursor.com/docs/agent/overview)')
+        self.assertEqual(evidence(chapter, 'B01'), f'{OFFICIAL}；[来源](https://docs.grok.com/build/agents-window/agent/overview)')
         cells = table_cells(chapter, 'B01')
-        self.assertEqual(cells[1], '[Cursor](03B-编辑器与托管工作台.md#b01)')
+        self.assertEqual(cells[1], '[Cursor（现 Grok Build 桌面应用）](03B-编辑器与托管工作台.md#b01)')
 
 
 class StatusOverlayTest(unittest.TestCase):
