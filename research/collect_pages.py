@@ -12,13 +12,16 @@ class TextParser(html.parser.HTMLParser):
         if tag in ('p','h1','h2','h3','li','tr','pre'): self.parts.append('\n')
     def handle_data(self,data):
         if not self.hide: self.parts.append(data)
-def fetch(item):
+def fetch(item, *, opener=None, out_dir=None):
     key,url=item
-    out=ROOT/'pages'; out.mkdir(exist_ok=True)
+    out = ROOT/'pages' if out_dir is None else pathlib.Path(out_dir)
+    out.mkdir(exist_ok=True)
     if (out/(key+'.json')).exists(): return {'key':key,'status':'cached'}
     try:
         req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (harness research)'})
-        with urllib.request.urlopen(req,timeout=45) as r:
+        if opener is None:
+            opener = urllib.request.urlopen
+        with opener(req,timeout=45) as r:
             raw=r.read(); final=r.url; ct=r.headers.get('Content-Type','')
         content=raw.decode('utf-8',errors='replace')
         if 'html' in ct:
@@ -29,7 +32,12 @@ def fetch(item):
         (out/(key+'.json')).write_text(json.dumps(meta,ensure_ascii=False,indent=2))
         return meta
     except Exception as e: return {'key':key,'url':url,'error':str(e)}
-if __name__=='__main__':
-    pages=json.loads((ROOT/sys.argv[1]).read_text())
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    pages=json.loads((ROOT/argv[0]).read_text())
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as p:
         for row in p.map(fetch,pages.items()): print(json.dumps(row,ensure_ascii=False),flush=True)
+
+if __name__ == "__main__":
+    main()
