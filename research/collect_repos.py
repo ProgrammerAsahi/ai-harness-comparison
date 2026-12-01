@@ -33,6 +33,27 @@ HEADERS={'User-Agent':'harness-comparison-research/1.0','Accept':'application/vn
 def get(url):
     return urllib.request.urlopen(urllib.request.Request(url,headers=HEADERS),timeout=90)
 
+def member_kind(rel, size):
+    """Return the collection category for a relative tar member path, if selected."""
+    path = pathlib.PurePosixPath(rel)
+    if not rel or '..' in path.parts or size > 700000:
+        return None
+    if re.search(r'(^|/)(node_modules|vendor|third_party|fixtures|__snapshots__|\.git|translations|locales)/', rel):
+        return None
+    suffix = path.suffix.lower()
+    if suffix in ('.md','.mdx','.rst'):
+        return 'doc'
+    if suffix not in ('.py','.ts','.tsx','.rs','.go','.js','.svelte','.json','.toml','.yaml','.yml','.lua'):
+        return None
+    if not re.search(
+        r'(agent|session|context|compact|loop|provider|model|permission|sandbox|memory|tool|runtime|'
+        r'checkpoint|coder|extension|workflow|orchestrat|config)', rel, re.I
+    ):
+        return None
+    if re.search(r'(test|spec|lock|snapshot)', rel, re.I):
+        return None
+    return 'source'
+
 def collect(item):
     name, repo = item
     dest = ROOT/'repos'/name
@@ -52,18 +73,15 @@ def collect(item):
                 if not member.isfile(): continue
                 rel='/'.join(member.name.split('/')[1:])
                 if not rel or '..' in pathlib.PurePosixPath(rel).parts: continue
+                # The inventory also lists files that the collection filter skips.
                 inventory.append({'path':rel,'size':member.size})
-                suffix=pathlib.PurePosixPath(rel).suffix.lower()
-                skip=re.search(r'(^|/)(node_modules|vendor|third_party|fixtures|__snapshots__|\.git|translations|locales)/',rel)
-                is_doc=suffix in ('.md','.mdx','.rst')
-                is_source=suffix in ('.py','.ts','.tsx','.rs','.go','.js','.svelte','.json','.toml','.yaml','.yml','.lua')
-                selected=is_doc or (is_source and re.search(r'(agent|session|context|compact|loop|provider|model|permission|sandbox|memory|tool|runtime|checkpoint|coder|extension|workflow|orchestrat|config)',rel,re.I))
-                if skip or not selected or member.size>700000 or (not is_doc and re.search(r'(test|spec|lock|snapshot)',rel,re.I)): continue
+                kind = member_kind(rel, member.size)
+                if kind is None: continue
                 data=tf.extractfile(member).read()
                 out=dest/'files'/rel
                 out.parent.mkdir(parents=True,exist_ok=True)
                 out.write_bytes(data)
-                manifest['files'].append({'path':rel,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'kind':'doc' if is_doc else 'source'})
+                manifest['files'].append({'path':rel,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'kind':kind})
         (dest/'tree.json').write_text(json.dumps(inventory,ensure_ascii=False))
         (dest/'tree.txt').write_text('\n'.join(x['path'] for x in inventory))
         (dest/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
@@ -72,9 +90,12 @@ def collect(item):
         (dest/'error.txt').write_text(str(e))
         return {'name':name,'error':str(e)}
 
-if __name__=='__main__':
+def main(argv=None):
     import sys
-    names=sys.argv[1:]
+    names = sys.argv[1:] if argv is None else argv
     chosen={k:v for k,v in REPOS.items() if not names or k in names}
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         for result in pool.map(collect, chosen.items()): print(json.dumps(result,ensure_ascii=False),flush=True)
+
+if __name__ == '__main__':
+    main()
