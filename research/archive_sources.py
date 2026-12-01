@@ -49,11 +49,26 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
 
 
-spec = json.loads(pathlib.Path(sys.argv[1]).read_text())
-log = json.loads(LOG.read_text()) if LOG.exists() else {'rounds': []}
-log['rounds'] = [r for r in log['rounds'] if r['round'] != spec['round']]
-records = [fetch(s) for s in spec['sources']]
-log['rounds'].append({'round': spec['round'], 'scope': spec['scope'], 'sources': records})
-LOG.write_text(json.dumps(log, ensure_ascii=False, indent=2) + '\n')
-bad = [r['key'] for r in records if 'error' in r]
-print('archived', len(records) - len(bad), 'failed', len(bad), *bad)
+def merge_round(log, spec, records):
+    """Return a log with the current round at the end."""
+    log = {'rounds': []} if log is None else log.copy()
+    rounds = [r for r in log['rounds'] if r['round'] != spec['round']]
+    rounds.append({'round': spec['round'], 'scope': spec['scope'], 'sources': records})
+    log['rounds'] = rounds
+    return log
+
+
+def main(argv=None):
+    """Archive the round specified by the first command-line argument."""
+    args = sys.argv[1:] if argv is None else argv
+    spec = json.loads(pathlib.Path(args[0]).read_text())
+    log = json.loads(LOG.read_text()) if LOG.exists() else None
+    records = [fetch(s) for s in spec['sources']]
+    log = merge_round(log, spec, records)
+    LOG.write_text(json.dumps(log, ensure_ascii=False, indent=2) + '\n')
+    bad = [r['key'] for r in records if 'error' in r]
+    print('archived', len(records) - len(bad), 'failed', len(bad), *bad)
+
+
+if __name__ == '__main__':
+    main()
