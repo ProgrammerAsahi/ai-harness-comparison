@@ -37,6 +37,7 @@ Third-party materials retain their original rights.
 <p>核心客户端处理对话和模型流，调度器处理工具批次、策略判断、审批和执行状态。模型说“执行这个工具”和工具真的执行，中间隔着一个明确的调度层。例如工具策略可以直接拒绝，也可以转入询问，正在运行的批次还会影响后续队列。<a href="https://github.com/google-gemini/gemini-cli/blob/d5b3e3accb26000d273abf16e0f1dd83aa5428a9/packages/core/src/core/client.ts" target="_blank" rel="noopener noreferrer">客户端</a>、<a href="https://github.com/google-gemini/gemini-cli/blob/d5b3e3accb26000d273abf16e0f1dd83aa5428a9/packages/core/src/scheduler/scheduler.ts" target="_blank" rel="noopener noreferrer">调度器</a></p>
 <p>这类分层的价值在于，终端界面不需要自己理解每一种工具的全部生命周期。项目上下文、扩展、MCP 和权限机制则围绕这条执行链提供能力。它还可以操作开发环境，将检索得到的线索用于后续执行与验证。</p>
 <p>调度器像执行现场的值班员。模型提出一批操作后，它要逐个判断能否执行、是否需要询问、是否已经被取消，再把结果交回客户端。因此，模型输出一条命令并不表示命令已经运行。扩展和 MCP 增加可用能力时，也是在这条执行链上增加工具；如果工具返回太长、错误不清楚，最终会影响下一轮推理。排查失败时应分别看模型回复、调度状态和实际进程输出。</p>
+<p>型号这一层也要多看一步。在固定提交 e98c23e 的源码里，账户没有预览型号权限时，Auto 和 pro 都解析为 <code>gemini-2.5-pro</code>，默认型号常量也是它（<a href="https://raw.githubusercontent.com/google-gemini/gemini-cli/e98c23e8a77afc4fea24b014a37a8d38d4483169/packages/core/src/config/models.ts" target="_blank" rel="noopener noreferrer">型号常量与解析</a>）。<a href="https://aistudio.google.com/docs/deprecations.md" target="_blank" rel="noopener noreferrer">Gemini API 弃用说明</a>写明，2026-12-01 起发往 <code>gemini-2.5-pro</code> 的 API 请求自动转给 gemini-3.8-flash，并按它的价格计费。由这两条推断：用 Gemini API Key、又没有预览型号权限时，选了 Pro 的请求可能实际由 Flash 回答。本报告没有运行验证；弃用说明只讲 Gemini API，其他认证渠道没有核对。</p>
 <h2 id="a03-capabilities">能力、状态与边界</h2>
 <div class="table-scroll" tabindex="0"><table>
 <thead>
@@ -74,7 +75,7 @@ Third-party materials retain their original rights.
 <tr>
 <td>模型选择</td>
 <td>主要面向 Gemini 生态；不指定型号时默认 Auto，按任务复杂度在 Pro 与 Flash 之间选（<a href="https://raw.githubusercontent.com/google-gemini/gemini-cli/5a5c7180ff3f0a02511f54b54db7f228d4982a30/docs/cli/model.md" target="_blank" rel="noopener noreferrer">型号说明</a>、<a href="https://raw.githubusercontent.com/google-gemini/gemini-cli/5a5c7180ff3f0a02511f54b54db7f228d4982a30/docs/cli/model-routing.md" target="_blank" rel="noopener noreferrer">路由说明</a>）</td>
-<td>Auto 下各轮实际使用的型号可能不同，记录成本和结果时写明；更换认证渠道后重新记录实际型号和上下文限制</td>
+<td>Auto 下各轮实际使用的型号可能不同，记录成本和结果时写明；更换认证渠道后重新记录实际型号和上下文限制；没有预览型号权限、用 Gemini API Key 时，选 Pro 的请求可能实际由 Flash 回答（推断，见上文）</td>
 </tr>
 </tbody></table></div>
 <h2 id="a03-references">资料依据与继续阅读</h2>
