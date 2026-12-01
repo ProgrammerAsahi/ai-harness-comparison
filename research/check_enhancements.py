@@ -4,80 +4,202 @@
 Static validation complements Node interaction tests; it is not browser rendering
 or a product-runtime test. No network or research cache is required.
 """
-from pathlib import Path
+import base64
+import hashlib
 from html.parser import HTMLParser
-import base64,hashlib,json,re,xml.etree.ElementTree as ET
-from profile_architecture import DETAIL,SUPPLEMENTS,expected_figures,evidence
-R=Path(__file__).resolve().parent.parent
-page=(R/'AI-Harness调研报告.html').read_text();issues=[]
-sha=lambda b:hashlib.sha256(b).hexdigest()
-logos=json.loads((R/'research/logo-sources.json').read_text())['logos']
-if {x['id'] for x in logos}!=set(DETAIL) or len(logos)!=58:issues.append('Logo/profile coverage mismatch')
+import json
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+
+PROFILE_COUNT = 58
+SVG_NS = '{http://www.w3.org/2000/svg}'
+CONTRAST_PAIRS = [
+    ('正文', '#dce7e3', '#18211f'),
+    ('次要文字', '#a1b4ae', '#141d1a'),
+    ('链接', '#81d4be', '#18211f'),
+    ('已访问链接', '#b1cfc5', '#18211f'),
+    ('表头', '#d4ecdf', '#25362d'),
+    ('代码', '#d6e9df', '#101b19'),
+    ('目录当前项', '#dcfff0', '#254639'),
+    ('图中强调模块', '#d1e8d9', '#294b3c'),
+    ('图注', '#a9c0b1', '#17231f'),
+]
+
+
 class Headings(HTMLParser):
- def __init__(self):super().__init__();self.in_heading=False;self.logo_headings=0;self.logos=0
- def handle_starttag(self,tag,attrs):
-  a=dict(attrs)
-  if tag=='h2':self.in_heading='tool-heading' in a.get('class','');self.logo_headings+=self.in_heading
-  if tag=='img' and self.in_heading:self.logos+=1
- def handle_endtag(self,tag):
-  if tag=='h2':self.in_heading=False
-h=Headings();h.feed(page)
-if (h.logo_headings,h.logos)!=(58,58):issues.append('Expected one embedded logo on each profile H2')
-for m in logos:
- raw=(R/m['file']).read_bytes()
- if sha(raw)!=m['sha256'] or len(raw)!=m['bytes']:issues.append(m['id']+': logo integrity mismatch')
- if not all(m.get(k) for k in ['source_page','source_url','retrieved_at','note','modifications']):issues.append(m['id']+': missing provenance')
- uri='data:'+m['mime_type']+';base64,'+base64.b64encode(raw).decode()
- if uri not in page:issues.append(m['id']+': embedded logo differs from source asset')
- if m['mime_type']=='image/svg+xml':
-  root=ET.fromstring(raw)
-  for n in root.iter():
-   if n.tag.split('}')[-1] in ['script','foreignObject']:issues.append(m['id']+': active SVG content')
-   for k,v in n.attrib.items():
-    if k.split('}')[-1] in ['href','src'] and not v.startswith(('#','data:')):issues.append(m['id']+': external SVG asset')
-  if re.search(r'@import|url\(\s*[\"\']?https?://',raw.decode()):issues.append(m['id']+': remote SVG style')
+    def __init__(self):
+        super().__init__()
+        self.in_heading = False
+        self.logo_headings = 0
+        self.logos = 0
 
-refs=evidence();source_manifest=json.loads((R/'research/source-manifest.json').read_text())['files'];byurl={m['url']:m for m in source_manifest}
-if set(refs)!=set(DETAIL):issues.append('Architecture evidence coverage mismatch')
-for key,records in refs.items():
- if not records:issues.append(key+': no architecture evidence')
- for m in records:
-  if '/blob/' in m['url']:
-   original=byurl.get(m['url'])
-   if not original or original['sha256']!=m['sha256']:issues.append(key+': architecture source mismatch')
-  if not m['retrieved_at'] or not re.fullmatch('[0-9a-f]{64}',m['sha256']):issues.append(key+': incomplete architecture provenance')
+    def handle_starttag(self, tag, attrs):
+        if tag == 'h2':
+            self.in_heading = 'tool-heading' in dict(attrs).get('class', '')
+            self.logo_headings += self.in_heading
+        if tag == 'img' and self.in_heading:
+            self.logos += 1
 
-# No edge segment may run through a module's interior (endpoints on borders are OK).
-geometry=[]
-for key in DETAIL:
- for file in expected_figures(key)[1:]:  # short profiles have none
-  svg=ET.parse(R/'report'/file).getroot();ns='{http://www.w3.org/2000/svg}'
-  boxes=[tuple(float(n.attrib[k]) for k in ['x','y','width','height']) for n in svg.findall(ns+'rect') if n.get('data-node')]
-  paths=[n for n in svg.findall(ns+'path') if n.get('data-edge')]
-  if len(boxes)!=8 or len(paths)<6:issues.append(file+': missing module/flow detail')
-  if svg.find(ns+'title') is None or svg.find(ns+'desc') is None:issues.append(file+': inaccessible diagram')
-  for n in paths:
-   numbers=list(map(float,re.findall(r'-?\d+(?:\.\d+)?',n.get('d'))));pts=list(zip(numbers[::2],numbers[1::2]))
-   for (x1,y1),(x2,y2) in zip(pts,pts[1:]):
-    if x1!=x2 and y1!=y2:issues.append(file+': diagonal edge was not checked');continue
-    for x,y,w,ht in boxes:
-     through=(x<x1<x+w and max(min(y1,y2),y)<min(max(y1,y2),y+ht)) if x1==x2 else (y<y1<y+ht and max(min(x1,x2),x)<min(max(x1,x2),x+w))
-     if through:issues.append(file+': edge '+n.get('data-edge')+' crosses a module')
-  geometry.append(dict(file=file,nodes=len(boxes),edges=len(paths),sha256=sha((R/'report'/file).read_bytes())))
-if len(geometry)!=sum(len(expected_figures(k))-1 for k in DETAIL):issues.append('Detailed diagram coverage mismatch')
+    def handle_endtag(self, tag):
+        if tag == 'h2':
+            self.in_heading = False
+
+
+def check_logo_coverage(logos, expected_ids, count=PROFILE_COUNT):
+    if {record['id'] for record in logos} != set(expected_ids) or len(logos) != count:
+        return ['Logo/profile coverage mismatch']
+    return []
+
+
+def check_logo_asset(record, raw, page):
+    issues = []
+    prefix = record['id'] + ': '
+    if hashlib.sha256(raw).hexdigest() != record['sha256'] or len(raw) != record['bytes']:
+        issues.append(prefix + 'logo integrity mismatch')
+    if not all(record.get(key) for key in ('source_page', 'source_url', 'retrieved_at', 'note', 'modifications')):
+        issues.append(prefix + 'missing provenance')
+    uri = 'data:' + record['mime_type'] + ';base64,' + base64.b64encode(raw).decode()
+    if uri not in page:
+        issues.append(prefix + 'embedded logo differs from source asset')
+    if record['mime_type'] == 'image/svg+xml':
+        for node in ET.fromstring(raw).iter():
+            if node.tag.split('}')[-1] in ('script', 'foreignObject'):
+                issues.append(prefix + 'active SVG content')
+            for key, value in node.attrib.items():
+                if key.split('}')[-1] in ('href', 'src') and not value.startswith(('#', 'data:')):
+                    issues.append(prefix + 'external SVG asset')
+        if re.search(r'@import|url\(\s*["\']?https?://', raw.decode()):
+            issues.append(prefix + 'remote SVG style')
+    return issues
+
+
+def check_architecture_evidence(refs, source_manifest, expected_ids):
+    issues = []
+    by_url = {record['url']: record for record in source_manifest}
+    if set(refs) != set(expected_ids):
+        issues.append('Architecture evidence coverage mismatch')
+    for key, records in refs.items():
+        if not records:
+            issues.append(key + ': no architecture evidence')
+        for record in records:
+            if '/blob/' in record['url']:
+                original = by_url.get(record['url'])
+                if not original or original['sha256'] != record['sha256']:
+                    issues.append(key + ': architecture source mismatch')
+            if not record['retrieved_at'] or not re.fullmatch('[0-9a-f]{64}', record['sha256']):
+                issues.append(key + ': incomplete architecture provenance')
+    return issues
+
+
+def check_svg_geometry(svg):
+    """Return node count, edge count and segment issues for one diagram."""
+    if isinstance(svg, str):
+        svg = ET.fromstring(svg)
+    boxes = [
+        tuple(float(node.attrib[key]) for key in ('x', 'y', 'width', 'height'))
+        for node in svg.findall(SVG_NS + 'rect') if node.get('data-node')
+    ]
+    paths = [node for node in svg.findall(SVG_NS + 'path') if node.get('data-edge')]
+    issues = []
+    for path in paths:
+        numbers = list(map(float, re.findall(r'-?\d+(?:\.\d+)?', path.get('d'))))
+        points = list(zip(numbers[::2], numbers[1::2]))
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            if x1 != x2 and y1 != y2:
+                issues.append('diagonal edge was not checked')
+                continue
+            # Endpoints on the edge of a module are allowed.
+            for x, y, width, height in boxes:
+                if x1 == x2:
+                    through = x < x1 < x + width and max(min(y1, y2), y) < min(max(y1, y2), y + height)
+                else:
+                    through = y < y1 < y + height and max(min(x1, x2), x) < min(max(x1, x2), x + width)
+                if through:
+                    issues.append('edge ' + path.get('data-edge') + ' crosses a module')
+    return len(boxes), len(paths), issues
+
 
 def luminance(hex):
- rgb=[int(hex[i:i+2],16)/255 for i in [1,3,5]]
- rgb=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb]
- return sum(a*b for a,b in zip(rgb,[.2126,.7152,.0722]))
-def contrast(a,b):
- x,y=sorted([luminance(a),luminance(b)]);return (y+.05)/(x+.05)
-pairs=[('正文','#dce7e3','#18211f'),('次要文字','#a1b4ae','#141d1a'),('链接','#81d4be','#18211f'),('已访问链接','#b1cfc5','#18211f'),('表头','#d4ecdf','#25362d'),('代码','#d6e9df','#101b19'),('目录当前项','#dcfff0','#254639'),('图中强调模块','#d1e8d9','#294b3c'),('图注','#a9c0b1','#17231f')]
-css=(R/'research/report-theme.css').read_text();ratios=[]
-for name,fg,bg in pairs:
- ratio=contrast(fg,bg);ratios.append(dict(element=name,foreground=fg,background=bg,ratio=round(ratio,2)))
- if fg not in css or bg not in css:issues.append(name+': contrast test color differs from theme')
- if ratio<4.5:issues.append(name+': insufficient dark text contrast')
-result=dict(method='Static asset/hash, frozen-evidence, orthogonal SVG geometry and calculated dark-theme contrast; no browser rendering',html_sha256=sha(page.encode()),logos=len(logos),profile_detail_diagrams=sum(f.endswith('-detail.svg') for x in geometry for f in [x['file']]),subsystem_diagrams=sum(not x['file'].endswith('-detail.svg') for x in geometry),architecture_layouts=sorted({p['layout'] for p in DETAIL.values()}),dark_text_contrast=ratios,geometry=geometry,issues=issues)
-(R/'research/qa/enhancements-check.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
-print(json.dumps({k:v for k,v in result.items() if k not in ['geometry','dark_text_contrast']},ensure_ascii=False,indent=2));raise SystemExit(bool(issues))
+    rgb = [int(hex[i:i + 2], 16) / 255 for i in [1, 3, 5]]
+    rgb = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb]
+    return sum(a * b for a, b in zip(rgb, [.2126, .7152, .0722]))
+
+
+def contrast(a, b):
+    x, y = sorted([luminance(a), luminance(b)])
+    return (y + .05) / (x + .05)
+
+
+def check_contrast(pairs, css):
+    ratios = []
+    issues = []
+    for name, fg, bg in pairs:
+        ratio = contrast(fg, bg)
+        ratios.append(dict(element=name, foreground=fg, background=bg, ratio=round(ratio, 2)))
+        if fg not in css or bg not in css:
+            issues.append(name + ': contrast test color differs from theme')
+        if ratio < 4.5:
+            issues.append(name + ': insufficient dark text contrast')
+    return ratios, issues
+
+
+def main():
+    from profile_architecture import DETAIL, evidence, expected_figures
+
+    root = Path(__file__).resolve().parent.parent
+    research = root / 'research'
+    page = (root / 'AI-Harness调研报告.html').read_text()
+    logos = json.loads((research / 'logo-sources.json').read_text())['logos']
+    issues = check_logo_coverage(logos, DETAIL)
+
+    headings = Headings()
+    headings.feed(page)
+    if (headings.logo_headings, headings.logos) != (PROFILE_COUNT, PROFILE_COUNT):
+        issues.append('Expected one embedded logo on each profile H2')
+    for record in logos:
+        raw = (root / record['file']).read_bytes()
+        issues.extend(check_logo_asset(record, raw, page))
+
+    refs = evidence()
+    source_manifest = json.loads((research / 'source-manifest.json').read_text())['files']
+    issues.extend(check_architecture_evidence(refs, source_manifest, DETAIL))
+
+    geometry = []
+    for key in DETAIL:
+        for file in expected_figures(key)[1:]:  # short profiles have none
+            raw = (root / 'report' / file).read_bytes()
+            svg = ET.fromstring(raw)
+            nodes, edges, segment_issues = check_svg_geometry(svg)
+            if nodes != 8 or edges < 6:
+                issues.append(file + ': missing module/flow detail')
+            if svg.find(SVG_NS + 'title') is None or svg.find(SVG_NS + 'desc') is None:
+                issues.append(file + ': inaccessible diagram')
+            issues.extend(file + ': ' + issue for issue in segment_issues)
+            geometry.append(dict(file=file, nodes=nodes, edges=edges, sha256=hashlib.sha256(raw).hexdigest()))
+    if len(geometry) != sum(len(expected_figures(key)) - 1 for key in DETAIL):
+        issues.append('Detailed diagram coverage mismatch')
+
+    ratios, contrast_issues = check_contrast(CONTRAST_PAIRS, (research / 'report-theme.css').read_text())
+    issues.extend(contrast_issues)
+    detail_diagrams = sum(entry['file'].endswith('-detail.svg') for entry in geometry)
+    result = dict(
+        method='Static asset/hash, frozen-evidence, orthogonal SVG geometry and calculated dark-theme contrast; no browser rendering',
+        html_sha256=hashlib.sha256(page.encode()).hexdigest(),
+        logos=len(logos),
+        profile_detail_diagrams=detail_diagrams,
+        subsystem_diagrams=len(geometry) - detail_diagrams,
+        architecture_layouts=sorted({profile['layout'] for profile in DETAIL.values()}),
+        dark_text_contrast=ratios,
+        geometry=geometry,
+        issues=issues,
+    )
+    (research / 'qa/enhancements-check.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+    summary = {key: value for key, value in result.items() if key not in ('geometry', 'dark_text_contrast')}
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    raise SystemExit(bool(issues))
+
+
+if __name__ == "__main__":
+    main()
