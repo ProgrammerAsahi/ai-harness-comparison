@@ -24,7 +24,6 @@ PLACEHOLDER = re.compile(r'\{\{m:([\w.\-]+)\}\}')
 # belong to short profiles, whose model tables build_profiles.py does not render, so the
 # build still passes:
 KNOWN_UNRESOLVED_ROLES = {
-    'google.flagship': ('A03', 'B12'),
     'qwen.cloud': ('A04',),
     'mistral.hosted': ('A14',),
     'mistral.self': ('A14',),

@@ -216,7 +216,7 @@ class Chapter05(ChapterCase):
             '| 乙 | Kiro＋Auto 或目录内的 Sonnet／GPT 日常档 | Chatbox Chat＋{{m:anthropic.daily}} |',
             '| 丙 | {{m:openai.light}}／{{m:openai.daily}} | {{m:openai.flagship}}／{{m:openai.daily}} |',
             '| 丁 | {{m:openai.daily}} | {{m:openai.flagship}} |',
-            '| 戊 | {{m:google.fast}}／{{m:google.pro}} | {{m:google.fast}}／可用 Pro |',
+            '| 戊 | {{m:google.fast}}，或付费档的 {{m:google.flagship}} | {{m:google.cli_fast}}／可用 Pro（如 {{m:google.pro}}） |',
         ]:
             with self.subTest(line=line):
                 self.assertIn(line + '\n', out)

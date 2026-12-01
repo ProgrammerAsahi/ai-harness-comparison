@@ -88,7 +88,7 @@ BILLING = '''### 把标价换算成任务费用
 | Credits 套餐 | Step Plan 等额度池 | 扣除倍率、期限、加油包、可用模型与渠道 | 直接把 Credits 数量当 Token 数量 |
 | 自部署 | 本地推理与自托管环境 | 硬件、并发、速度、维护与停机 | 没有 API 账单就认为没有成本 |
 
-一个具体额度池示例是 Step Plan。下表的 Credits 与标价可以直接比较档位，却不能直接换算成可完成的任务数量；购买前，用自己的任务样本估算实际扣除量，再看套餐能覆盖多少日常工作。中国区的高峰双倍扣除说明，同一套餐在不同时段的实际额度也可能不同。\n\n{{table:plans}}
+一个具体额度池示例是 Step Plan。下表的 Credits 与标价可以直接比较档位，却不能直接换算成可完成的任务数量；购买前，用自己的任务样本估算实际扣除量，再看套餐能覆盖多少日常工作。工作日高峰时段的双倍扣除说明，同一套餐在不同时段的实际额度也可能不同。\n\n{{table:plans}}
 
 上述不同形态的来源与入口边界见 [Cursor 模型](https://cursor.com/docs/models)、[Amp 档位](https://ampcode.com/docs/markdown/models-and-subagents)、[Replit 预算](https://docs.replit.com/billing/managing-spend.md)、[Qoder 自定义模型](https://docs.qoder.com/qoder/custom-models.md)、[Factory BYOK](https://docs.factory.com/model-independence/byok.md)。模型服务与网页托管、远程工作机、发布服务又可能分开收费，最终应画出整套方案的账单路径。
 
@@ -240,7 +240,7 @@ def integrate_chapter_05(t: str) -> str:
         ('Claude Code＋Sonnet 5','Claude Code＋{{m:anthropic.daily}}'),('GPT-5.6 Luna／Terra','{{m:openai.light}}／{{m:openai.daily}}'),
         ('GPT-6 Astra／Sol','{{m:openai.flagship}}／{{m:openai.daily}}'),('GPT-5.6 Terra／Sol','{{m:openai.daily}}'),
         ('GPT-5.6 Terra','{{m:openai.daily}}'),('GPT-5.6 Sol','{{m:openai.daily}}'),('GPT-6 Astra','{{m:openai.flagship}}'),
-        ('Gemini 3.8 Flash／3.1 Pro','{{m:google.fast}}／{{m:google.pro}}'),('Gemini 3.8 Flash／Pro','{{m:google.fast}}／可用 Pro'),
+        ('Gemini 3.8 Flash／3.1 Pro','{{m:google.fast}}，或付费档的 {{m:google.flagship}}'),('Gemini 3.8 Flash／Pro','{{m:google.cli_fast}}／可用 Pro（如 {{m:google.pro}}）'),
         ('Step-5-Preview','{{m:step.flagship}}')]:
         assert a in t, a
         t = t.replace(a, b)
@@ -307,7 +307,7 @@ def integrate_chapter_08(t: str) -> str:
         t = t.replace(old, new)
     track = '以及数据与日志实际流向。'
     assert t.count(track)==1
-    t = t.replace(track,track+'近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI（迁移声明与订阅范围，见 [A03](03A-终端与开放编程代理.md#a03)）；Claude Code 默认改用由分类器审核的 auto 权限模式（默认权限变化，见 [A01](03A-终端与开放编程代理.md#a01)）；MiMo 先把 V2.5 旧型号 ID 路由到 V2.6、随后停用旧 ID，MiniMax 的旧型号停止接受新用户并排定退役日期（模型别名映射与型号退役，见[第 06 章](06-模型搭配与成本.md)与[第 02 章的近期产品变动表](02-全景清单.md)）。')
+    t = t.replace(track,track+'近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI（迁移声明与订阅范围，见 [A03](03A-终端与开放编程代理.md#a03)）；Claude Code 默认改用由分类器审核的 auto 权限模式（默认权限变化，见 [A01](03A-终端与开放编程代理.md#a01)）；MiMo 先把 V2.5 旧型号 ID 路由到 V2.6、随后停用旧 ID，MiniMax 的旧型号先停止接受新用户、随后如期退役（模型别名映射与型号退役，见[第 06 章](06-模型搭配与成本.md)与[第 02 章的近期产品变动表](02-全景清单.md)）。')
 
     row = '| 本报告分析 | 架构取舍、潜在适用性、试用方案 | 没有做过的实测结果 |\n'
     assert t.count(row)==1 and t.count('## 8.2 来源分成四种，不混为一种结论')==1
