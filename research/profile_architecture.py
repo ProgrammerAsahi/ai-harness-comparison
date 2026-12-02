@@ -52,15 +52,15 @@ f'按 CLI 2.8.1（提交 62402f1）的源码，Kimi Code 把“向模型发一�
 '在大规模重命名中，前几轮找到调用点，后几轮修改并检查。每一步，宿主把当前历史和工具表交给请求器；模型提出读文件或改文件，执行器先过权限策略再动手，结果和对应的调用成对写回历史。用量没到阈值时，历史原样进入下一步；到了阈值才压缩。发生压缩后，仍需知道哪些目录已完成、哪些测试失败、哪些公开接口不能变。若漏掉一个范围限制，应先检查输入和摘要，再断言模型理解能力不足。',
 '与单轮聊天客户端相比，Kimi Code 的关键是持续的请求—观察过程。与其他编码代理比较时，固定任务长度，记录首次回答及压缩前后约束的保留情况。图中把 core 与 agent-core-v2 画成两层，依据的是包的划分和循环组装代码；进程怎样划分、Web 与桌面界面怎样连到同一核心，本报告没有读服务端源码，图中不作表示。',
 ['page:kimi-62402-loop-service','page:kimi-62402-protocol-adapter','page:kimi-62402-core-requester','page:kimi-62402-llm-guide','page:kimi-62402-compaction','page:kimi-62402-permission-service','page:kimi-62402-file-history','page:kimi-62402-providers'])
-# MiMo Code links point at the commit read for this correction; the manifest still pins A06's older snapshot.
-MIMO='https://raw.githubusercontent.com/XiaomiMiMo/MiMo-Code/b8dbe084ed8e77be2f75a85a9c880031aed699c9/'
-add('A06','同一 Session 内，模型工具表与脚本执行怎样分层','host',
-['Session 运行时\n统一任务与 UI','提示与 ToolRegistry\n同一判定选工具路线\n默认路线或 Codex 路线','默认路线直接调用\nbash、read、edit 等','exec 脚本入口\nCodex 路线唯一可见\nQuickJS 中组合调用','原始 Tool.Def\n路径与权限检查','筛选后的宿主工具\napply_patch、bash 等\n沿用同一执行定义','真实副作用\n文件／Shell／MCP','MessageV2 与会话\n结果、取消、持久化'],
-f'MiMo Code 按模型分两条工具路线。GPT 系列默认走 Codex 路线：提示换成 GPT 专用模板，模型看到的顶层工具只有一个 exec，读文件、打补丁、跑命令都写进一小段脚本，由 exec 代为调用；其他型号走默认路线，直接看到 bash、read、edit、write 等工具，提示再按 Claude、Gemini、Kimi、DeepSeek 等家族选模板。提示和工具表用的是同一个判定，环境变量 `MIMOCODE_CODEX_MODE` 可以让所有型号都改走 Codex 路线，也可以让 GPT 改回默认路线（[路线判定]({MIMO}packages/cli/src/tool/gpt.ts)、[提示选择]({MIMO}packages/cli/src/session/system.ts)、[工具筛选]({MIMO}packages/cli/src/tool/registry.ts)、[开关]({MIMO}packages/cli/src/flag/flag.ts)）。默认路线要用 exec，得另设 `MIMOCODE_ENABLE_EXEC_TOOL`。早先版本的仓库里有一篇架构文档，把 GPT 路线称为“Codex microkernel runtime”；固定提交 b8dbe08 里已经没有这篇文档，源码和其他文档里也找不到这个称呼。代码里的 codex 只是一个路线名：两条路线由同一个 Session 循环处理，没有另启一套 Codex 引擎（[会话循环]({MIMO}packages/cli/src/session/prompt.ts)）。以上是固定提交 b8dbe08 的行为。[v0.1.17 发行说明](https://github.com/XiaomiMiMo/MiMo-Code/releases/tag/v0.1.17)（2026-11-13）写明，GPT 模型不再自动走 Codex 路线，所有型号默认用同一套提示和工具，要用时设 `MIMOCODE_CODEX_MODE=true`；v0.1.17 之后的源码本报告还没有读，下面的图和表仍按 b8dbe08 画。\n\nexec 的脚本跑在 QuickJS 里，这是一个体积很小的 JavaScript 引擎，脚本里没有 Node 的文件、进程和网络接口（[脚本引擎]({MIMO}packages/cli/src/workflow/sandbox.ts)）。脚本能做的事都由宿主明确交给它：一是 `tools.*`，按名字调用本轮已经筛出的工具，跑命令用别名 `exec_command` 转给 bash，改项目文件走 apply_patch；二是 `files.readText`／`files.writeText`，可以直接读工作目录和系统临时目录里的文件，写只能写到临时目录（[脚本宿主]({MIMO}packages/cli/src/tool/tool-script.ts)、[工具集合与别名]({MIMO}packages/cli/src/tool/tool-script-ref.ts)）。Codex 路线上，read、edit、write、grep、glob 这几个文件工具（连同 multiedit、notebook_edit）整个不进本轮工具集，改由 apply_patch、view_image 和脚本的文件通道承担（[工具筛选]({MIMO}packages/cli/src/tool/registry.ts)）；bash 等其余已授权工具只是不向模型公布，运行时仍保留它们的定义，模型照旧直接调用时也能执行（[会话循环]({MIMO}packages/cli/src/session/prompt.ts)）。真正读写文件、启动进程和访问 MCP 的，始终是宿主一侧的工具。以上依据固定提交 b8dbe08 的源码阅读，没有运行验证。',
-[('工具表','提示模板和 ToolRegistry 用同一个判定决定走哪条路线；Codex 路线只把 exec 放进模型可见的工具表；read、edit、write、grep、glob 等文件工具不进本轮工具集，换成 apply_patch 和 view_image，bash 等其余已授权工具的定义留在运行时','判定看型号 ID、接口型号和家族名，也受环境变量影响；比较时记下实际走的路线，不能只看界面上显示的模型名。'),('脚本隔离','QuickJS 里没有 Node 和网络接口，宿主另外交给脚本工具调用和受限的文件读写','脚本沙箱不等于 bash 运行在容器里：命令仍由宿主启动子进程执行。'),('副作用控制','直接调用和脚本里的 tools.* 都走原来的工具定义和权限询问；脚本的 files 通道不经过工具，只按路径限制：能读工作目录和临时目录，只能写临时目录','脚本只能调用本轮已筛出的工具，不会扩大授权；要改项目文件仍得经过 apply_patch 的权限询问。多文件写入也不等于数据库事务，失败不会自动回滚。')],
-'例如在 Codex 路线上读取三个文件并比较：模型写一段 exec 脚本，用 files.readText 取出内容（这条路线上没有 read 工具，也可以经 exec_command 让 bash 去读），在脚本里整理后只回传比较结果，用意是少走几次模型与工具之间的往返，实际能省多少本报告没有测过。脚本里要改项目文件，仍得调用 apply_patch，经过原来的权限和路径检查。脚本失败时，exec 会返回失败状态、日志和已执行调用的记录；按这份记录核对失败前已经生效的动作，不能假定全部自动回滚。',
-'与 DeepSeek Harness 的全插件能力接缝相比，这里的重点是统一 Session 上的模型工具契约。与 Pi 相比，模型专属工具组合和脚本宿主承担了更多产品策略。',
-['page:mimo-b8d-gpt','page:mimo-b8d-system','page:mimo-b8d-registry','page:mimo-b8d-tool-script-ref','page:mimo-b8d-tool-script','page:mimo-b8d-sandbox','page:mimo-b8d-prompt'])
+# MiMo Code links point at v0.1.18 (c76be68), the commit read for this profile; the manifest still pins A06's older snapshot.
+MIMO='https://raw.githubusercontent.com/XiaomiMiMo/MiMo-Code/c76be68bc47877aa923f20953328c97db731623d/'
+add('A06','同一 Session 内，默认工具路线、Codex 模式与脚本执行怎样分层','switch',
+['Session 循环\n首条用户消息\n可带 harness 参数','路线判定\n提示与工具表共用\n不看模型型号','默认路线（所有型号）\n统一提示，直接调用\nbash、read、edit 等','Codex 模式（手动开启）\n换一份提示\n工具表只公布 exec','原始 Tool.Def\n路径与权限检查','QuickJS 脚本\ntools.* 调宿主工具\nfiles 通道读写受限','真实副作用与结果\n文件／Shell／MCP\n结果写回会话','环境变量\nMIMOCODE_CODEX_MODE\n未设置时关闭'],
+f'按 v0.1.18（提交 c76be68）的源码，MiMo Code 有两条工具路线，走哪条与模型型号无关。默认路线对所有型号一样：系统提示用同一份通用模板，模型直接看到 bash、read、edit、write、grep、glob 等工具。另一条是 Codex 模式：提示换成另一份讲脚本写法的模板，模型看到的顶层工具只剩一个 exec，读文件、打补丁、跑命令都写进一小段脚本，由 exec 代为调用。提示和工具表用的是同一个判定（[路线判定]({MIMO}packages/cli/src/tool/gpt.ts)、[提示选择]({MIMO}packages/cli/src/session/system.ts)、[工具筛选]({MIMO}packages/cli/src/tool/registry.ts)）。判定只看两样东西，按先后顺序是：环境变量 `MIMOCODE_CODEX_MODE=false` 一律关闭；否则看会话的 harness 参数（发起会话时可以附带的一个路线选项），`codex` 打开，`default` 关闭；参数没给或是 `auto` 时，只有 `MIMOCODE_CODEX_MODE=true` 才打开（[开关]({MIMO}packages/cli/src/flag/flag.ts)）。环境变量没设、参数也没给，走的就是默认路线，GPT 也一样（[环境变量说明]({MIMO}packages/cli/src/skill/builtin/.bundle/mimocode-docs/reference/config.md)）。图里的虚线表示 Codex 模式打开后才走的路径。\n\nharness 参数取自会话的第一条用户消息，之后不再变，模型自己也选不了（[会话记录]({MIMO}packages/cli/src/session/session.ts)、[会话循环]({MIMO}packages/cli/src/session/prompt.ts)）。这个参数出现在 SDK 的请求类型里；本报告读到的 `mimo run` 命令和终端界面提交输入的代码都没有传它，官方设计说明也把“加命令行或界面入口”列在范围之外。所以在终端里实际只能靠环境变量，而环境变量管的是整个进程；经 SDK 或 HTTP 接口发起会话时才能逐个指定（[SDK 请求类型]({MIMO}packages/sdk/src/v2/gen/types.gen.ts)、[run 命令]({MIMO}packages/cli/src/cli/cmd/run.ts)、[界面输入]({MIMO}packages/cli/src/cli/cmd/tui/component/prompt/index.tsx)、[设计说明]({MIMO}docs/compose/spec/unify-default-harness.md)）。子代理的会话是否沿用父会话的参数，本报告没有追到。v0.1.16 及更早的版本按型号自动分流，经过见“定位与设计理念”一节。代码里的 codex 只是一个路线名：两条路线由同一个 Session 循环处理，没有另启一套 Codex 引擎。\n\n两条路线的工具表差别不只是多一个 exec。Codex 模式下，read、edit、write、grep、glob 这几个文件工具（连同 multiedit、notebook_edit）和读图片、音频、视频的三个工具不进本轮工具集，改由 apply_patch、view_image 和脚本的文件通道承担；bash 等其余已授权工具只是不向模型公布，运行时仍保留它们的定义，模型照旧直接调用时也能执行（[工具筛选]({MIMO}packages/cli/src/tool/registry.ts)、[工具集合与别名]({MIMO}packages/cli/src/tool/tool-script-ref.ts)、[会话循环]({MIMO}packages/cli/src/session/prompt.ts)）。MCP 工具在 Codex 模式下一律延后加载、用到时再搜索，只有配置里声明始终直接公布的例外（[开关]({MIMO}packages/cli/src/flag/flag.ts)）。默认路线下，读图片、音频、视频各有一个工具（v0.1.18 从 read 里拆出），只在当前模型声明能接收这类输入时才出现（[媒体工具]({MIMO}packages/cli/src/tool/read-media.ts)）；exec 默认不在工具表里，要另设 `MIMOCODE_ENABLE_EXEC_TOOL`。\n\nexec 的脚本跑在 QuickJS 里，这是一个体积很小的 JavaScript 引擎，脚本里没有 Node 的文件、进程和网络接口（[脚本引擎]({MIMO}packages/cli/src/workflow/sandbox.ts)）。脚本能做的事都由宿主明确交给它：一是 `tools.*`，按名字调用本轮已经筛出的工具，跑命令用别名 `exec_command` 转给 bash，改项目文件走 apply_patch；二是 `files.readText`／`files.writeText`，可以直接读工作目录和系统临时目录里的文件，写只能写到临时目录（[脚本宿主]({MIMO}packages/cli/src/tool/tool-script.ts)）。图里从脚本直接连到副作用的那条线，指的就是不经过工具定义的 files 通道。真正读写文件、启动进程和访问 MCP 的，始终是宿主一侧的代码，脚本引擎自己碰不到系统。以上依据 c76be68 的源码阅读，没有运行验证。',
+[('工具表','提示模板和 ToolRegistry 用同一个判定决定走哪条路线；判定只看环境变量和会话的 harness 参数，不看型号。Codex 模式只向模型公布 exec，文件和媒体工具换成 apply_patch、view_image 与脚本的文件通道，其余已授权工具的定义留在运行时','默认关闭，对 GPT 也一样。在终端里用环境变量打开后，这个进程里没有另行指定的会话都会跟着变；比较时记下版本和实际走的路线。'),('脚本隔离','QuickJS 里没有 Node 和网络接口，宿主另外交给脚本工具调用和受限的文件读写','脚本沙箱不等于 bash 运行在容器里：命令仍由宿主启动子进程执行。'),('副作用控制','直接调用和脚本里的 tools.* 都走原来的工具定义和权限询问；脚本的 files 通道不经过工具，只按路径限制：能读工作目录和临时目录，只能写临时目录','脚本只能调用本轮已筛出的工具，不会扩大授权；要改项目文件仍得经过 apply_patch 的权限询问。多文件写入也不等于数据库事务，失败不会自动回滚。')],
+'例如打开 Codex 模式后读取三个文件并比较：模型写一段 exec 脚本，用 files.readText 取出内容（这条路线上没有 read 工具，也可以经 exec_command 让 bash 去读），在脚本里整理后只回传比较结果，用意是少走几次模型与工具之间的往返，实际能省多少本报告没有测过。脚本里要改项目文件，仍得调用 apply_patch，经过原来的权限和路径检查。脚本失败时，exec 会返回失败状态、日志和已执行调用的记录；按这份记录核对失败前已经生效的动作，不能假定全部自动回滚。',
+'与 DeepSeek Harness 的全插件能力接缝相比，这里的重点是同一个 Session 循环上可以切换的两套工具契约。与 Pi 相比，脚本宿主和可选的 Codex 模式承担了更多产品策略；按型号自动分流这一层已在 v0.1.17 撤掉。',
+['page:mimo-c76-gpt','page:mimo-c76-system','page:mimo-c76-registry','page:mimo-c76-flag','page:mimo-c76-bundled-config','page:mimo-c76-session','page:mimo-c76-prompt','page:mimo-c76-sdk-types','page:mimo-c76-run','page:mimo-c76-tui-prompt','page:mimo-c76-spec-unify-default-harness','page:mimo-c76-tool-script-ref','page:mimo-c76-read-media','page:mimo-c76-sandbox','page:mimo-c76-tool-script'])
 # DeepSeek Harness links point at 0.2.2-rc.5 (npm latest at the 2026-12 check); the manifest still pins A07's older snapshot.
 DSH='https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/9c2670d3bce5275e0d1610272958121af87787bb/'
 add('A07','插件树、事件日志与模型可见历史','plugin',
@@ -445,11 +445,12 @@ LAYOUTS={
  'retrieval':([(0,0),(1,0),(2,0),(0,1),(1,1),(2,1),(1,2),(2,2)],[(0,1),(1,2),(3,4),(2,4),(4,5),(5,6),(6,7)]),
  'workflow':([(0,0),(1,0),(2,0),(0,1),(1,1),(2,1),(1,2),(2,2)],[(0,1),(1,2),(2,3),(3,4),(4,5),(5,4),(4,6),(6,7)]),
  'remote':([(0,0),(1,0),(2,0),(0,1),(1,1),(2,1),(1,2),(2,2)],[(0,1),(1,2),(2,3),(3,4),(4,5),(5,4),(4,6),(6,7)]),
+ # Two inputs feed one decision that forks into a default branch and an opt-in branch; both end in one sink.
+ 'switch':([(1,0),(1,1),(0,2),(2,2),(0,3),(2,3),(1,4),(2,0)],[(0,1),(7,1),(1,2),(1,3),(2,4),(3,5),(5,4),(5,6),(4,6)]),
 }
 EDGES={
  'A02':[(0,1),(1,2),(1,3),(2,3),(3,4),(3,5),(5,3),(4,6),(6,7),(7,5)],
  'A05':[(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,1),(6,0)],
- 'A06':[(0,1),(1,2),(1,3),(2,4),(3,5),(5,4),(4,6),(6,7)],
  'A07':[(0,2),(1,2),(2,3),(2,5),(4,5),(5,6),(5,7)],
  'A08':[(0,1),(1,0),(1,2),(2,4),(4,6),(6,7),(7,6),(6,3),(3,5),(5,4),(3,1),(7,2)],
  'A04':[(0,2),(2,1),(1,3),(2,4),(3,5),(4,5),(5,6),(6,7)],
@@ -478,6 +479,10 @@ EDGES={
  'H01':[(0,1),(1,2),(1,3),(2,4),(3,5),(4,6),(5,6),(6,7)],
  'H03':[(0,1),(1,2),(3,4),(2,4),(4,5),(5,6),(6,7)],
  'H04':[(0,1),(1,2),(2,3),(3,4),(4,5),(5,1),(5,7),(5,6)],
+}
+# Edges drawn dashed: paths that exist in the source but are off unless the user opts in.
+DASHED={
+ 'A06':{(1,3),(3,5),(5,4),(5,6)},
 }
 # Hand-drawn routes for edges the router would lay too close to a neighbour.
 # Points are exact pixel coordinates in render_diagram's 960-wide grid.
@@ -580,7 +585,7 @@ def render_diagram(key,p):
             if (x==px==nx) or (y==py==ny):continue
             simple.append((x,y))
         simple.append(pts[-1]);return simple
-    manual=ROUTES.get(key,{})
+    manual=ROUTES.get(key,{});dashed=DASHED.get(key,())
     for a,b in edges:
         if (a,b) in manual:
             pts=manual[(a,b)]
@@ -591,7 +596,7 @@ def render_diagram(key,p):
         else:pts=route(boxes[a],boxes[b])
         d='M'+' L'.join(f'{x} {y}' for x,y in pts)
         paths.append(f'<path class="edge-halo" d="{d}" fill="none" stroke="#f3f7f6" stroke-width="6"/>')
-        paths.append(f'<path data-edge="{a+1}-{b+1}" d="{d}" fill="none" stroke="#508984" stroke-width="1.7" marker-end="url(#arrow)"/>')
+        paths.append(f'<path data-edge="{a+1}-{b+1}" d="{d}" fill="none" stroke="#508984" stroke-width="1.7"'+(' stroke-dasharray="7 5"' if (a,b) in dashed else '')+' marker-end="url(#arrow)"/>')
     nodes=[]
     for i,((x,y,w,h),label) in enumerate(zip(boxes,p['nodes'])):
         lines=wrap(label);assert len(lines)<=4,(key,label,lines)
@@ -599,7 +604,7 @@ def render_diagram(key,p):
         base=y+h/2-(len(lines)-1)*12+6
         for j,line in enumerate(lines):nodes.append(f'<text x="{x+w/2}" y="{base+j*24}" font-size="16" text-anchor="middle" fill="#24453c">{html.escape(line)}</text>')
     title=html.escape(key.split('-')[0]+' · '+p['focus'])
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{title}"><title>{title}</title><desc>本图为相邻正文所述的架构切面。箭头表示主要信息或控制交接；具体证据和省略范围见正文。</desc><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="none" stroke="#508984" stroke-width="1.3"/></marker></defs><style>text{{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif}}</style><rect width="{width}" height="{height}" rx="16" fill="#f3f7f6"/><text x="40" y="38" font-size="20" font-weight="600" fill="#163d34">{title}</text><text x="40" y="66" font-size="14" fill="#60796f">深入一层 · 模块、交接与状态；配合图下的机制表阅读</text>{''.join(paths)}{''.join(nodes)}<text x="40" y="{height-30}" font-size="14" fill="#60796f">主路径经过裁剪；同色框仅用于突出阅读重点，不代表相同进程或权限。</text></svg>'''
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{title}"><title>{title}</title><desc>本图为相邻正文所述的架构切面。箭头表示主要信息或控制交接{'；虚线表示默认关闭、需手动开启的路径' if dashed else ''}；具体证据和省略范围见正文。</desc><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="none" stroke="#508984" stroke-width="1.3"/></marker></defs><style>text{{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif}}</style><rect width="{width}" height="{height}" rx="16" fill="#f3f7f6"/><text x="40" y="38" font-size="20" font-weight="600" fill="#163d34">{title}</text><text x="40" y="66" font-size="14" fill="#60796f">深入一层 · 模块、交接与状态；配合图下的机制表阅读</text>{''.join(paths)}{''.join(nodes)}<text x="40" y="{height-30}" font-size="14" fill="#60796f">主路径经过裁剪；同色框仅用于突出阅读重点，不代表相同进程或权限。{'虚线为默认关闭、需手动开启的路径。' if dashed else ''}</text></svg>'''
 
 
 def build_detail(key):

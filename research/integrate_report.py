@@ -10,11 +10,11 @@ ARCHITECTURE = r'''## 4.12 同源核心、不同产品：怎样判断继承了�
 | 演化关系 | 可以合理预期的共同点 | 必须重新核对的部分 | 选型时的含义 |
 |---|---|---|---|
 | Pi → Step Code | 会话、代理循环与扩展的部分结构来源相同 | 原生 Provider、工具名称、权限默认值、子代理和高级编排 | 简洁可定制与现成产品流程是两种选择；不能由血缘推断权限相同 |
-| OpenCode → MiMo Code | 可以辨认的会话与执行结构 | 模型特定工具、任务模式、记忆与检查点 | 重点比较模型与工具协同的实际方式 |
+| OpenCode → MiMo Code | 可以辨认的会话与执行结构 | 记忆与检查点、任务模式、可选的 exec 脚本工具路线 | 重点比较任务状态怎样保存和恢复；工具路线按版本和开关分别记录 |
 | OpenCode 相关核心 → 当前 Kilo | 会话与工具核心存在共同结构 | Kilo 账户、路由、恢复、云服务和费用 | 开放底座与商业整合可以并存，共同代码不等于同一产品 |
 | Gemini CLI 历史结构 → Qwen Code | 部分设计源于相近的终端代理路线 | 当前协议、预算、子任务、沙箱与目录限制 | 分支持续演化，比较时核对当前版本的实际行为 |
 
-上述关系分别依据各工具档案中的固定源码与官方说明；更细的实现和边界见 [A 类档案](03A-终端与开放编程代理.md)。其中 Step 的派生关系有明确[许可声明](https://raw.githubusercontent.com/stepfun-ai/Step-Code/be88ee77071188975475bcb5ef4e1edd0913d8ad/LICENSE-STATUS.md)，MiMo 的模型适配有独立[架构文档](https://github.com/XiaomiMiMo/MiMo-Code/blob/1579e7d9ee5fca87b707c3892dc725316674a9d6/docs/architecture/codex-microkernel-runtime.en.md)。这张表用于比较结构与产品取舍；性能需要另设任务验证。
+上述关系分别依据各工具档案中的固定源码与官方说明；更细的实现和边界见 [A 类档案](03A-终端与开放编程代理.md)。其中 Step 的派生关系有明确[许可声明](https://raw.githubusercontent.com/stepfun-ai/Step-Code/be88ee77071188975475bcb5ef4e1edd0913d8ad/LICENSE-STATUS.md)，MiMo 的 README 写明它是 OpenCode 的派生项目，并列出保留和新增的部分（[与 OpenCode 的关系](https://raw.githubusercontent.com/XiaomiMiMo/MiMo-Code/c76be68bc47877aa923f20953328c97db731623d/README.md)）。这张表用于比较结构与产品取舍；性能需要另设任务验证。
 
 产品接替也不等于源码继承。Antigravity CLI 接替了个人用户使用的 Gemini CLI，却是用 Go 另写的，源码没有公开，和 Antigravity 桌面应用共用同一套服务端代理框架；Gemini CLI 的扩展要按迁移指南改成插件，官方也说明两者一开始做不到功能一一对应。判断继承关系，应看源码与官方迁移说明，名称和接替公告只能作线索。[迁移公告](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)、[迁移指南](https://antigravity.google/docs/cli/gcli-migration)
 
