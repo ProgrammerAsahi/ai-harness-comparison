@@ -20,13 +20,15 @@ add('A01','上下文、执行权限与独立子任务怎样衔接','loop',
 '例如修复解析器：先读规则和测试，模型提出读取实现，工具返回代码；需要独立调查时委派子代理，主会话汇总后修改并运行测试。压缩发生时应保留已确认结论、失败测试和待办，不能把摘要当成原文件备份。',
 '与 Pi 的最小核心相比，Claude Code 把较多现成的上下文、权限与委派体验纳入产品。代价是不能仅凭公开 CLI 包确认商业内部所有实现；图表示官方描述的职责。',
 ['page:claude-how','page:claude-subagents','page:claude-sandbox','page:claude-permission-modes','page:claude-mods'])
+# Codex links point at rust-v0.172.0 (3d86e43), the source this profile now follows; the manifest still pins A02's September snapshot.
+CODEX='https://raw.githubusercontent.com/openai/codex/3d86e43b075adeba2193ec5c22ac92f55afd82e6/'
 add('A02','客户端、会话协议与执行边界','host',
-['用户与客户端\nCLI／App／IDE','会话与 turn 请求\n提交、打断、恢复','终端与 exec 入口\n终端连后台服务，exec 进程内','App Server 协议\n请求／通知／审批','codex-core\n上下文与工具调度','客户端交互桥\n展示事件、处理审批','执行与文件变更\n平台沙箱后端','会话事件与结果\n恢复、审阅、验收'],
-'Codex 要把同一任务呈现给不同客户端，因此“界面”与“运行中的会话”分开理解更清楚。App Server 用请求和通知传递线程、轮次与条目；一次 turn 内可产生多个工具条目。core 负责实际代理逻辑，界面消费进度，并在协议要求时处理审批。终端界面和 `codex exec` 也不直接调用 core，都经 App Server 的请求和通知与 core 交互，只是连接方式不同。按 0.167.0 的源码，交互终端默认启动或复用一个脱离终端的共享后台 App Server（[`daemon_auto_start` 默认开启](https://raw.githubusercontent.com/openai/codex/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs)），经本机套接字连接它，退出界面后这个后台服务仍在运行；加 `--no-daemon`、在配置里关掉这一项，或遇到少数不兼容的启动参数时，才[退回本进程内启动](https://raw.githubusercontent.com/openai/codex/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/startup_orchestration.rs)。`codex exec` 仍在[本进程里启动 App Server](https://raw.githubusercontent.com/openai/codex/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/exec/src/lib.rs)。IDE、桌面 App 等外部客户端则通过标准输入输出或 WebSocket 连接。几种入口背后是同一套会话协议。',
-[('协议层','客户端发起请求，服务端持续报告条目状态','一次请求返回不代表整个任务已经完成。'),('执行层','工具请求经过策略与具体沙箱后端','macOS、Linux、Windows 的实现不同，不能拿一种平台的隔离承诺套用全部。'),('历史与分工','会话历史、压缩和子代理控制是不同职责','恢复聊天不等于恢复文件系统；并行任务仍需管理工作目录。')],
-'例如改 API：客户端创建轮次，core 组织上下文并请求模型；命令需要审批时，客户端收到请求并返回决定。允许后才进入相应执行路径，输出再作为工具条目回到会话。用户看到的“正在运行”表示任务仍处于执行阶段，其中也可能包含等待工具返回的时间。',
+['用户与客户端\nCLI／App／IDE','会话与 turn 请求\n提交、插话、打断、恢复','终端与 exec 入口\n终端默认连后台服务\nexec 进程内或 --remote','App Server 协议\n请求／通知／审批\nstdio、套接字或 WS','codex-core\n上下文与工具调度\n可接自动审阅','客户端交互桥\n展示事件\n人工审批与确认点','执行与文件变更\n本地或远端执行器\n平台沙箱后端','会话事件与结果\n恢复、审阅、验收'],
+f'Codex 要把同一任务呈现给不同客户端，因此“界面”与“运行中的会话”分开理解更清楚。App Server 用请求和通知传递线程、轮次与条目；一次 turn 内可产生多个工具条目（[App Server 文档](https://learn.chatgpt.com/docs/app-server.md)）。core 负责实际代理逻辑，界面消费进度，并在协议要求时处理审批。终端界面和 `codex exec` 也不直接调用 core，都经 App Server 的请求和通知与 core 交互，只是连接方式不同。按 0.172.0 的源码，交互终端默认启动或复用一个脱离终端的共享后台 App Server（[`daemon_auto_start` 默认开启]({CODEX}codex-rs/features/src/lib.rs)），经本机套接字连接它，退出界面后这个后台服务仍在运行；加 `--no-daemon`、在配置里关掉这一项，或遇到不兼容的启动参数时，才[退回本进程内启动]({CODEX}codex-rs/tui/src/startup_orchestration.rs)。例如 `--no-daemon` 不能和 `--remote` 同时使用；在 Windows 上以管理员身份启动时，终端会自动改为进程内启动。`codex exec` 默认仍在[本进程里启动 App Server]({CODEX}codex-rs/exec/src/lib.rs)；0.171.0 起可以加 [`--remote <地址>`]({CODEX}codex-rs/exec/src/cli.rs)，改连一个已经在运行的 App Server。IDE、桌面 App 等外部客户端可以通过标准输入输出（默认）、本机 Unix 套接字或实验性的 WebSocket 连接；`--remote` 的地址相应地写成 `ws://`、`wss://` 或 `unix://`（[地址解析]({CODEX}codex-rs/app-server-client/src/remote_addr.rs)）。几种入口背后是同一套会话协议。',
+[('协议层','客户端发起请求，服务端持续报告条目状态；进行中的 turn 可以用 `turn/steer` 追加输入，不必另开一轮','一次请求返回不代表整个任务已经完成。'),('执行层',f'工具请求经过策略与具体沙箱后端：macOS 用系统自带的 Seatbelt，Linux 和 WSL2 用 bubblewrap 管文件限制，原生 Windows 有自己的沙箱（[沙箱文档](https://learn.chatgpt.com/docs/sandboxing.md)、[core 说明]({CODEX}codex-rs/core/README.md)）','各平台的实现和前置条件不同，Linux 上要先装 bubblewrap；不能拿一种平台的隔离承诺套用全部。'),('历史与分工','会话历史、压缩和子代理控制是不同职责','恢复聊天不等于恢复文件系统；并行任务仍需管理工作目录。')],
+f'例如改 API：客户端创建轮次，core 组织上下文并请求模型；命令需要审批时，决定可能来自客户端里的人，也可能来自配置的自动审阅者：设了 `approvals_reviewer = "auto_review"`（并配合 `on-request` 等交互式审批策略），审批请求就交给另一个审阅代理判断，不再停下来等人（[Auto-review](https://learn.chatgpt.com/docs/sandboxing/auto-review.md)）。组织在 `requirements.toml` 里设成 `prompt-user` 的命令规则例外：每次都要人重新确认，自动审阅和会话内的长期批准都不能代替（[人工确认点]({CODEX}codex-rs/app-server/README.md)）。允许后才进入相应执行路径，输出再作为工具条目回到会话。用户看到的“正在运行”表示任务仍处于执行阶段，其中也可能包含等待工具返回的时间。',
 '与仅把 HTTP 模型接口包在聊天窗口里的工具相比，Codex 的客户端协议还要承载工具、审批和持续会话。与云端远程工作机相比，本地 core 的边界不自动等于云产品全部实现。',
-['codex:codex-rs/app-server/README.md','codex:codex-rs/core/README.md','codex:codex-rs/core/src/sandboxing/mod.rs','codex:codex-rs/core/src/compact.rs','page:codex-app-server-client-readme','page:codex-tui-cargo'])
+['page:codex172-app-server-readme','page:codex172-core-readme','page:codex172-sandboxing','page:codex172-compact-task','page:codex172-compact','page:codex172-tui-startup','page:codex172-exec-cli','page:codex172-app-server-client-readme','page:codex172-tui-cargo','page:codex172-core-cargo'])
 add('A03','模型客户端与工具调度器之间的状态交接','loop',
 ['终端输入\n任务与附件','GeminiClient\n会话历史与请求','模型响应流\n文本／函数调用','Scheduler 状态机\n排队、确认、取消','ToolExecutor\n实际执行工具','CompletedToolCall\n按调用 ID 返回','终端显示与续轮\n继续或结束','AgentLoopContext\n配置／MessageBus'],
 'Gemini CLI 把“生成下一步”与“把工具执行好”拆开。GeminiClient 管理模型会话；Scheduler 接收工具请求队列，用状态管理器、执行器与消息总线协调确认、执行和取消。这样终端可以随工具状态变化及时显示进度。',
@@ -609,9 +611,9 @@ def build_detail(key):
 
 SUPPLEMENTS={
  'A02':dict(suffix='execution',focus='一次命令：策略判断、审批与操作系统限制',layout='workflow',
-  nodes=['模型提出命令\n尚未产生副作用','执行策略与权限配置\n决定允许的执行方式','审批交互（如需要）\n客户端返回决定','拒绝／取消\n返回明确状态','准备获准执行\n命令、目录及权限','平台沙箱后端\n落实可执行的限制','进程输出与退出状态\n形成工具观察','会话继续或结束\n根据真实结果判断'],
+  nodes=['模型提出命令\n尚未产生副作用','执行策略与权限配置\n决定允许的执行方式\n组织规则可强制人工确认','审批（如需要）\n人或自动审阅者决定\n强制确认点只认人','拒绝／取消\n返回明确状态','沙箱请求已准备\n命令、目录及权限','本地启动器或远端执行器\n按平台沙箱落实限制','进程输出与退出状态\n形成工具观察','会话继续或结束\n根据真实结果判断'],
   edges=[(0,1),(1,2),(1,3),(2,3),(2,4),(1,4),(4,5),(5,6),(6,7)],
-  text='这幅图单独拆开命令出口。策略判断决定该走哪条路径；需要审批时，用户或配置中的审批机制给出决定；获准动作再按实际配置进入执行后端。具体策略可能无需交互，也可能拒绝执行。审批回答的是“是否准许”，沙箱回答的是“运行时能碰到什么”，两者不能互相替代。恢复会话后，仍要检查命令是否已经执行及其退出状态，避免把缺少结果的调用直接重复一次。'),
+  text=f'这幅图单独拆开命令出口。策略判断决定该走哪条路径；需要审批时，决定可能来自用户，也可能来自配置的自动审阅者。组织在 `requirements.toml` 里设的人工确认点只接受人的决定：自动审阅和此前的批准都不算数；通过 App Server 接入时，如果请求那一刻没有能回答这类确认的客户端连着，命令直接被拒绝（这部分接口仍是实验性的）。获准的命令先由沙箱组件选定策略、包装成受限的形式，再交给本地启动器运行；远端执行时，路径和权限随请求一起发给远端执行器（[沙箱模块]({CODEX}codex-rs/core/src/sandboxing/mod.rs)）。具体策略可能无需交互，也可能拒绝执行。审批回答的是“是否准许”，沙箱回答的是“运行时能碰到什么”，两者不能互相替代。恢复会话后，仍要检查命令是否已经执行及其退出状态，避免把缺少结果的调用直接重复一次。0.172.0 起，`codex exec resume` 会恢复保存的沙箱权限、工作目录和工作区根目录（[0.172.0 发行说明](https://learn.chatgpt.com/docs/changelog)）；恢复的是这些设置，命令是否执行过仍要自己核对。'),
  'A17':dict(suffix='continuation',focus='一轮结束之后：目标、编排与日历触发',layout='workflow',
   nodes=['用户任务与显式目标\n宿主持有会话状态','当前 run\n可能含重试和压缩','取消／清除目标\n先持久化权威状态','workflow 调用\n有边界的一次编排','agent_settled\n本轮真正落定','目标与预算检查\n决定是否允许续轮','宿主安排下一轮\n重新检查取消状态','cron 日历触发\n独立的时间调度入口'],
   edges=[(0,1),(1,3),(3,4),(1,4),(2,4),(4,5),(5,6),(6,1),(7,1)],
