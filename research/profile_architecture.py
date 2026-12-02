@@ -41,13 +41,15 @@ add('A04','主会话与专用 Agent 工具如何分工','tree',
 '例如排查构建失败：主会话保留用户目标，一条专用调查分析依赖错误，主任务检查构建配置；返回结果后再决定修改。验收应检查导致失败的命令是否恢复，而不只检查子代理是否返回“已找到原因”。',
 '与 Gemini CLI 比较时，重点检查各自的工具实现与模型适配。与重型团队编排器相比，单个 Agent 工具也不自动具备共享任务板和全队调度。',
 ['qwen-code:packages/core/src/core/client.ts','qwen-code:packages/core/src/tools/agent/agent.ts'])
-add('A05','请求适配与上下文压缩是两条独立职责','loop',
-['用户与客户端\n任务、项目资料','Agent 会话\n累积消息与观察','LLM Requester\nProvider 请求适配','工具调用处理\n解释模型输出','文件与命令操作\n返回实际观察','历史更新\n保留工具结果','任务结果\n人工审查与测试','Full Compaction\n整理超长上下文'],
-'Kimi Code 的请求层把代理内部信息转换为具体 Provider 接口能接受的请求；压缩策略则负责在历史变长时重新组织可用材料。两者都影响模型看到什么，但解决的问题不同：接口适配处理格式，压缩处理容量。换一个兼容接口，不能据此保证原有长任务行为也完全一致。',
-[('LLM Requester','准备请求并处理服务端响应','认证成功只证明一层可用。'),('Full Compaction','在有限窗口中维持后续任务所需信息','旧细节可能不再逐字存在，关键约束要有稳定载体。'),('执行反馈','工具观察继续参与模型判断','摘要与聊天记录不能代替仓库里的实际补丁。')],
-'在大规模重命名中，前几轮找到调用点，后几轮修改并检查。发生压缩后，仍需知道哪些目录已完成、哪些测试失败、哪些公开接口不能变。若漏掉一个范围限制，应先检查输入和摘要，再断言模型理解能力不足。',
-'与单轮聊天客户端相比，Kimi Code 的关键是持续的请求—观察过程。与其他编码代理比较时，固定任务长度，记录首次回答及压缩前后约束的保留情况。',
-['kimi-code:packages/agent-core-v2/src/agent/llmRequester/llmRequester.ts','kimi-code:packages/agent-core-v2/src/agent/fullCompaction/strategy.ts','kimi-code:docs/en/configuration/providers.md'])
+# Kimi Code links point at the CLI 2.8.1 commit read for this rewrite; the manifest still pins A05's older snapshot.
+KIMI='https://raw.githubusercontent.com/MoonshotAI/kimi-code/62402f173c5a838a1c1f8fa263b637a22486fa39/'
+add('A05','模型请求、工具执行与上下文压缩怎样分工','loop',
+['用户与客户端\nCLI／ACP／Web 界面','AgentLoopService\nagent-core-v2 宿主\n每步组装历史与工具','ProtocolAdapterRegistry\n按模型配置选协议\n初始化请求器','core llm 请求\n协议流水线、Provider 补丁\n重试与恢复策略','core 循环\n收下回复，取出工具调用','工具执行器\n权限策略逐条判定\n编辑前备份文件','会话历史\n工具调用与结果成对记录\n结束时交回界面','Full Compaction\n每步检查用量\n超过阈值才整理'],
+f'按 CLI 2.8.1（提交 62402f1）的源码，Kimi Code 把“向模型发一次请求”单独做成内部包 `@moonshot-ai/core` 里的 llm 模块；旧版放在 `agent-core-v2` 里的 `llmRequester.ts` 已经删除（[请求器]({KIMI}packages/core/src/llm/requester.ts)、[设计说明]({KIMI}packages/agent-core-v2/docs/en/llm.md)）。按包说明，轮次循环、工具和存储的运行代码也在这个包里，所以“收下模型回复、取出工具调用、把结果接回对话”这一圈本身由它提供（[core 包说明]({KIMI}packages/core/package.json)）。`agent-core-v2` 是宿主：它为每个代理建好循环，交给循环系统提示、工具表和自己的工具执行器，并负责权限判定、文件备份、事件记录和上下文压缩（[循环组装]({KIMI}packages/agent-core-v2/src/agent/loop/loopService.ts)）。\n\n一次请求是这样拼出来的：`ProtocolAdapterRegistry` 先按模型配置选定协议（Anthropic、OpenAI、OpenAI Responses、Google GenAI 四种之一），填好端点、凭据和超时，得到一个初始化好的请求器（[协议适配]({KIMI}packages/agent-core-v2/src/llm-adapter/protocol/protocol.ts)）；循环每走一步，宿主再补上消息、工具表和策略，调用一次 `generate`。请求器按固定的流水线把通用消息编成具体接口的格式，各家接口的差异写成协议上的补丁，Kimi 自己的接口也是这样一份补丁。重试、凭据恢复和图片视频的处理，都作为策略挂在请求外面。设计说明还定下一条原则：配置按原样使用，模型不支持的功能直接报错，不悄悄换一种行为。\n\n压缩不在请求库里，仍由 `agent-core-v2` 的 fullCompaction 负责：默认在用量达到模型输入上限的 85%，或剩余空间不足 5 万 token 时整理历史，切分点避开还没收到结果的工具调用（[压缩策略]({KIMI}packages/agent-core-v2/src/agent/fullCompaction/strategy.ts)）。两者都影响模型看到什么，但解决的问题不同：协议适配处理格式，压缩处理容量。换一个兼容接口，不能据此保证原有长任务行为也完全一致。',
+[('core 请求（协议与 Provider 补丁）','一次请求由协议、端点、模型、配置、内容和策略几部分组合而成，流式返回事件和最终结果；重试、凭据恢复和媒体处理作为策略挂在外面','认证成功只证明一层可用；配置按原样使用，不支持的功能直接报错，不会悄悄改用别的行为。'),('Full Compaction',f'每步检查用量，超过阈值才整理历史；为模型输出预留的空间可在配置文件 `[loop_control]` 的 `reserved_context_size` 里调整（[配置说明]({KIMI}docs/en/configuration/config-files.md)）','旧细节可能不再逐字存在，关键约束要有稳定载体。'),('工具执行与权限',f'循环取出的工具调用交给 agent-core-v2 的执行器，[权限策略]({KIMI}packages/agent-core-v2/src/agent/permissionPolicy/permissionPolicyService.ts)按固定顺序逐条判定；编辑文件前（子代理的编辑也算进主代理这一轮）和每轮结束时[备份被改的文件]({KIMI}packages/agent-core-v2/src/features/fileHistory/fileHistoryService.ts)，执行结果作为观察写回历史','摘要与聊天记录不能代替仓库里的实际补丁；备份不等于回退，回退代码仍靠 Git。')],
+'在大规模重命名中，前几轮找到调用点，后几轮修改并检查。每一步，宿主把当前历史和工具表交给请求器；模型提出读文件或改文件，执行器先过权限策略再动手，结果和对应的调用成对写回历史。用量没到阈值时，历史原样进入下一步；到了阈值才压缩。发生压缩后，仍需知道哪些目录已完成、哪些测试失败、哪些公开接口不能变。若漏掉一个范围限制，应先检查输入和摘要，再断言模型理解能力不足。',
+'与单轮聊天客户端相比，Kimi Code 的关键是持续的请求—观察过程。与其他编码代理比较时，固定任务长度，记录首次回答及压缩前后约束的保留情况。图中把 core 与 agent-core-v2 画成两层，依据的是包的划分和循环组装代码；进程怎样划分、Web 与桌面界面怎样连到同一核心，本报告没有读服务端源码，图中不作表示。',
+['page:kimi-62402-loop-service','page:kimi-62402-protocol-adapter','page:kimi-62402-core-requester','page:kimi-62402-llm-guide','page:kimi-62402-compaction','page:kimi-62402-permission-service','page:kimi-62402-file-history','page:kimi-62402-providers'])
 # MiMo Code links point at the commit read for this correction; the manifest still pins A06's older snapshot.
 MIMO='https://raw.githubusercontent.com/XiaomiMiMo/MiMo-Code/b8dbe084ed8e77be2f75a85a9c880031aed699c9/'
 add('A06','同一 Session 内，模型工具表与脚本执行怎样分层','host',
@@ -444,6 +446,7 @@ LAYOUTS={
 }
 EDGES={
  'A02':[(0,1),(1,2),(1,3),(2,3),(3,4),(3,5),(5,3),(4,6),(6,7),(7,5)],
+ 'A05':[(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,1),(6,0)],
  'A06':[(0,1),(1,2),(1,3),(2,4),(3,5),(5,4),(4,6),(6,7)],
  'A07':[(0,2),(1,2),(2,3),(2,5),(4,5),(5,6),(5,7)],
  'A08':[(0,1),(1,0),(1,2),(2,4),(4,6),(6,7),(7,6),(6,3),(3,5),(5,4),(3,1),(7,2)],
