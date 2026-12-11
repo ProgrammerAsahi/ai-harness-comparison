@@ -216,5 +216,50 @@ class RealRecodeOne(unittest.TestCase):
         self.assertEqual(per_field["F23"], [10, 8])
 
 
+class SyntheticRecodeTwo(unittest.TestCase):
+    """recode-2 replaces opus with gemini and uses the 15 fields revised in fields-0.11."""
+
+    def test_new_coder_pair_and_fields_011_revised_split(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "data" / "schema").mkdir(parents=True)
+            (root / "data" / "schema" / "fields.json").write_bytes(
+                (STUDY / "data" / "schema" / "fields.json").read_bytes())
+            for folder in ("data/rounds", "data/configs", "data/codings/gpt", "data/codings/gemini",
+                           f"batches/{BATCH_A}/opus", f"batches/{BATCH_A}/gpt"):
+                (root / folder).mkdir(parents=True)
+            (root / "data" / "rounds" / "recode-2.json").write_text(
+                json.dumps({"round": "recode-2", "synthetic": True, "codebook_version": "fields-0.11",
+                            "coders": [{"id": "gpt"}, {"id": "gemini"}],
+                            "tools": [{"tool_id": "Z90", "role": "recode", "config_id": CFG_A}]}),
+                encoding="utf-8")
+            (root / "data" / "configs" / f"{CFG_A}.json").write_text(
+                json.dumps({"schema_version": "config-0.1", "synthetic": True, "config_id": CFG_A, "round": BATCH_A}),
+                encoding="utf-8")
+            # old pair (opus vs gpt): differ on F03 (revised in 0.11) and F01 (other) -> 34/36
+            (root / "batches" / BATCH_A / "opus" / f"{CFG_A}.json").write_text(
+                json.dumps(coding(CFG_A, BATCH_A, "opus", {"F01": "a"})), encoding="utf-8")
+            (root / "batches" / BATCH_A / "gpt" / f"{CFG_A}.json").write_text(
+                json.dumps(coding(CFG_A, BATCH_A, "gpt", {"F01": "b", "F03": ["g"]})), encoding="utf-8")
+            # new pair (gpt vs gemini): differ only on F01 (other) -> 35/36; gpt changed F03 -> 35/36 self
+            (root / "data" / "codings" / "gpt" / f"{CFG_A}.json").write_text(
+                json.dumps(coding(CFG_A, "recode-2", "gpt", {"F01": "b"})), encoding="utf-8")
+            (root / "data" / "codings" / "gemini" / f"{CFG_A}.json").write_text(
+                json.dumps(coding(CFG_A, "recode-2", "gemini", {"F01": "c"})), encoding="utf-8")
+
+            res = rc.compare_round("recode-2", root=root)
+            self.assertEqual(res["new_coders"], ["gpt", "gemini"])
+            self.assertEqual(len(res["revised"]), 15)
+            r = res["rows"][0]
+            self.assertEqual(r["original"], round(34 / N_FIELDS, 4))
+            self.assertEqual(r["new"], round(35 / N_FIELDS, 4))
+            self.assertEqual(r["gpt_self"], round(35 / N_FIELDS, 4))
+            self.assertIsNone(r["gemini_self"])
+            self.assertEqual(r["revised_old"], (14, 15))
+            self.assertEqual(r["revised_new"], (15, 15))
+            self.assertEqual(r["other_old"], (20, 21))
+            self.assertEqual(r["other_new"], (20, 21))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -89,6 +89,35 @@ class TrialDistance(unittest.TestCase):
             got = {cid: rnd for cid, (rnd, _) in latest_codings(root).items()}
             self.assertEqual(got, {"Z1": "batch-10", "Z2": "recode-1", "Z3": "recode-2"})
 
+    def test_latest_codings_and_compute_support_non_opus_coder_pairs(self):
+        from trial_distance import compute, round_coders
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "data" / "schema").mkdir(parents=True)
+            (root / "data" / "schema" / "fields.json").write_text(json.dumps(SCHEMA), encoding="utf-8")
+            (root / "data" / "rounds").mkdir(parents=True)
+            (root / "data" / "rounds" / "recode-2.json").write_text(
+                json.dumps({"round": "recode-2", "coders": [{"id": "gpt"}, {"id": "gemini"}]}), encoding="utf-8")
+            (root / "data" / "configs").mkdir(parents=True)
+            (root / "data" / "adjudications").mkdir(parents=True)
+            v1 = FIELDS["F01"]["vocabulary"][1]["id"]
+            for cid, differ in (("Z01__a__cli", False), ("Z02__b__cli", True)):
+                (root / "data" / "configs" / f"{cid}.json").write_text(
+                    json.dumps({"product": cid, "evidence": [{"evidence_kind": "source_path"}]}), encoding="utf-8")
+                for c, over in (("gpt", {}), ("gemini", {"F01": {"status": "known", "value": v1}} if differ else {})):
+                    p = root / "data" / "codings" / c / f"{cid}.json"
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text(json.dumps({"round": "recode-2", "codebook_version": SCHEMA["schema_version"],
+                                             "fields": coding(**over)}), encoding="utf-8")
+            # stale adjudication from an earlier opus/gpt round must not be applied to recode-2
+            (root / "data" / "adjudications" / "Z02__b__cli.json").write_text(
+                json.dumps({"codings": {"opus": "batch-1", "gpt": "batch-1"}, "fields": {}}), encoding="utf-8")
+            self.assertEqual(round_coders(root / "data" / "codings", root=root), ("gpt", "gemini"))
+            res = compute(root)
+            self.assertEqual(res["coders"], ("gpt", "gemini"))
+            self.assertEqual(res["variants"], ("gpt", "gemini", "agreed"))
+            self.assertEqual(len(res["pairs"]), 1)
+
     def test_spearman_handles_ties(self):
         self.assertAlmostEqual(spearman([1, 2, 2, 3], [1, 2, 2, 3]), 1)
         self.assertAlmostEqual(spearman([1, 2, 3], [3, 2, 1]), -1)

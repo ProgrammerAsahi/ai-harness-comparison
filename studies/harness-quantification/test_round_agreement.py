@@ -162,13 +162,29 @@ class RoundRows(unittest.TestCase):
         for r, line in zip(rows, lines[1:]):
             self.assertTrue(line.startswith(f"{r['round']} | {', '.join(r['codebooks'])} | {r['configs']} | "))
 
+    def test_non_opus_coder_pair_in_data_codings(self):
+        self.fx.put("batches/batch-1", "C1", "batch-1")
+        for c, n in (("gpt", 0), ("gemini", 2)):
+            p = self.fx.root / "data" / "codings" / c / "C2.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"config_id": "C2", "round": "recode-2",
+                                     "codebook_version": "fields-0.11", "fields": fields(n)}), encoding="utf-8")
+        (self.fx.root / "data" / "configs" / "C2.json").write_text(
+            json.dumps({"evidence": [{"evidence_kind": "source_path"}]}), encoding="utf-8")
+        rows, table = self.fx.rows()
+        self.assertEqual([r["round"] for r in rows], ["batch-1", "recode-2"])
+        self.assertEqual(rows[-1]["configs"], 1)
+        self.assertAlmostEqual(rows[-1]["mean"], round((N - 2) / N, 4))
+        self.assertTrue(table.splitlines()[-1].startswith("recode-2 | fields-0.11 | 1 | "))
+
 
 class RepositoryRounds(unittest.TestCase):
     def test_rows_follow_the_repository_round_folders(self):
         res = compute()
         rows = round_rows(res, HERE)
         names = [b.name for b in archived_rounds()]
-        current = sorted((HERE / "data" / "codings" / "opus").glob("*.json"))
+        cur_coders = trial_distance.round_coders(HERE / "data" / "codings", root=HERE)
+        current = sorted((HERE / "data" / "codings" / cur_coders[0]).glob("*.json")) if len(cur_coders) >= 2 else []
         if current:
             names.append(json.loads(current[0].read_text(encoding="utf-8"))["round"])
         self.assertEqual([r["round"] for r in rows], names)

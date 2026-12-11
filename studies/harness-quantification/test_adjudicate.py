@@ -150,6 +150,119 @@ class Adjudicate(unittest.TestCase):
     def test_real_adjudications_are_valid(self):
         self.assertEqual(adj.check_all(), [])
 
+    def test_v2_dynamic_coders_and_facet_adjudication(self):
+        # F01 has required facet secondary_modes (excludes_value); F12 has hard_stop/soft_notice/mode_unknown
+        f12_v = [v["id"] for v in CTX.fields["F12"]["vocabulary"][:2]]
+        f01_v0 = CTX.fields["F01"]["vocabulary"][0]["id"]
+        f01_v1 = CTX.fields["F01"]["vocabulary"][1]["id"]
+        f01_v2 = CTX.fields["F01"]["vocabulary"][2]["id"]
+        # Both coders agree on F01 main value (f01_v0) but disagree on secondary_modes facet;
+        # they disagree on F12 main value (f12_v vs f12_v[:1]).
+        gpt = record("gpt",
+                     F01={"status": "known", "value": f01_v0, "facets": {"secondary_modes": [f01_v1]}},
+                     F12={"status": "known", "value": f12_v,
+                          "facets": {"hard_stop": f12_v, "soft_notice": [], "mode_unknown": []}})
+        gpt["round"] = "recode-2"
+        gem = record("gemini",
+                     F01={"status": "known", "value": f01_v0, "facets": {"secondary_modes": [f01_v2]}},
+                     F12={"status": "known", "value": f12_v[:1],
+                          "facets": {"hard_stop": f12_v[:1], "soft_notice": [], "mode_unknown": []}})
+        gem["round"] = "recode-2"
+        codings = {CID: ("recode-2", {"gpt": gpt, "gemini": gem})}
+
+        self.assertEqual(adj.disagreements(SCHEMA, gpt, gem), ["F12"])
+        self.assertEqual(adj.facet_disagreements(SCHEMA, gpt, gem), {"F01": ["secondary_modes"]})
+
+        labels, files = adj.blind_inputs(SCHEMA, codings, seed=3, include_facets=True)[CID]
+        self.assertEqual(sorted(labels.values()), ["gemini", "gpt"])
+        self.assertEqual(files["甲"]["main_fields"], ["F12"])
+        self.assertEqual(files["甲"]["facet_fields"], {"F01": ["secondary_modes"]})
+        self.assertNotIn("gemini", json.dumps(files, ensure_ascii=False))
+
+        r1 = {"config_id": CID,
+              "items": [{"field": "F12", "pick": "甲", "rationale": "x"}],
+              "facet_items": [{"field": "F01", "facet": "secondary_modes", "pick": "乙", "rationale": "y"}]}
+        self.assertEqual(adj.check_reading(r1, CID, files, CTX), [])
+        bad_r = copy.deepcopy(r1)
+        bad_r["facet_items"][0].update(pick="neither", value=["no_such_mode"])
+        self.assertTrue(any("vocabulary" in e for e in adj.check_reading(bad_r, CID, files, CTX)))
+        r2 = {"config_id": CID,
+              "items": [{"field": "F12", "pick": "甲", "rationale": "x2"}],
+              "facet_items": [{"field": "F01", "facet": "secondary_modes", "pick": "甲", "rationale": "y2"}]}
+        u1f, u2f = (adj.unblind_facets(r, labels, files, CTX) for r in (r1, r2))
+        af, of = adj.settle_facets(u1f, u2f, CTX)
+        self.assertEqual(af, {})
+        self.assertEqual(of, [("F01", "secondary_modes")])
+
+        # Build a valid adjudication-0.2 record where F12 picks gemini and F01.secondary_modes picks gpt
+        v2 = {
+            "schema_version": adj.SCHEMA_VERSION_V2, "synthetic": False, "round": "adjudication-2",
+            "config_id": CID, "codebook_version": SCHEMA["schema_version"],
+            "codings": {"gpt": "recode-2", "gemini": "recode-2"},
+            "adjudicated_at": "2026-12-16",
+            "readers": {"r1": "MiMo V2.6 Pro", "r2": "Qwen4-Max"},
+            "fields": {
+                "F12": {"choice": "gemini", "status": "known", "value": f12_v[:1], "unknown_reason": None,
+                        "settled_by": "readers_agree", "picks": {"r1": "gemini", "r2": "gemini"},
+                        "rationale": "按条目实证判。", "evidence": ""},
+            },
+            "facets": {
+                "F01": {
+                    "secondary_modes": {
+                        "choice": "gpt", "value": [f01_v1], "settled_by": "readers_agree",
+                        "picks": {"r1": "gpt", "r2": "gpt"}, "rationale": "按次模式判。", "evidence": "",
+                    }
+                }
+            },
+        }
+        self.assertEqual(adj.check_adjudication(v2, codings, CTX), [])
+
+        # Missing required facet disagreement is caught
+        missing_f = copy.deepcopy(v2)
+        missing_f["facets"] = {}
+        self.assertTrue(any("missing differing facets" in e for e in adj.check_adjudication(missing_f, codings, CTX)))
+
+        # Stale facet after main-field 'neither' change (e.g. hard_stop still has dropped member) is caught
+        stale = copy.deepcopy(v2)
+        f12_v3 = CTX.fields["F12"]["vocabulary"][2]["id"]
+        stale["fields"]["F12"].update(choice="neither", value=[f12_v3], settled_by="lead", picks={})
+        errs = adj.check_adjudication(stale, codings, CTX)
+        self.assertTrue(any("subset of value" in e or "complement" in e or "hard_stop" in e for e in errs), errs)
+
+        # Updating F12 facets alongside main-field 'neither' makes it pass cleanly
+        fixed = copy.deepcopy(stale)
+        fixed["facets"]["F12"] = {
+            "hard_stop": {"choice": "neither", "value": [f12_v3], "settled_by": "lead", "picks": {},
+                          "rationale": "同步更新子维度。", "evidence": ""},
+            "soft_notice": {"choice": "neither", "value": [], "settled_by": "lead", "picks": {},
+                            "rationale": "无软提示。", "evidence": ""},
+            "mode_unknown": {"choice": "neither", "value": [], "settled_by": "lead", "picks": {},
+                             "rationale": "均已确定。", "evidence": ""},
+        }
+        self.assertEqual(adj.check_adjudication(fixed, codings, CTX), [])
+
+    def test_check_all_keeps_adjudication_1_valid_when_recode_2_lands_in_data_codings(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "data" / "schema").mkdir(parents=True)
+            (root / "data" / "schema" / "fields.json").write_text(json.dumps(SCHEMA), encoding="utf-8")
+            _, p = pair()[CID]
+            for c in ("opus", "gpt"):
+                f = root / "batches" / "batch-9" / c / f"{CID}.json"
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps(p[c]), encoding="utf-8")
+            # Now recode-2 (gpt + gemini) lands in data/codings
+            for c in ("gpt", "gemini"):
+                f = root / "data" / "codings" / c / f"{CID}.json"
+                f.parent.mkdir(parents=True, exist_ok=True)
+                rec = dict(p["gpt"], round="recode-2")
+                f.write_text(json.dumps(rec), encoding="utf-8")
+            # Existing adjudication-1 record for batch-9 (opus/gpt) must still validate cleanly
+            (root / "data" / "adjudications").mkdir(parents=True)
+            (root / "data" / "adjudications" / f"{CID}.json").write_text(
+                json.dumps(adjudication(pair())), encoding="utf-8")
+            self.assertEqual(adj.check_all(root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

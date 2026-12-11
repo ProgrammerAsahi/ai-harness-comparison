@@ -54,17 +54,78 @@ def archived_rounds(root=HERE):
             + sorted((root / "batches").glob("recode-*/"), key=num))
 
 
+def round_coders(folder, round_name=None, root=HERE):
+    """Ordered coder ids present under a round folder (archived batch/recode or data/codings)."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return ()
+    dirs = sorted(d.name for d in folder.iterdir() if d.is_dir() and any(d.glob("*.json")))
+    if not dirs:
+        return ()
+    if round_name is None:
+        first = next(iter(sorted((folder / dirs[0]).glob("*.json"))), None)
+        round_name = load_json(first).get("round") if first else None
+    if round_name:
+        rpath = Path(root) / "data" / "rounds" / f"{round_name}.json"
+        if rpath.exists():
+            rnd = load_json(rpath)
+            wanted = [c["id"] for c in rnd.get("coders", []) if isinstance(c, dict) and c.get("id") in dirs]
+            if wanted:
+                return tuple(wanted + [d for d in dirs if d not in wanted])
+    if set(CODERS) <= set(dirs):
+        return CODERS + tuple(d for d in dirs if d not in CODERS)
+    return tuple(dirs)
+
+
+def load_round_codings(folder, round_name=None, root=HERE):
+    """config_id -> (round, {coder: record}) for configs coded by every coder in `folder`."""
+    folder = Path(folder)
+    coders = round_coders(folder, round_name, root)
+    if len(coders) < 2:
+        return {}
+    out = {}
+    for p in sorted((folder / coders[0]).glob("*.json")):
+        if not all((folder / c / p.name).exists() for c in coders[1:]):
+            continue
+        rec = {c: load_json(folder / c / p.name) for c in coders}
+        out[p.stem] = (round_name or rec[coders[0]]["round"], rec)
+    return out
+
+
+def codings_for_round(round_name, root=HERE):
+    """config_id -> {coder: record} for one named round, from batches/<round> or data/codings."""
+    root = Path(root)
+    archived = root / "batches" / round_name
+    if archived.is_dir():
+        loaded = load_round_codings(archived, round_name, root)
+        if loaded:
+            return {cid: rec for cid, (_, rec) in loaded.items()
+                    if all(r.get("round") == round_name for r in rec.values())}
+    current = load_round_codings(root / "data" / "codings", round_name, root)
+    return {cid: rec for cid, (_, rec) in current.items()
+            if all(r.get("round") == round_name for r in rec.values())}
+
+
 def latest_codings(root=HERE):
     """config_id -> (round, {coder: record}); archived recode rounds win over batch archives, and
     codings still in data/codings win over both."""
+    root = Path(root)
     out = {}
     for b in archived_rounds(root):
-        for p in (b / "opus").glob("*.json"):
-            out[p.stem] = (b.name, {c: load_json(b / c / p.name) for c in CODERS})
-    for p in (root / "data" / "codings" / "opus").glob("*.json"):
-        rec = {c: load_json(root / "data" / "codings" / c / p.name) for c in CODERS}
-        out[p.stem] = (rec["opus"]["round"], rec)
+        out.update(load_round_codings(b, b.name, root))
+    for cid, (rnd, rec) in load_round_codings(root / "data" / "codings", root=root).items():
+        first_rec = next(iter(rec.values()))
+        out[cid] = (first_rec["round"], rec)
     return out
+
+
+def common_coders(codings):
+    """Ordered coder ids present in every config of `codings`."""
+    if not codings:
+        return ()
+    first = list(next(iter(codings.values()))[1])
+    shared = [c for c in first if all(c in rec for _, rec in codings.values())]
+    return tuple(shared)
 
 
 def agreed(a, b, schema):
@@ -92,14 +153,18 @@ def adjudicated(a, record):
 
 
 def load_adjudications(root, codings):
-    """config_id -> adjudication record, or None unless every config with disagreements has one."""
+    """config_id -> adjudication record, or None unless every config with disagreements has a matching one."""
     from compare_codings import compare_pair
     schema = load_json(root / "data" / "schema" / "fields.json")
     recs = {p.stem: load_json(p) for p in (root / "data" / "adjudications").glob("*.json")}
     for cid, (_, rec) in codings.items():
-        rows = compare_pair(schema, rec["opus"], rec["gpt"])["rows"]
-        if cid not in recs and any(not r["outcome"].startswith("agree") for r in rows):
-            return None
+        ca, cb = list(rec)[:2]
+        rows = compare_pair(schema, rec[ca], rec[cb])["rows"]
+        if any(not r["outcome"].startswith("agree") for r in rows):
+            if cid not in recs:
+                return None
+            if recs[cid].get("codings") != {c: rec[c]["round"] for c in rec}:
+                return None
     return recs
 
 
@@ -174,17 +239,19 @@ def spearman(xs, ys):
 def compute(root=HERE):
     schema = load_json(root / "data" / "schema" / "fields.json")
     codings = latest_codings(root)
+    coders = common_coders(codings)
     configs = {p.stem: load_json(p) for p in (root / "data" / "configs").glob("*.json")}
     closed = {c for c, r in configs.items() if not any(e.get("evidence_kind") == "source_path" for e in r.get("evidence", []))}
     adj = load_adjudications(root, codings)
-    variants = VARIANTS + (("adjudicated",) if adj is not None else ())
+    variants = coders + ("agreed",) + (("adjudicated",) if adj is not None else ())
     fields = {}
     for cid, (_, rec) in codings.items():
-        fields[cid, "opus"] = rec["opus"]["fields"]
-        fields[cid, "gpt"] = rec["gpt"]["fields"]
-        fields[cid, "agreed"] = agreed(rec["opus"]["fields"], rec["gpt"]["fields"], schema)
+        ca, cb = list(rec)[:2]
+        for c in coders:
+            fields[cid, c] = rec[c]["fields"]
+        fields[cid, "agreed"] = agreed(rec[ca]["fields"], rec[cb]["fields"], schema)
         if adj is not None:
-            fields[cid, "adjudicated"] = adjudicated(rec["opus"]["fields"], adj.get(cid))
+            fields[cid, "adjudicated"] = adjudicated(rec[ca]["fields"], adj.get(cid))
     ids = sorted(codings)
     pairs = []
     for a, b in itertools.combinations(ids, 2):
@@ -193,7 +260,8 @@ def compute(root=HERE):
             for g in GATE_COSTS:
                 row[v, g] = distance(fields[a, v], fields[b, v], schema, g)
         pairs.append(row)
-    return {"schema": schema, "codings": codings, "configs": configs, "closed": closed, "ids": ids, "pairs": pairs, "variants": variants}
+    return {"schema": schema, "codings": codings, "coders": coders, "configs": configs,
+            "closed": closed, "ids": ids, "pairs": pairs, "variants": variants}
 
 
 def round_rows(res, root=HERE):
@@ -204,26 +272,37 @@ def round_rows(res, root=HERE):
     Rates are fractions; closed and open are (mean or None, count); mean and agree_value_among_both_known
     are None when nothing was compared."""
     from compare_codings import compare_pair
+    root = Path(root)
     schema, closed = res["schema"], res["closed"]
     rounds = [(b.name, b) for b in archived_rounds(root)]
-    current = sorted((root / "data" / "codings" / "opus").glob("*.json"))
-    if current:
-        rounds.append((load_json(current[0])["round"], root / "data" / "codings"))
+    cur_dir = root / "data" / "codings"
+    cur_coders = round_coders(cur_dir, root=root)
+    if len(cur_coders) >= 2:
+        current = sorted((cur_dir / cur_coders[0]).glob("*.json"))
+        if current:
+            rounds.append((load_json(current[0])["round"], cur_dir))
     mean = lambda xs: statistics.fmean(xs) if xs else None
     rows = []
     for name, base in rounds:
-        rates, cl, op, av, bk, cb = [], [], [], 0, 0, set()
-        for p in sorted((base / "opus").glob("*.json")):
-            a, b = load_json(p), load_json(base / "gpt" / p.name)
-            if a["round"] != name:
+        coders = round_coders(base, name, root)
+        if len(coders) < 2:
+            continue
+        ca, cb = coders[:2]
+        rates, cl, op, av, bk, cbv = [], [], [], 0, 0, set()
+        for p in sorted((base / ca).glob("*.json")):
+            other = base / cb / p.name
+            if not other.exists():
+                continue
+            a, b = load_json(p), load_json(other)
+            if a["round"] != name or b["round"] != name:
                 continue
             r = compare_pair(schema, a, b)
             rates.append(r["agreement_rate"])
             (cl if p.stem in closed else op).append(r["agreement_rate"])
             av += r["outcomes"].get("agree_value", 0)
             bk += r["both_known"]
-            cb.add(a["codebook_version"])
-        rows.append({"round": name, "codebooks": sorted(cb), "configs": len(rates), "mean": mean(rates),
+            cbv.add(a["codebook_version"])
+        rows.append({"round": name, "codebooks": sorted(cbv), "configs": len(rates), "mean": mean(rates),
                      "closed": (mean(cl), len(cl)), "open": (mean(op), len(op)),
                      "agree_value_among_both_known": av / bk if bk else None})
     return rows
@@ -241,70 +320,79 @@ def round_agreement(res, root=HERE):
 
 def summarize(res):
     pairs, ids, closed, configs = res["pairs"], res["ids"], res["closed"], res["configs"]
-    VARIANTS = res["variants"]
+    variants = res["variants"]
+    coders = res.get("coders", CODERS)
     name = lambda c: f"{c[:3]} {configs[c]['product']}"
     pct = lambda x: f"{100 * x:.1f}%"
     out = ["## inter-coder agreement by round", round_agreement(res), ""]
     out.append(f"configs {len(ids)} (closed {len(closed & set(ids))}), pairs {len(pairs)}")
     rounds = {}
     for cid, (rnd, rec) in res["codings"].items():
-        rounds.setdefault(rnd, []).append(rec["opus"]["codebook_version"])
+        first_rec = next(iter(rec.values()))
+        rounds.setdefault(rnd, []).append(first_rec["codebook_version"])
     out.append("codings used by round: " + ", ".join(f"{r} {len(v)} ({sorted(set(v))[0]})" for r, v in sorted(rounds.items())))
 
     out.append("\n## coverage (agreed, gate 0.75): median [min, max] by pair kind")
     for kind in ("open-open", "mixed", "closed-closed", None):
         sel = [p["agreed", BASE_GATE]["coverage"] for p in pairs if kind in (None, p["kind"])]
         out.append(f"{kind or 'all'}: n={len(sel)} median {pct(statistics.median(sel))} [{pct(min(sel))}, {pct(max(sel))}]")
-    for v in CODERS:
+    for v in coders:
         sel = [p[v, BASE_GATE]["coverage"] for p in pairs]
         out.append(f"{v} alone: median coverage {pct(statistics.median(sel))}")
 
     out.append("\n## rank agreement of observed distances across pairs (Spearman)")
     def col(v, g, kind=None):
         return [p[v, g]["d_obs"] for p in pairs if kind in (None, p["kind"])]
-    for kind in (None, "open-open", "mixed", "closed-closed"):
-        o, g_, a = col("opus", BASE_GATE, kind), col("gpt", BASE_GATE, kind), col("agreed", BASE_GATE, kind)
-        out.append(f"{kind or 'all'}: opus~gpt {spearman(o, g_):.3f}, opus~agreed {spearman(o, a):.3f}, gpt~agreed {spearman(g_, a):.3f}")
-    for v in VARIANTS:
+    if len(coders) >= 2:
+        c1, c2 = coders[:2]
+        for kind in (None, "open-open", "mixed", "closed-closed"):
+            o, g_, a = col(c1, BASE_GATE, kind), col(c2, BASE_GATE, kind), col("agreed", BASE_GATE, kind)
+            out.append(f"{kind or 'all'}: {c1}~{c2} {spearman(o, g_):.3f}, {c1}~agreed {spearman(o, a):.3f}, {c2}~agreed {spearman(g_, a):.3f}")
+    for v in variants:
         out.append(f"gate cost, {v}: 0.5~0.75 {spearman(col(v, 0.5), col(v, 0.75)):.3f}, 0.75~1 {spearman(col(v, 0.75), col(v, 1.0)):.3f}, 0.5~1 {spearman(col(v, 0.5), col(v, 1.0)):.3f}")
-    gap = [abs(p["opus", BASE_GATE]["d_obs"] - p["gpt", BASE_GATE]["d_obs"]) for p in pairs]
-    out.append(f"|d_opus - d_gpt|: median {statistics.median(gap):.3f}, 90th pct {sorted(gap)[int(0.9 * len(gap))]:.3f}, max {max(gap):.3f}")
+    if len(coders) >= 2:
+        c1, c2 = coders[:2]
+        gap = [abs(p[c1, BASE_GATE]["d_obs"] - p[c2, BASE_GATE]["d_obs"]) for p in pairs]
+        out.append(f"|d_{c1} - d_{c2}|: median {statistics.median(gap):.3f}, 90th pct {sorted(gap)[int(0.9 * len(gap))]:.3f}, max {max(gap):.3f}")
 
     def neighbours(v, cid, k=3):
         rows = [(p[v, BASE_GATE]["d_obs"], p["b"] if p["a"] == cid else p["a"], p[v, BASE_GATE]["coverage"])
                 for p in pairs if cid in (p["a"], p["b"])]
         return sorted(rows)[:k]
-    overlap = [len({n for _, n, _ in neighbours("opus", c)} & {n for _, n, _ in neighbours("gpt", c)}) for c in ids]
-    out.append(f"top-3 neighbours shared by opus and gpt: mean {statistics.fmean(overlap):.2f} of 3; "
-               f"0 shared {overlap.count(0)}, 1 {overlap.count(1)}, 2 {overlap.count(2)}, 3 {overlap.count(3)}")
-    if "adjudicated" in VARIANTS:
+    if len(coders) >= 2:
+        c1, c2 = coders[:2]
+        overlap = [len({n for _, n, _ in neighbours(c1, c)} & {n for _, n, _ in neighbours(c2, c)}) for c in ids]
+        out.append(f"top-3 neighbours shared by {c1} and {c2}: mean {statistics.fmean(overlap):.2f} of 3; "
+                   f"0 shared {overlap.count(0)}, 1 {overlap.count(1)}, 2 {overlap.count(2)}, 3 {overlap.count(3)}")
+    if "adjudicated" in variants:
         out.append("\n## adjudicated coding (gate 0.75)")
         for kind in ("open-open", "mixed", "closed-closed", None):
             sel = [p["adjudicated", BASE_GATE]["coverage"] for p in pairs if kind in (None, p["kind"])]
             out.append(f"coverage {kind or 'all'}: median {pct(statistics.median(sel))} [{pct(min(sel))}, {pct(max(sel))}]")
         for kind in (None, "open-open", "mixed", "closed-closed"):
             j = col("adjudicated", BASE_GATE, kind)
-            out.append(f"Spearman {kind or 'all'}: adjudicated~opus {spearman(j, col('opus', BASE_GATE, kind)):.3f}, "
-                       f"~gpt {spearman(j, col('gpt', BASE_GATE, kind)):.3f}, ~agreed {spearman(j, col('agreed', BASE_GATE, kind)):.3f}")
-        for v in CODERS:
+            parts = [f"~{c} {spearman(j, col(c, BASE_GATE, kind)):.3f}" for c in coders]
+            parts.append(f"~agreed {spearman(j, col('agreed', BASE_GATE, kind)):.3f}")
+            out.append(f"Spearman {kind or 'all'}: adjudicated" + ", ".join(parts))
+        for v in coders:
             ov = [len({n for _, n, _ in neighbours("adjudicated", c)} & {n for _, n, _ in neighbours(v, c)}) for c in ids]
             out.append(f"top-3 neighbours shared by adjudicated and {v}: mean {statistics.fmean(ov):.2f} of 3; 3 shared {ov.count(3)}, 0 shared {ov.count(0)}")
         w = [p["adjudicated", BASE_GATE]["bounds"][1] - p["adjudicated", BASE_GATE]["bounds"][0] for p in pairs]
         out.append(f"bound width median {statistics.median(w):.3f}")
 
-    best = "adjudicated" if "adjudicated" in VARIANTS else "agreed"
-    out.append(f"\n## nearest neighbours ({best}, gate 0.75): d_obs / coverage; [opus top-1, gpt top-1]")
+    best = "adjudicated" if "adjudicated" in variants else "agreed"
+    suffix_hdr = f"; [{', '.join(f'{c} top-1' for c in coders)}]" if coders else ""
+    out.append(f"\n## nearest neighbours ({best}, gate 0.75): d_obs / coverage{suffix_hdr}")
     for c in ids:
         nb = neighbours(best, c)
-        o1, g1 = neighbours("opus", c, 1)[0][1], neighbours("gpt", c, 1)[0][1]
-        out.append(f"{name(c)}{' (closed)' if c in closed else ''}: " + "; ".join(f"{n[:3]} {d:.2f}/{pct(cv)}" for d, n, cv in nb)
-                   + f"  [{o1[:3]}, {g1[:3]}]")
+        tops = f"  [{', '.join(neighbours(v, c, 1)[0][1][:3] for v in coders)}]" if coders else ""
+        out.append(f"{name(c)}{' (closed)' if c in closed else ''}: " + "; ".join(f"{n[:3]} {d:.2f}/{pct(cv)}" for d, n, cv in nb) + tops)
 
     out.append("\n## related pairs: rank of the partner among the others (1 = nearest), per coding")
     for a, b, why in RELATED:
         ca, cb = next(c for c in ids if c.startswith(a)), next(c for c in ids if c.startswith(b))
         cells = []
-        for v in VARIANTS:
+        for v in variants:
             ds = sorted((p[v, BASE_GATE]["d_obs"], p["b"] if p["a"] == ca else p["a"]) for p in pairs if ca in (p["a"], p["b"]))
             r = 1 + sum(d < next(x for x, n in ds if n == cb) for d, _ in ds)
             row = next(p for p in pairs if {p["a"], p["b"]} == {ca, cb})[v, BASE_GATE]
@@ -313,8 +401,8 @@ def summarize(res):
 
     out.append("\n## diagnostics (gate 0.75)")
     for kind in ("open-open", "mixed", "closed-closed"):
-        out.append(f"mean d_obs {kind}: " + ", ".join(f"{v} {statistics.fmean(col(v, BASE_GATE, kind)):.3f}" for v in VARIANTS))
-    for v in VARIANTS:
+        out.append(f"mean d_obs {kind}: " + ", ".join(f"{v} {statistics.fmean(col(v, BASE_GATE, kind)):.3f}" for v in variants))
+    for v in variants:
         out.append(f"{v}: Spearman(coverage, d_obs) {spearman([p[v, BASE_GATE]['coverage'] for p in pairs], col(v, BASE_GATE)):.3f}")
     gids = [g["id"] for g in res["schema"]["groups"]]
     for label, sel in (("open", [c for c in ids if c not in closed]), ("closed", [c for c in ids if c in closed])):
@@ -326,15 +414,19 @@ def summarize(res):
                         cov[g].append(p["agreed", BASE_GATE]["groups"][g])
         out.append(f"agreed group coverage, pairs touching a {label} config: " + " ".join(f"{g} {100 * statistics.fmean(cov[g]):.0f}" for g in gids))
     rnd = {c: res["codings"][c][0] for c in ids}
-    for v in VARIANTS:
+    for v in variants:
         same = [p[v, BASE_GATE]["d_obs"] for p in pairs if rnd[p["a"]] == rnd[p["b"]]]
         cross = [p[v, BASE_GATE]["d_obs"] for p in pairs if rnd[p["a"]] != rnd[p["b"]]]
-        out.append(f"{v}: same-round pairs n={len(same)} mean d {statistics.fmean(same):.3f}; cross-round n={len(cross)} mean d {statistics.fmean(cross):.3f}")
+        same_s = f"{statistics.fmean(same):.3f}" if same else "-"
+        cross_s = f"{statistics.fmean(cross):.3f}" if cross else "-"
+        out.append(f"{v}: same-round pairs n={len(same)} mean d {same_s}; cross-round n={len(cross)} mean d {cross_s}")
     oo = [p for p in pairs if p["kind"] == "open-open"]
-    for v in VARIANTS:
+    for v in variants:
         same = [p[v, BASE_GATE]["d_obs"] for p in oo if rnd[p["a"]] == rnd[p["b"]]]
         cross = [p[v, BASE_GATE]["d_obs"] for p in oo if rnd[p["a"]] != rnd[p["b"]]]
-        out.append(f"{v}, open-open only: same-round mean d {statistics.fmean(same):.3f} (n={len(same)}); cross-round {statistics.fmean(cross):.3f} (n={len(cross)})")
+        same_s = f"{statistics.fmean(same):.3f}" if same else "-"
+        cross_s = f"{statistics.fmean(cross):.3f}" if cross else "-"
+        out.append(f"{v}, open-open only: same-round mean d {same_s} (n={len(same)}); cross-round {cross_s} (n={len(cross)})")
 
     d_all = [p["agreed", BASE_GATE]["d_obs"] for p in pairs]
     w = [p["agreed", BASE_GATE]["bounds"][1] - p["agreed", BASE_GATE]["bounds"][0] for p in pairs]
