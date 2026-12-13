@@ -1,0 +1,1288 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "B21__paradev__desktop-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "桌面默认 Chat 入口经 AcpAdapter.runTurn 向 claude-agent-acp 发送 session/prompt，模型在循环中发起工具调用并由 ACP 流式回传 tool_call/tool_call_update/agent_message_chunk，直至 finishTurn/endV2Turn 交还控制权。内置 orchestrate 技能的协调者也是模型循环（不属 explicit_workflow）；Pro 版 Automations 默认未启用且属任务发起（F33）而非任务内调度。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L1127-L1168",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts: runTurn",
+          "lines": "L1127-L1168",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "runTurn 发送 session/prompt 并等待模型循环完成（或由 state_update idle 结束）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/chat",
+          "locator": "Chat interface: 开头与 Open a Chat（导出 L741-L759）",
+          "lines": "L741-L759",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "说明聊天界面通过 ACP 运行已安装的 CLI，代理的消息、工具调用和文件编辑以转录流形式出现。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单：已核对 docs-llms-full.txt 的 first-workspace 快速开始（L1550-L1650，共 7 步）与 cli-reference 全部 31 个子命令（scripts/auth/start/stop/status/update/organization/projects/hosts/workspaces/worktrees/ports/environments/integrations/connections/agents/terminals/snapshot/panes/notifications/browser/pages/plugins/mcp/skills/tasks/automations/settings/completion/schema/config），以及 plugins/superset/skills/ 下全部 15 个随附技能（重点核对 automate 与 orchestrate）；均未发现 user_stepwise、explicit_workflow 或 event_scheduling 运行时。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "Paradev 自身的 sessionStream.ts 支持显示 ACP 的 plan/plan_update 项（且模式列表含 plan 模式），但 Paradev 不注入系统提示也不注册默认计划/待办工具；默认系统提示与默认工具清单位于外部的 @agentclientprotocol/claude-agent-acp 与本机闭源 claude CLI 中，不在本配置快照内，无法核实。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/sessionStream.ts#L435-L474",
+          "locator": "packages/chat-runtime/src/harness/acp/sessionStream.ts: handlePlan / handlePlanUpdate",
+          "lines": "L435-L474",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "仅显示代理发来的 ACP plan/plan_update 条目，未见框架侧强制按计划推进或拦阻。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "按 F02 absent_rule 与 unknown_rule，无法在快照内查到 claude-agent-acp / claude CLI 的默认系统提示与默认工具清单，故记 unknown（closed_source）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "Paradev 的 ACP 适配层通过 session/prompt 返回或 v2 state_update(idle) 结束回合（model_end_signal），并通过 cancelTurn 发送 session/cancel 中止当前回合（user_interrupt）。Paradev 自身不设验证条件（notify.sh 仅作状态通知、artifact-guard 为 PreToolUse 钩子）也不设预算上限；底层 claude-agent-acp / claude CLI 内部是否另有结束钩子或预算未在快照中可见。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L1203-L1235",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts: endV2Turn / finishTurn",
+          "lines": "L1203-L1235",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "根据代理返回的 stopReason 结束回合并将状态置为 completed 或 interrupted。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L589-L606",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts: cancelTurn",
+          "lines": "L589-L606",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "用户中止时发送 session/cancel 通知并取消挂起审批。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已确认 model_end_signal 与 user_interrupt；因底层 claude-agent-acp 与 claude CLI 不在快照内，confidence 取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "model_self_repair",
+        "escalate_to_human"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "model_self_repair：默认随安装置备的 Claude PreToolUse 钩子 artifact-guard.sh 在命中无 URL 的 Artifact 发布时返回 permissionDecision=deny 与 permissionDecisionReason，指引模型改用 Pages 或重试；escalate_to_human：回合失败后，TurnFailureCard 为失败回合提供专门的 Continue / Change model / Sign in 等恢复按钮，用户操作后可接着当前任务继续。AcpAdapter.runTurn 自身不对 session/prompt 自动重试；claude-agent-acp / claude CLI 内部是否有 call_retry 或 framework_input_repair 在快照外不可见。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/agent-setup/templates/artifact-guard.template.sh#L33-L38",
+          "locator": "packages/agent-setup/templates/artifact-guard.template.sh: permissionDecision deny",
+          "lines": "L33-L38",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Claude 集成钩子",
+          "note": "PreToolUse 钩子将拒绝理由通过 permissionDecisionReason 交回模型以改用 Pages 或重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/apps/desktop/src/renderer/routes/_authenticated/_dashboard/v2-workspace/$workspaceId/hooks/usePaneRegistry/components/ChatSession/components/Transcript/components/TurnGroupSection/components/TurnStatusRow/components/TurnFailureCard/constants.ts#L28-L44",
+          "locator": "TurnFailureCard/constants.ts: FAILURE_ACTIONS",
+          "lines": "L28-L44",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面 Chat 失败恢复界面",
+          "note": "为 crashed、timeout、auth、network 等失败回合提供 continue/sign_in/change_model 恢复动作。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "因底层 claude-agent-acp / claude CLI 不在快照内，无法核实其内部是否另有 call_retry 或 framework_input_repair，confidence 取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "subprocess_protocol",
+      "unknown_reason": null,
+      "value_note": "Electron 主进程（HostServiceCoordinator）以附着子进程形式拉起 host-service（经本机端口 HTTP/WS + secret 通信），并在 before-quit 时向其发送 SIGTERM 终止；host-service 内的 acpHarnessFactory 再经 stdio JSON-RPC 管道拉起 claude-agent-acp（进而驱动 claude CLI）。整个执行链由桌面应用拉起且不比应用活得久。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/apps/desktop/src/main/lib/host-service-coordinator.ts#L308-L314",
+          "locator": "apps/desktop/src/main/lib/host-service-coordinator.ts: HostServiceCoordinator 注释",
+          "lines": "L308-L314",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面应用与 host-service 进程边界",
+          "note": "明确说明 host-service 与 Electron 耦合，随 before-quit 被 SIGTERM，不独立存活。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/rpcClient/rpcClient.ts#L31-L39",
+          "locator": "packages/chat-runtime/src/harness/acp/rpcClient/rpcClient.ts: spawnAcpTransport",
+          "lines": "L31-L39",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "host-service 与 ACP 适配器进程边界",
+          "note": "通过 stdio 管道拉起 ACP 适配器子进程。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "unknown",
+      "value": null,
+      "facets": {},
+      "unknown_reason": "closed_source",
+      "value_note": "AcpAdapter.initialize 明确不声明 fs 与 terminal 客户端能力（fs=false, terminal=false），故不由前端进程执行（非 frontend_host）；默认本地配置亦无 container 或 local_service。文档说明代理在本机直接运行；但文件读写与命令执行实际由快照之外的 claude-agent-acp 与闭源 claude CLI 完成，其内部在 main_process 还是 subprocess 执行无法从快照核实。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L975-L982",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts: initialize clientCapabilities",
+          "lines": "L975-L982",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "不向 ACP 代理开放 fs/terminal 客户端能力，由代理使用自己的 Read/Edit/Bash 工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/faq",
+          "locator": "FAQ: Is each worktree a sandbox?（导出 L1475-L1477）",
+          "lines": "L1475-L1477",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "本地默认运行环境",
+          "note": "说明代理仍在本机运行，与本机共享进程、网络和 worktree 之外的文件。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "已排除 frontend_host、container 与 local_service；因 claude-agent-acp 与 claude CLI 不在快照内，按 F06 scope_rule 记 unknown（closed_source）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "host-service 内的 chat-runtime 将会话元数据与事件日志写入本地 SQLite（chat.db：chat_sessions_local、chat_journal），并在恢复会话时由 AcpAdapter 向 ACP 代理发起 session/load 重放代理侧历史；Electron 渲染层仅订阅展示，chat_sync_state 仅作可选云端同步镜像。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/db/schema/schema.ts#L10-L43",
+          "locator": "packages/chat-runtime/src/db/schema/schema.ts: chatJournal / chatSessionsLocal",
+          "lines": "L10-L43",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "chat-runtime 本地持久化",
+          "note": "执行核心侧的 chat-runtime 在本地 SQLite chat.db 持有会话与日志权威副本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L1020-L1035",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts: session/load",
+          "lines": "L1020-L1035",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 恢复",
+          "note": "恢复会话时由 execution_core 侧调用 ACP session/load 读回代理历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id",
+        "process"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "每次创建聊天会话均分配独立 sessionId（logical_id）并记录在 chat_sessions_local/chat_journal 中，同时通过 AcpAdapter 为该会话单独拉起一个 claude-agent-acp 子进程（process）。⌘N 新建 workspace 会创建独立 git worktree，但同一 workspace（scopeId）下可开多个共用该目录的聊天会话，故不计入 working_directory；默认本地配置无 filesystem 或 container 隔离。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/commands/commands/commands.ts#L665-L685",
+          "locator": "packages/chat-runtime/src/commands/commands/commands.ts: createSession",
+          "lines": "L665-L685",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 会话创建",
+          "note": "为每个会话生成唯一 sessionId 并创建独立的实时适配器实例。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/chat-v3/acpHarnesses.ts#L37-L44",
+          "locator": "packages/host-service/src/chat-v3/acpHarnesses.ts: acpHarnessFactory",
+          "lines": "L37-L44",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "ACP 适配器实例化",
+          "note": "每个会话实例化独立的 AcpAdapter 并拉起独立子进程。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已按 F08 口径核对：虽然 ⌘N 会新建 worktree，但 chatSessionsLocal 以 scopeId 索引，同一工作区内多个会话可共用工作目录，按规则不记 working_directory。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "Paradev 自身没有模型调用循环，仅通过 ACP 协议驱动本机已安装的 claude CLI，模型请求由 CLI 直达提供方（Paradev 不代理）。实际发起模型请求的 @agentclientprotocol/claude-agent-acp 与闭源 claude CLI 均不在本配置快照内，无法核实其内部是固定厂商 SDK 还是适配器层。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/faq",
+          "locator": "FAQ: Accounts and Billing（导出 L1453-L1459）",
+          "lines": "L1453-L1459",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "模型调用边界",
+          "note": "Paradev 不代理也不对模型用量计费，由代理 CLI 使用用户自身订阅或 API key 直连提供方。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "主执行链的模型接口转换发生在快照外的 claude-agent-acp / claude CLI 中，故记 unknown（closed_source）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "unknown",
+      "value": null,
+      "facets": {},
+      "unknown_reason": "closed_source",
+      "value_note": "Paradev 在 session/new 中传入空的 mcpServers 数组（不另注入 MCP），仅接收并展示 ACP 流回的 tool_call/tool_call_update 通知（文档称 Chat 复用 CLI 自己的 MCP 配置）。模型实际如何发出工具调用以及如何完成协议转换发生在快照外的 claude-agent-acp 与闭源 claude CLI 中，无法从快照核实。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L1059-L1063",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts: session/new",
+          "lines": "L1059-L1063",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "session/new 传空 mcpServers 数组，工具调用与解析由外部 ACP 代理/CLI 承担。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "因底层 claude-agent-acp 与 claude CLI 不在快照内，无法核实模型工具调用的具体表达形式，记 unknown（closed_source）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "unknown",
+      "value": null,
+      "facets": {
+        "auxiliary_models": null
+      },
+      "unknown_reason": "closed_source",
+      "value_note": "Paradev 模型选择器默认为空（Default，不传 --model），自身不在任务中按角色、请求路由或失败回退切换型号（失败卡片上的 Change model 为手动操作）。主执行链及子代理（若有）的实际型号分配由快照外的 claude-agent-acp 与闭源 claude CLI 决定，无法核实。辅助调用方面，Paradev 仅在创建工作区/会话命名时经无头 CLI 调用小模型（NAMING_SMALL_MODELS 对 claude 映射为 haiku），其余辅助调用（摘要、审核等）若存在于 claude CLI 内部亦不可见。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/apps/desktop/src/renderer/hooks/useAgentModelPreference/useAgentModelPreference.ts#L36-L41",
+          "locator": "useAgentModelPreference.ts: Default 语义注释",
+          "lines": "L36-L41",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "模型选择默认值",
+          "note": "默认不传 model 参数，由底层代理 CLI 自行决定默认型号。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/trpc/router/workspace-creation/utils/ai-workspace-names.ts#L196-L202",
+          "locator": "ai-workspace-names.ts: NAMING_SMALL_MODELS",
+          "lines": "L196-L202",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "工作区/分支命名辅助调用",
+          "note": "Paradev 自发的工作区命名辅助调用对 claude 使用 haiku。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "因 F11 主状态为 unknown（closed_source），按子维度总则 facets.auxiliary_models 留 null；已在 value_note 记录已核实的命名辅助调用（claude->haiku）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "unknown",
+      "value": null,
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": "closed_source",
+      "value_note": "Paradev 的 chat-runtime / AcpAdapter 不对单次任务或回合设置默认 Token、调用次数、总时长或金额上限（STARTUP_TIMEOUT_MS=120s 与 REQUEST_TIMEOUT_MS=30s 仅用于启动握手与选项请求，不限 session/prompt）。实际向模型发请求时是否设定默认 output_limit（如 max_tokens）或其他预算上限位于快照外的 claude-agent-acp 与闭源 claude CLI 中，无法核实。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L1142-L1149",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts: session/prompt 调用",
+          "lines": "L1142-L1149",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "桌面默认 Chat 入口",
+          "note": "Paradev 侧发送 session/prompt 时未附带超时、步数或 Token/金额预算参数。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "因实际模型调用在快照外的 claude-agent-acp / claude CLI 中，无法核实默认 output_limit 等预算设置，按 F12 规则记 unknown（closed_source），facets 三项均留 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "unknown",
+      "value": null,
+      "facets": {
+        "layers": null
+      },
+      "unknown_reason": "closed_source",
+      "value_note": "Paradev（Chat 入口）本身没有模型循环，acpAdapter.ts 仅在每轮通过 ACP session/prompt 发送当轮用户输入与附件（packages/chat-runtime/src/harness/acp/acpAdapter.ts L1146-L1150），不负责构造发往模型的完整上下文请求；实际请求构造发生在 @agentclientprotocol/claude-agent-acp 与本机外部 claude CLI 内部，二者代码不在快照中，docs-llms-full.txt 亦未说明其每轮请求构造方式（总则 R6）。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "已核对 Paradev 的 acpAdapter.ts（session/prompt）与 acpHarnesses.ts（claude-acp），确认 Paradev 不构造发往 LLM 的消息数组；外部依赖 @agentclientprotocol/claude-agent-acp 与本机 claude CLI 不在快照内且文档未涉及，故记 unknown（closed_source）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "疑似：summarization（packages/chat-runtime/src/harness/acp/air/air.ts L79-L87 显示 claude-agent-acp 会发出 toolName=\"compact\" 的合成工具调用，acpAdapter.ts L484-L486 也等待其压缩完成）。但 Paradev 自身不对模型上下文做截断或摘要，实际缩减发生在外部 @agentclientprotocol/claude-agent-acp 与本机 claude CLI 内部，快照不含其实现且 docs-llms-full.txt 未说明具体缩减手段（截断/摘要/替换），无法确认（总则 R6、R7）。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "已核对 acpAdapter.ts、air.ts 与 docs-llms-full.txt；仅见 Paradev 观察并透传 compact 通知，外部 claude CLI 内部是否使用 summarization/truncation/tool_result_replacement 无法从快照确认。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified"
+      ],
+      "unknown_reason": null,
+      "value_note": "Paradev Chat 支持用户在输入中通过 @ 引用文件/目录（fileMentions.ts 将相对路径序列化进消息，由代理读取）及上传图片/文件附件（resolveAttachment.ts 读取附件文件，acpAdapter.ts toAcpPrompt L2375-L2416 将图片编码为 base64 image 块、其余文件转为 file:// resource_link 随 session/prompt 发送）。Paradev 本身不向模型注册关键词、语义检索或结构索引工具（initialize 不声明 fs/terminal 能力，session/new 传空 mcpServers: []）；捆绑技能（~/.claude/skills/superset/）属说明常驻、正文按需读取。底层本机 claude CLI 自身的内置检索工具不在快照内且 docs-llms-full.txt 未列出，未予计入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L2375-L2416",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：toAcpPrompt",
+          "lines": "L2375-L2416",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "发送用户消息前解析附件，将图片转为 base64 image 块、其余文件转为 file:// resource_link 随 session/prompt 发送给 ACP 代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/chat-v3/resolveAttachment.ts#L28-L49",
+          "locator": "packages/host-service/src/chat-v3/resolveAttachment.ts：createAttachmentResolver",
+          "lines": "L28-L49",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "从宿主附件存储读取已上传文件及图片内容，供 acpAdapter.ts toAcpPrompt 注入请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/apps/desktop/src/renderer/routes/_authenticated/_dashboard/v2-workspace/$workspaceId/hooks/usePaneRegistry/components/ChatSession/utils/fileMentions/fileMentions.ts#L16-L24",
+          "locator": "apps/desktop/src/renderer/routes/_authenticated/_dashboard/v2-workspace/$workspaceId/hooks/usePaneRegistry/components/ChatSession/utils/fileMentions/fileMentions.ts：fileMentionChip",
+          "lines": "L16-L24",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "Chat 输入框 @ 文件引用将相对路径序列化为 file_mention 片段随提示发送。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "Paradev 自身的 user_specified（附件读取与 @ 文件引用）证据充分；因实际模型循环在外部 claude CLI 中运行，其内置检索工具未在快照中体现，置信度取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "Paradev 自身没有跨会话记忆机制（chat.db 仅保存同一会话的事件日志用于恢复，agent-setup 仅置备随附技能与钩子，不自动读入 CLAUDE.md/AGENTS.md 或维护跨会话记忆库）。但实际执行模型循环的是外部本机 claude CLI（经 claude-agent-acp），快照不含其实现且 docs-llms-full.txt 未说明其跨会话记忆行为，无法确认默认路径是否存在跨会话记忆（总则 R6）。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "已检索 Paradev 源码中 CLAUDE.md/AGENTS.md/memory 相关逻辑及 docs-llms-full.txt，确认 Paradev 自身不实现跨会话记忆；因外部 claude CLI 不在快照内，不能据此判 known_absent，记 unknown（closed_source）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "Paradev Chat 将运行记录持久化在 SQLite chat.db 的 chat_journal 表（packages/chat-runtime/src/journal/journal/journal.ts），包含 item、turn、session 三类 DurableEvent 及 epoch 边界；其中 item 含 notice（compaction/config_change 等控制条目）与 approval_request，故记 event_log。用户上传附件仅在记录中保留 attachmentId/元信息，实体文件另存于宿主附件目录（packages/host-service/src/trpc/router/attachments/storage.ts，跨进程保留并按 lastUsedAt 清理）；代理输出图片亦仅在 item 中存相对 path（protocol/items.ts L63-L70、agentImages.ts），故记 external_reference。可选：EXPERIMENTAL_CHAT_TURN_SNAPSHOTS 默认 enabled=false（chat-turn-snapshots.ts L22），默认不持久化工作树快照 state_snapshot。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/db/schema/schema.ts#L10-L21",
+          "locator": "packages/chat-runtime/src/db/schema/schema.ts：chatJournal",
+          "lines": "L10-L21",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "chat.db 的 chat_journal 表按 sessionId、epoch、seq 持久化 DurableEvent JSON。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat/src/protocol/items.ts#L25-L70",
+          "locator": "packages/chat/src/protocol/items.ts：userContentSchema 与 imageAttachmentSchema",
+          "lines": "L25-L70",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "附件仅存 attachmentId/fileId 元信息，图片仅存相对 path（注释明言 item never carries image bytes）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat/src/protocol/items.ts#L251-L279",
+          "locator": "packages/chat/src/protocol/items.ts：approvalRequestSchema 与 noticeSchema",
+          "lines": "L251-L279",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "item 包含 approval_request 与 notice（compaction、config_change 等控制条目）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/apps/desktop/src/renderer/stores/chat-turn-snapshots.ts#L14-L30",
+          "locator": "apps/desktop/src/renderer/stores/chat-turn-snapshots.ts：useChatTurnSnapshotsStore",
+          "lines": "L14-L30",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "每回合工作树快照实验开关默认 enabled: false。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "Paradev 自身 chat_journal 与附件/图片外部引用在源码中完全可查；外部 claude CLI 自身的会话转录文件不在快照内，不影响 Paradev 自身已确认的持久化形式。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "重启或恢复会话时，Paradev 从 chat.db 回放事件重建会话投影，并通过 ACP session/resume（v2）或 session/load（v1）载入代理会话历史（acpAdapter.ts L1010-L1035）；更新重启或中断恢复时（resumeAfterUpdate.ts、closedMidTurn.ts），对被打断的回合注入 CONTINUE_AFTER_UPDATE_PROMPT / CONTINUE_PROMPT 发起新的模型回合，并重放排队的用户提示，中断时未完成的工具调用不直接接续。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L1010-L1035",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：bootstrap resume 分支",
+          "lines": "L1010-L1035",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "恢复会话时调用 ACP session/resume 或 session/load 重建代理上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/chat-v3/resumeAfterUpdate.ts#L78-L108",
+          "locator": "packages/host-service/src/chat-v3/resumeAfterUpdate.ts：resumeUnfinishedChats",
+          "lines": "L78-L108",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "更新重启后恢复会话，对被中断的会话注入 CONTINUE_AFTER_UPDATE_PROMPT 并重放排队提示词。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 acpAdapter.ts、resumeAfterUpdate.ts、closedMidTurn.ts 与 docs-llms-full.txt（agent-sessions），确认为 rebuild_and_rerun。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时，acpAdapter.ts 调用 ACP session/resume（replayFrom: { type: 'start' }）或 session/load，从代理恢复会话历史（含用户/代理消息与历史 tool_call 及结果），同时 chat-runtime 从 chat_journal 回放记录。plan 条目仅作展示回放，外部 claude CLI 内部计划状态未在快照中确认；workspace 文件不自动还原（实验性回合快照默认关闭，且仅用于单回合撤销）；subagent_links 在进程重启后不恢复（handleExit 关闭所有子代理会话，resumeAfterUpdate 仅恢复顶层会话）。外部 claude CLI 内部上下文重载细节在快照外。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L1010-L1035",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：bootstrap resume",
+          "lines": "L1010-L1035",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "通过 session/resume（replayFrom: start）或 session/load 恢复代理会话历史（含对话与工具调用记录）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/replay/replay.ts#L57-L95",
+          "locator": "packages/chat-runtime/src/replay/replay.ts：readSince",
+          "lines": "L57-L95",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "从 chat_journal 回放持久化的对话与 tool_call 记录。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "conversation 与 tool_results 由 chat_journal 回放与 ACP session/resume transcript 回放支持，但外部 claude CLI 内部如何重建模型上下文不在快照中，故置信度取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "Paradev 支持在 Chat 中从历史消息回退/重编辑（commands.ts rewindSession）或显式分叉会话（forkSession，对 claude-acp 启用 forkAtMessage: true，底层调用 ACP session/fork；终端亦支持 Fork session），均创建新会话并保留原会话供切回，计入 session_branch。可选：EXPERIMENTAL_CHAT_TURN_SNAPSHOTS（默认 false）开启后才会在每回合前拍 git 工作树快照以支持撤销，故不计 workspace_snapshot。CommandDedupe（commandDedupe.ts）仅在进程内存中按 commandId 对 UI/RPC 命令去重（重启即失，且不覆盖重试/恢复路径上的工具调用），不计 idempotency_key。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/commands/commands/commands.ts#L937-L1025",
+          "locator": "packages/chat-runtime/src/commands/commands/commands.ts：forkSession 与 rewindSession",
+          "lines": "L937-L1025",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "forkSession 与 rewindSession 均基于旧会话创建新会话并保留原会话，支持在消息处分叉。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/chat-v3/acpCatalogue.ts#L22-L33",
+          "locator": "packages/host-service/src/chat-v3/acpCatalogue.ts：claude-acp forkAtMessage",
+          "lines": "L22-L33",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "claude-acp 启用 forkAtMessage: true，支持按消息切分叉。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/commands/commandDedupe/commandDedupe.ts#L1-L20",
+          "locator": "packages/chat-runtime/src/commands/commandDedupe/commandDedupe.ts：CommandDedupe",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "CommandDedupe 仅使用进程内存 Map，不持久化且只对 RPC 命令去重。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 commands.ts（forkSession/rewindSession）、acpCatalogue.ts（forkAtMessage: true）、chat-turn-snapshots.ts（enabled: false）与 commandDedupe.ts。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "Paradev Chat 通过 ACP 暴露并切换代理内置权限模式（acpCatalogue.ts / acpAdapter.ts，如 bypassPermissions、default、acceptEdits、plan 等按动作类别控制放行或询问），且 Settings → Agents 提供按代理的 Paradev hooks 开关（控制 notify 与 Artifact 前置拦截钩子），计入 tool_category。Paradev 自身桌面设置中未见声明式 command_rule、file_path 或 network_target 规则；外部 claude CLI 自身的配置文件规则语法不在快照中。默认权限模式下 claude-acp 以 fullAccessModeId=bypassPermissions 启动（终端亦带 --dangerously-skip-permissions），且 git worktree 不是沙箱、不隔离工作区外文件或网络（docs-llms-full.txt FAQ L1475-L1477），因此四项默认效果均为 allow（artifact-guard.sh 仅针对首次无 URL 的 Artifact 工具发布动作，不影响读写/命令/网络）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/chat-v3/acpCatalogue.ts#L11-L33",
+          "locator": "packages/host-service/src/chat-v3/acpCatalogue.ts：claude-acp fullAccessModeId",
+          "lines": "L11-L33",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "claude-acp 默认以 fullAccessModeId=bypassPermissions 启动，允许编辑、命令、工作区外写入及联网。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/faq",
+          "locator": "FAQ：Is each worktree a sandbox?（导出 L1475-L1477）",
+          "lines": "L1475-L1477",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "文档明确说明 worktree 不是沙箱，代理共享本机进程、网络与 worktree 之外的文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/agent-integration",
+          "locator": "AI Agents：Agent Settings（导出 L106-L119）",
+          "lines": "L106-L119",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "Settings → Agents 可按代理开关 Paradev hooks 与启动参数。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "tool_category 与四项默认效果在 Paradev 源码与文档中已确认；因外部 claude CLI 自身配置文件规则不在快照中，置信度取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认权限模式下，claude-acp 以 fullAccessModeId=bypassPermissions 启动（acpCatalogue.ts L30、acpHarnesses.ts L45-L46、acpAdapter.ts L2000），动作默认直接放行，不会停下来等待用户或自动审核器批准。artifact-guard.sh（PreToolUse，matcher=Artifact）在首次无 URL 发布时直接返回 permissionDecision=deny 引导改用 Pages，并非等待批准的审批弹窗。文档 docs.paradev.com/agent-integration（L99-L105、L153-L155）称聊天会请求工作区外文件许可，与源码默认全权限模式不符，按总则 R10 以实现为准。可选：切到 Ask for approval 等非默认模式后，经 ACP session/request_permission 在 tool_call 层弹出审批界面。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/chat-v3/acpHarnesses.ts#L44-L47",
+          "locator": "packages/host-service/src/chat-v3/acpHarnesses.ts：defaultModeId",
+          "lines": "L44-L47",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "将 acpCatalogue 中 claude-acp 的 fullAccessModeId（bypassPermissions）设为新建会话默认 modeId。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/agent-integration",
+          "locator": "AI Agents：Sandbox Access（导出 L153-L155）",
+          "lines": "L153-L155",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "文档称访问工作区外文件会在聊天中请求许可，与源码默认 bypassPermissions 不符（以实现为准）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "Paradev 侧默认传入 bypassPermissions 已在源码确认，ui_layers 与 approver 在默认模式下均为 []；因 claude CLI 内部对 bypassPermissions 的处理在快照外，置信度取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": null
+      },
+      "unknown_reason": null,
+      "value_note": "默认安装时，Paradev 启动即通过 setupAgentIntegrations 在 ~/.claude/settings.json 写入 PreToolUse（matcher=Artifact）钩子 artifact-guard.sh（agent-wrappers-claude-codex-opencode.ts L75-L76、L110-L118；agent-setup.ts L69-L74），在 Paradev 环境且未关闭 Pages nudge 时对首次无 URL 的 Artifact 发布返回 permissionDecision=deny（仅覆盖 Artifact 工具入口，总则 R2）。一般文件读写、命令执行与联网在默认 bypassPermissions 模式下没有任何隔离或强制检查：官方 FAQ 明言 worktree 不是沙箱，代理与本机共享进程、网络与 worktree 外文件（docs-llms-full.txt L1475-L1477）；Cloud Workspaces 沙箱（packages/sandbox）属可选远端路径，不用于默认本地桌面配置。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/agent-setup/templates/artifact-guard.template.sh#L6-L38",
+          "locator": "packages/agent-setup/templates/artifact-guard.template.sh：Artifact 前置拒绝钩子",
+          "lines": "L6-L38",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "默认置备的 Claude PreToolUse 钩子在首次无 URL 的 Artifact 发布时返回 permissionDecision=deny。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/agent-setup/src/agent-wrappers-claude-codex-opencode.ts#L75-L118",
+          "locator": "packages/agent-setup/src/agent-wrappers-claude-codex-opencode.ts：claudeHooksSpec",
+          "lines": "L75-L118",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "在 ~/.claude/settings.json 中注册 PreToolUse matcher=Artifact 钩子。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/faq",
+          "locator": "FAQ：Is each worktree a sandbox?（导出 L1475-L1477）",
+          "lines": "L1475-L1477",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "确认 worktree 不提供进程、文件系统或网络隔离。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "prompt_only 核对清单包含不改设置即可切换的内置模式（如 claude-acp 的 plan/default/acceptEdits），但这些模式的代码检查是否兜底位于外部 @agentclientprotocol/claude-agent-acp 与本机 claude CLI 内部，快照中不可见且文档未说明，按总则 R6 与 F23 规则记 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "Paradev 无独立审计账本，默认持久化记录为 chat.db 的 chat_journal 表（按 sessionId/epoch/seq 顺序写入 DurableEvent）。每条工具调用 item（kind=tool_call，带唯一 id 与 turnId）可关联同回合及前序 user_message 与 reasoning（intent）、工具名与输入参数/路径/命令（actual_operation），以及执行状态与输出/退出码/diff（result）。默认 bypassPermissions 模式下不产生逐次审批决策，故不计 approval（可选：非默认模式下 approval_request 持久化 decision）；chat_journal 与 chat_sessions_local 均不记录发起或批准动作的用户登录账户 ID（agentConfigId 与 captureSessionAccount 仅关联 CLI 代理配置/计费账户），故不计 identity。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/db/schema/schema.ts#L10-L40",
+          "locator": "packages/chat-runtime/src/db/schema/schema.ts：chatJournal 与 chatSessionsLocal",
+          "lines": "L10-L40",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "chat_journal 按 sessionId/epoch/seq 顺序存储事件；表结构不含用户登录账户 ID。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat/src/protocol/envelope.ts#L156-L166",
+          "locator": "packages/chat/src/protocol/envelope.ts：durableEventSchema",
+          "lines": "L156-L166",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "item 事件携带 turnId，将同回合的 user_message/reasoning 与 tool_call 关联。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat/src/protocol/items.ts#L182-L211",
+          "locator": "packages/chat/src/protocol/items.ts：toolCallSchema",
+          "lines": "L182-L211",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat 默认入口",
+          "note": "tool_call 持久化 id、toolName、rawInput、content（diff/terminal output/exitCode）、locations、status 与 rawOutput。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 chat_journal / chat_sessions_local 表结构（packages/chat-runtime/src/db/schema/schema.ts）与 protocol/items.ts、envelope.ts，确认可关联 intent、actual_operation 与 result。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认随桌面应用置备 superset:orchestrate 技能（allowed-tools: Bash(superset:*) Bash(paradev:*)）与 ~/.paradev/bin/superset CLI，主代理不改设置即可通过 superset agents create 派出独立工作区/终端中的 worker 代理，并以 superset agents wait --until settled / terminals read|send 跟踪和通信；此外默认 Chat（claude-acp）与终端也包含跟踪 Claude 原生子代理的机制（acpAdapter.subagents 与 TerminalSubagentsMenu），但外部 claude CLI 是否默认开启原生子代理不在本快照内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/plugins/superset/skills/orchestrate/SKILL.md#L1-L28",
+          "locator": "plugins/superset/skills/orchestrate/SKILL.md：frontmatter 与控制面说明",
+          "lines": "L1-L28",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "默认置备的 orchestrate 技能授予 Bash(superset:*) Bash(paradev:*)，让主代理用 superset agents create/wait 与 terminals read/send 派出并协调多代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/orchestration",
+          "locator": "Agent Orchestration：Install / How It Works",
+          "lines": "L2779-L2803",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "文档说明桌面应用内置 superset:orchestrate 技能，协调者经 Paradev CLI 创建工作区、启动 worker 并读写终端。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L425-L431",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：subagents 与 subagentTasks 跟踪映射",
+          "lines": "L425-L431",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Chat 入口（claude-acp）",
+          "note": "ACP 适配器在主会话内跟踪派生的子代理会话（this.subagents）及其任务集合。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "口径说明：superset agents create 在 host-service 数据库中不持久化 parentSessionId（协调者需在自身上下文表里维护 task-to-terminal 映射），但通过默认内置技能+CLI 提供了明确的多代理创建、等待和通信机制；同时 Chat（claude-acp）源码也实现了原生子代理跟踪，只是底层 claude CLI 是否默认允许子代理工具需以外部 CLI 为准。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "主代理通过默认置备的 superset:orchestrate 技能调用 superset agents create 决定何时派出哪个 worker 代理；其他环境：Pro 账户可使用云端 Automations 按定时或外部事件触发代理运行，免费本地默认配置不包含。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/plugins/superset/skills/orchestrate/SKILL.md#L78-L93",
+          "locator": "plugins/superset/skills/orchestrate/SKILL.md：Dispatch workers",
+          "lines": "L78-L93",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "主代理在运行中由模型自行调用 superset agents create 派出 worker 代理，并保存返回的 sessionId。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/automations",
+          "locator": "Automations：Requirements",
+          "lines": "L336-L338",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "账户档位边界",
+          "note": "Automations 属于 Pro/Enterprise 订阅功能，免费本地配置不可用。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已逐项核对 F26 清单：user（用户新建会话/fork/handoff 均产生独立根会话，非框架跟踪的父子代理）、workflow（无运行时脚本调度引擎，orchestrate 为模型驱动协议）、event_scheduling（Automations 需 Pro 档位且云端触发）、framework_internal（工作区命名仅单次无头辅助调用，无多步后台子代理）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个 worker 代理运行在独立会话与上下文中（independent_context）；主代理可通过 superset terminals send 向已派出的运行中或空闲 worker 追加消息，Chat 适配器也支持 steerSubagent（messages）。orchestrate 技能建议并行修改时为 worker 建独立 worktree（不共享文件），同工作区运行则共享工作树目录；权限沿用所选代理预设的默认全权限参数；任务依赖表保存在协调者自身上下文中，框架不提供多代理读写的结构化共享状态。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/plugins/superset/skills/orchestrate/SKILL.md#L43-L45",
+          "locator": "plugins/superset/skills/orchestrate/SKILL.md：Plan the work",
+          "lines": "L43-L45",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "任务状态表保存在协调者自身工作上下文中，并行编辑默认各用独立 workspace/worktree。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/plugins/superset/skills/orchestrate/SKILL.md#L123-L135",
+          "locator": "plugins/superset/skills/orchestrate/SKILL.md：Monitor and communicate",
+          "lines": "L123-L135",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "主代理可通过 superset terminals send 向已有 worker 会话追加后续消息、依赖结果或按键响应。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L772-L800",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：steerSubagent",
+          "lines": "L772-L800",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Chat 入口（claude-acp）",
+          "note": "ACP 适配器允许向已派出的 subagentSessionId 发送后续 session/prompt。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已核对 shared_files（orchestrate 并行修改推荐独立 worktree，未作为默认共享文件机制计入；若同工作区启动或 claude 原生子代理在同目录运行则共享 worktree）与 shared_state（SKILL.md 明确说明组织任务表不作编排 DAG，状态在协调者上下文中）。",
+      "facets": {
+        "start_context": "task_brief"
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "async_wait"
+      ],
+      "unknown_reason": null,
+      "value_note": "superset agents create 异步启动 worker 并立即返回 sessionId，主代理可继续其他操作，再调用 superset agents wait --until settled 或 superset terminals read 获取状态与输出（async_wait）。协调者需手动调用 superset terminals close 关闭终端；Chat 适配器 cancelTurn 仅向主会话发 session/cancel 并显式保留子代理审批（!liveRuns.has(...)），无框架级自动取消传播。可选：Chat 原生子代理的同步返回由外部 claude CLI 控制，快照内未证实。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/cli/src/commands/agents/wait/command.ts#L7-L51",
+          "locator": "packages/cli/src/commands/agents/wait/command.ts：agents wait 命令",
+          "lines": "L7-L51",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "superset agents wait 阻塞等待指定 terminal 的代理达到 settled（idle/blocked/working）状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/plugins/superset/skills/orchestrate/SKILL.md#L76-L76",
+          "locator": "plugins/superset/skills/orchestrate/SKILL.md：完成标记说明",
+          "lines": "L76-L76",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "SUPERSET_WORKER_DONE/BLOCKED 仅是终端快照中的提示约定，并非框架维护的共享看板。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L589-L606",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：cancelTurn",
+          "lines": "L589-L606",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Chat 入口（claude-acp）",
+          "note": "cancelTurn 向主会话发 session/cancel，cancelPendingApprovals 仅取消不属于活跃子代理的审批。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已核对 synchronous_return（orchestrate 经异步 create+wait；claude-acp 底层原生子代理行为在外部包中未核实）、shared_board（SKILL.md 明确完成标记非框架结构化状态）、cancel_propagation（orchestrate 需显式 terminals close，acpAdapter.cancelTurn 不直接取消子代理）。",
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "Paradev 自身不向模型注入额外的内置文件/命令工具（session/new 传空 mcpServers），模型默认调用所驱动底层 CLI（Claude Code）的内置工具（internal_code）；用户可通过安装带 MCP 配置的 Paradev 插件或直接向 Claude 配置添加 MCP 服务器接入外部工具服务（external_protocol_service），但默认全新安装无已启用插件 MCP，故 external_protocol_service 不在 in_use_by_default 中。Paradev 插件仅打包 MCP 服务与技能，不提供进程内注册工具的插件 API。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/plugins/build-a-plugin",
+          "locator": "Build a Plugin：开头说明",
+          "lines": "L8505-L8505",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "全部官方入口",
+          "note": "文档明确插件只含 plugin.json 与可选 skills/，其工具均来自已存在的 MCP 服务器，Paradev 代理调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/agent-setup/src/managed-mcp-servers.ts#L18-L38",
+          "locator": "packages/agent-setup/src/managed-mcp-servers.ts：MCP 配置物化说明",
+          "lines": "L18-L38",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "仅将已安装且启用的 Superset 插件 MCP 服务器写入 ~/.claude.json 等；全新安装无已装插件时不写入 MCP。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/plugins/overview",
+          "locator": "Plugins Overview：MCP Tools",
+          "lines": "L8858-L8871",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "全部官方入口",
+          "note": "Chat 与终端共用同一个 CLI 与 ~/.claude.json 中的 MCP 服务器配置。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 plugin_api（文档明说插件工具来自 MCP，无进程内工具注册 API）、user_script（技能 scripts/ 由模型经通用命令调用，不注册为独立具名工具）、embedder_declared（无公开嵌入 SDK/接口向会话声明工具）。",
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "所选入口（Chat claude-acp 与终端 claude）由底层 Claude Code 自动加载项目/用户规则文件（如 CLAUDE.md，project_rules）；Paradev 自带并扫描 .claude/skills/、~/.claude/skills/superset/ 及 ~/.agents/skills/ 中的 SKILL.md 技能目录（skill_directory）；同时扫描 .claude/commands/、~/.claude/commands/ 及 ~/.agents/commands/superset/ 中的 *.md 命令文件作为斜杠提示模板（prompt_template）。以上机制均向模型加载指导文本，不自动由框架执行嵌入代码（executable_items 为 []）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/trpc/router/agent-tooling/scan-claude/scan-claude.ts#L88-L119",
+          "locator": "packages/host-service/src/trpc/router/agent-tooling/scan-claude/scan-claude.ts：scanCommandDir 与 scanSkillsDir 调用",
+          "lines": "L88-L119",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Chat 入口",
+          "note": "分别扫描 worktree、用户配置目录与插件目录的 commands/*.md（提示模板）和 skills/*/SKILL.md（技能目录）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/agent-setup/src/managed-skills.ts#L299-L322",
+          "locator": "packages/agent-setup/src/managed-skills.ts：listSourceSkills",
+          "lines": "L299-L322",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "启动时自动将 plugins/superset/skills/ 置备到 ~/.claude/skills/superset/ 与 ~/.agents/skills/，并将命令技能写入 ~/.agents/commands/superset/。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/skills",
+          "locator": "Skills：How They're Delivered",
+          "lines": "L3762-L3767",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装",
+          "note": "文档说明桌面端启动时自动置备技能与命令到标准发现位置，并保留用户自写文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 role_template（Settings -> Agents 自定义代理为外部 CLI 命令预设，非可复用角色提示文件；scan-claude 不扫描 agents 目录）与 workflow_definition（.paradev/config.json 的 setup/teardown/run 为工作区生命周期脚本，非模型指导工作流）。",
+      "facets": {
+        "executable_items": []
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "tool_before_after",
+        "end",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "Paradev 启动时默认向所选代理（Claude Code ~/.claude/settings.json）写入可单独停用的生命周期钩子（Settings -> Agents -> Paradev hooks），覆盖 SessionStart（session_start）、UserPromptSubmit（input）、PreToolUse/PostToolUse/PostToolUseFailure/PermissionRequest/SubagentStart（tool_before_after）与 Stop/StopFailure/SubagentStop（end），其中 PreToolUse 的 artifact-guard.sh 可返回 permissionDecision=deny 阻断动作；底层的 Claude Code 钩子接口在四个阶段均支持阻断或注入上下文，故 observe_only 记 []（注：Paradev 默认随附的 notify.sh 本身在 input/end/session_start 仅作状态通知）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/agent-setup/src/agent-wrappers-claude-codex-opencode.ts#L75-L118",
+          "locator": "packages/agent-setup/src/agent-wrappers-claude-codex-opencode.ts：CLAUDE_HOOK_EVENTS 与 Artifact guard 注册",
+          "lines": "L75-L118",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装（Claude Code 集成）",
+          "note": "向 Claude 全局配置注册 SessionStart、UserPromptSubmit、PreToolUse（Artifact guard）、PostToolUse、PermissionRequest、SubagentStart/Stop、Stop/StopFailure 钩子。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/agent-setup/templates/artifact-guard.template.sh#L6-L38",
+          "locator": "packages/agent-setup/templates/artifact-guard.template.sh：permissionDecision=deny",
+          "lines": "L6-L38",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装（Claude Code 集成）",
+          "note": "默认置备的 PreToolUse 钩子在首次无 URL 的 Artifact 发布动作时返回 permissionDecision=deny 阻断工具调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/agent-status",
+          "locator": "Agent Status & Notifications：How Status Is Detected",
+          "lines": "L286-L291",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "全部官方入口",
+          "note": "文档说明 Paradev 在代理配置中安装生命周期钩子且可在 Settings -> Agents 按代理关闭。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "口径疑问：Paradev 自身插件体系不提供钩子回调 API，此处所记事件点来自 Paradev 默认写入并依赖的 Claude Code 钩子配置；按 Claude 钩子接口本身能力记 observe_only=[]，若仅按 Paradev 自带 notify.sh 行为判则 input/end/session_start 为仅观察。",
+      "facets": {
+        "in_use_by_default": [
+          "input",
+          "tool_before_after",
+          "end",
+          "session_start"
+        ],
+        "via_default_entry": [
+          "input",
+          "tool_before_after",
+          "end",
+          "session_start"
+        ],
+        "observe_only": []
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版捆绑 superset CLI（~/.paradev/bin/superset），外部程序可通过 superset agents create --json、superset agents wait --json、superset terminals read/send --json 经子进程与标准输出入提交并跟踪任务（cli_subprocess），但需调用 CLI 子命令而非所选桌面 GUI 入口直接开放（via_default_entry 为 []）。注：@superset_sh/sdk 与托管 MCP（https://api.superset.sh/mcp）对接的是云端服务而非本地核心循环；superset start 启动的本机 HTTP 服务供桌面端与 CLI 内部通信，无对外开放的线协议文档；packages/chat-runtime 等为私有包。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/cli/getting-started",
+          "locator": "CLI Getting Started：Desktop app",
+          "lines": "L7993-L8001",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "全部官方入口",
+          "note": "桌面应用内置并安装 ~/.paradev/bin/superset CLI，提供命令行子进程入口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/cli/src/commands/agents/create/command.ts#L8-L54",
+          "locator": "packages/cli/src/commands/agents/create/command.ts：superset agents create",
+          "lines": "L8-L54",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 入口",
+          "note": "CLI 提供结构化 --json 输出的 agents create 命令在工作区启动代理任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/sdk/getting-started",
+          "locator": "TypeScript SDK：开头说明",
+          "lines": "L9706-L9762",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "SDK 说明",
+          "note": "@superset_sh/sdk 需 SUPERSET_API_KEY 与 SUPERSET_ORGANIZATION_ID 调用 Paradev 云端 API，非本地核心循环库。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 public_protocol（Paradev 是 ACP 客户端而非服务端，MCP 为云端托管）、host_extension_api（独立 Electron 应用）、library（chat-runtime 等为 private 内部包，@superset_sh/sdk 仅接云端 API）、service_api（superset start 本地服务无对外 HTTP 接口文档）。",
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api"
+      ],
+      "unknown_reason": null,
+      "value_note": "所选桌面入口直接支持用户在 Chat/终端界面提交新任务（user_interaction，进 via_default_entry）；同一发行版也支持外部程序通过 superset CLI 子进程提交任务（api，不进 via_default_entry）。注：Automations 的定时（schedule）与 GitHub/Slack/Linear 等事件触发（external_event）由云端服务托管且需 Pro 订阅，不在本本地发行版范围内。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/first-workspace",
+          "locator": "Your First Parallel Session",
+          "lines": "L1550-L1650",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认桌面入口",
+          "note": "用户在桌面应用工作区界面直接输入提示词启动代理任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/cli/src/commands/agents/create/command.ts#L8-L23",
+          "locator": "packages/cli/src/commands/agents/create/command.ts",
+          "lines": "L8-L23",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 入口",
+          "note": "外部脚本可通过 superset agents create 提交新代理任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/automations",
+          "locator": "Automations：Requirements",
+          "lines": "L336-L341",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "云端服务边界",
+          "note": "定时与集成事件触发属于需要 Pro 订阅的云端 Automations 服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "默认引导后选用的 Chat 入口（claude-acp）运行在 Electron 主进程拉起的 host-service 子进程中，应用退出时 runQuitCleanup 调用 stopHostServices() 停止 host-service 与正在运行的 Chat 会话（continues_after_ui_exit 记 no）。注：若用户切到终端模式，终端 PTY 由常驻的 pty-daemon 持有，在普通退出（非托盘 Quit Completely）后可继续存活。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/apps/desktop/src/main/lib/quit-sequence.ts#L49-L51",
+          "locator": "apps/desktop/src/main/lib/quit-sequence.ts：runQuitCleanup",
+          "lines": "L49-L51",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认桌面入口",
+          "note": "应用退出序列默认调用 stopHostServices() 终止 host-service 进程，仅在 forceFullCleanup 时额外停止 pty-daemon。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/pty-daemon/README.md#L1-L10",
+          "locator": "packages/pty-daemon/README.md：守护进程说明",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "终端模式对比",
+          "note": "终端 PTY 由脱离应用的 pty-daemon 持有，可跨应用重启存活；Chat 不经过 pty-daemon。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "facets": {
+        "continues_after_ui_exit": "no"
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F35": {
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "value_note": "Chat 运行中提交的后续消息暂存在进程内存数组 queuedPrompts 中（in_memory）；进程崩溃或普通关闭后不会自动重放执行。注：仅在应用内安装更新重启前会写入 chat-resume-after-update.json 标记，在 30 分钟内重启后自动恢复并重放待发提示词，普通崩溃不写入该标记。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L474-L474",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：queuedPrompts",
+          "lines": "L474-L474",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Chat 入口",
+          "note": "待发送的用户提示词保存在内存数组 queuedPrompts 中，并在 prompt()/steer() 路径中读取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/chat-v3/resumeAfterUpdate.ts#L35-L51",
+          "locator": "packages/host-service/src/chat-v3/resumeAfterUpdate.ts：recordUnfinishedChats",
+          "lines": "L35-L51",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "更新重启恢复",
+          "note": "仅当已存在更新重启请求标记文件时才落盘未完成 Chat 与 queuedPrompts；进程崩溃或普通退出不写盘。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "facets": {
+        "interactive_queue": "in_memory"
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认全权限模式下工具权限审批被跳过（可选：用户切到审批模式后才会出现 permission 类阻塞审批），但 ACP initialize 声明了表单 elicitation 能力，使模型可调用 AskUserQuestion 暂停等待用户回答（blocking_approval，block_kind 为 question）；同时代理完成或等待输入时默认触发桌面系统通知、提示音及 macOS Dock 角标提醒（message_notification）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L973-L982",
+          "locator": "packages/chat-runtime/src/harness/acp/acpAdapter.ts：elicitation 能力声明",
+          "lines": "L973-L982",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Chat 入口（claude-acp）",
+          "note": "声明 elicitation.form 能力以使 claude-agent-acp 暴露 AskUserQuestion，等待用户在表单中回答。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.paradev.com/agent-status",
+          "locator": "Agent Status & Notifications：Notifications / Dock Badge",
+          "lines": "L292-L305",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认桌面入口",
+          "note": "代理完成或等待输入时发送系统通知、提示音并在 macOS Dock 图标显示角标。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/ParadevAI/Paradev/blob/1282cb770925461f0d1b9ae86dc2a50690f6a6f8/packages/host-service/src/trpc/router/notifications/fan-out-agent-lifecycle.ts#L39-L57",
+          "locator": "packages/host-service/src/trpc/router/notifications/fan-out-agent-lifecycle.ts：fanOutAgentLifecycle",
+          "lines": "L39-L57",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认桌面入口",
+          "note": "通过 eventBus 广播代理生命周期事件以驱动桌面通知、提示音与状态指示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 resumable_todo（closedMidTurn 仅内存保存更新重启未能自动续办的会话列表，非持久待办；Changes diff 为代理产出）与 structured_handoff（Continue with another agent 仅向另一代理传转录，无面向人的固定字段交接单）。",
+      "facets": {
+        "block_kind": [
+          "question"
+        ]
+      },
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    }
+  }
+}

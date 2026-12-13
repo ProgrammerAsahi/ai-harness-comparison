@@ -1,0 +1,1373 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "C10__nanoclaw__container-cli",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "CLI 渠道（pnpm run chat）经 data/cli.sock 将消息写入会话 inbound.db，容器内 poll-loop.ts 调用 ClaudeProvider.query() 经 Claude Agent SDK 运行模型循环（工具调用与结果回传直到 result 事件）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/poll-loop.ts",
+          "locator": "container/agent-runner/src/poll-loop.ts (runPollLoop / processQuery)",
+          "lines": "L238-L277",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "CLI 渠道默认路径",
+          "note": "poll-loop 读取待处理消息后调用 provider.query 并经 processQuery 消费事件流直到 turn 结束。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts",
+          "locator": "container/agent-runner/src/providers/claude.ts (ClaudeProvider.query)",
+          "lines": "L263-L312",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Claude 提供方",
+          "note": "调用 @anthropic-ai/claude-agent-sdk 的 sdkQuery 启动容器内 Claude Code 模型循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对命令清单（src/command-gate.ts、src/provider-contracts/claude.ts、src/cli/resources/*.ts 及 docs.nanoclaw.dev/channels/cli、operate/ncl-cli）：/clear、/upload-trace 与 nativeAdmin 命令（/compact、/context、/cost 等）均不切换控制方式；nativeFiltered 被网关静默过滤；ncl tasks --script 仅作任务唤醒前的门控，不编排多步任务，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "NanoClaw 自身在 container/CLAUDE.md 中不要求先写计划，且在 SDK_DISALLOWED_TOOLS 中禁用了 EnterPlanMode 与 ExitPlanMode；但 TOOL_ALLOWLIST 允许了内置工具 TodoWrite，且 systemPrompt 使用 claude_code 预设，而 Claude Code 2.1.321 与 @anthropic-ai/claude-agent-sdk 的源码及文档不在本快照中，无法核实 TodoWrite 的实现与预设提示细节。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (SDK_DISALLOWED_TOOLS, TOOL_ALLOWLIST)",
+          "lines": "L34-L71",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认工具清单",
+          "note": "禁用 EnterPlanMode/ExitPlanMode，允许列表包含 TodoWrite。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/CLAUDE.md",
+          "locator": "container/CLAUDE.md",
+          "lines": "L1-L57",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认项目说明",
+          "note": "基础提示文本未要求在动手前先产出计划。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "快照中仅有工具名 TodoWrite 与 preset: 'claude_code' 线索，缺少嵌入式执行核心 Claude Code 2.1.321 的源码与文档来核对 TodoWrite 的实际结构与行为（总则 R6）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "模型循环在 SDK 发出 result 事件后结束本轮（model_end_signal）。wrap-nudge 仅每轮最多补发一次以补出 <message> 包裹的可见回复，不构成 verification_condition；ABSOLUTE_CEILING_MS 与 CLAIM_STUCK_MS 仅作容器心跳失活检测并重试消息，不是任务预算；cli:local 未授 owner 无法发 /clear，chat 客户端无中断运行中任务的机制。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts",
+          "locator": "container/agent-runner/src/providers/claude.ts (translateEvents)",
+          "lines": "L363-L382",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认模型循环结束信号",
+          "note": "SDK 返回 type === 'result' 时向 poll-loop 产出 result 事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/poll-loop.ts",
+          "locator": "container/agent-runner/src/poll-loop.ts (processQuery)",
+          "lines": "L611-L620",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "主执行循环",
+          "note": "收到 result 事件后标记批次已完成并结束当前轮次。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已查 poll-loop.ts、scripts/chat.ts、src/command-gate.ts 与 src/reconcile-session.ts。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "call_retry：宿主在容器崩溃或心跳卡死杀掉容器后通过 resetStuckProcessingRows 按指数退避重排消息（最多 5 次），且 SDK 存在 api_retry 事件；model_self_repair：PreToolUse 钩子拦截禁用工具时返回 stopReason 引导模型改用 nanoclaw 工具，poll-loop 在回复未按 <message> 包裹或任务误用消息块时推入纠正提示重跑。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/reconcile-session.ts",
+          "locator": "src/reconcile-session.ts (resetStuckProcessingRows)",
+          "lines": "L314-L349",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "宿主会话恢复",
+          "note": "容器异常退出或卡死后按指数退避将消息重设为待重试，最多 MAX_TRIES=5。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts",
+          "locator": "container/agent-runner/src/providers/claude.ts (preToolUseHook, translateEvents)",
+          "lines": "L123-L131",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器内工具拦截与 API 重试",
+          "note": "PreToolUse 拦截禁用工具并返回 stopReason 提示模型改用替代工具；L383-L384 转发 SDK 的 api_retry 事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/poll-loop.ts",
+          "locator": "container/agent-runner/src/poll-loop.ts (processQuery)",
+          "lines": "L662-L692",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器内回合纠偏",
+          "note": "回复未按 <message> 包裹或任务块误用时向活动 query 推入纠正输入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "失败结果只发送错误通知并结束批次，不会暂停等待用户决定后从原处续跑，故无 escalate_to_human。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "CLI 前端（pnpm run chat）通过本机 Unix 套接字 data/cli.sock 连接常驻宿主进程，宿主将消息写入会话 inbound.db，再由 Docker 容器内的 agent-runner 运行模型循环；CLI 客户端退出后宿主与容器执行核心仍独立存活。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/scripts/chat.ts",
+          "locator": "scripts/chat.ts (main)",
+          "lines": "L47-L75",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "CLI 渠道客户端",
+          "note": "连接 data/cli.sock 发送消息并在收到回复后退出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/channels/cli.ts",
+          "locator": "src/channels/cli.ts (createAdapter)",
+          "lines": "L87-L117",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "宿主 CLI 渠道服务",
+          "note": "宿主常驻服务监听 data/cli.sock（权限 0600）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "subprocess",
+        "container"
+      ],
+      "facets": {
+        "unresolved": [
+          "main_process"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "执行核心（agent-runner 与 Claude Code）和全部工具均运行在同一 Docker 容器内（container）；内置 nanoclaw MCP 服务以 bun 子进程运行，Bash 工具在容器内起子进程执行命令（subprocess）。Read/Write/Edit 等内置文件工具在 TOOL_ALLOWLIST 中列出，但 Claude Code 2.1.321 源码不在快照内，其是否直接由主进程执行列为疑似 main_process。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/index.ts",
+          "locator": "container/agent-runner/src/index.ts (main)",
+          "lines": "L101-L108",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器内 MCP 工具进程",
+          "note": "内置 nanoclaw MCP 服务以 bun run 子进程方式在容器内启动。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (TOOL_ALLOWLIST)",
+          "lines": "L54-L71",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器内工具允许列表",
+          "note": "允许 Bash、Read、Write、Edit 等工具在容器内运行。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "Claude Code 2.1.321 的内置文件工具实现不在快照中，故将 main_process 放入 unresolved。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "CLI 客户端为无状态一次性脚本，不保存会话历史；会话消息邮箱（inbound.db/outbound.db）与 SDK 续接标识（continuation 及 .claude-shared 中的 .jsonl 记录）由宿主与容器执行核心在本地文件系统中直接读写维护，无独立状态服务进程。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/poll-loop.ts",
+          "locator": "container/agent-runner/src/poll-loop.ts (runPollLoop)",
+          "lines": "L95-L117",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器内会话状态恢复",
+          "note": "启动时从本地持久化存储读回 continuation 并交由提供方恢复会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/channels/cli",
+          "locator": "CLI channel：Using it",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "CLI 渠道",
+          "note": "说明 pnpm run chat 是一次性命令，会话上下文持久保存在服务端。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id",
+        "process",
+        "container"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "每个会话拥有独立会话 ID（logical_id）、独立容器进程（process）与独立 Docker 容器实例（container），并挂载独立的 /workspace 会话邮箱目录；但工作目录 /workspace/agent 与 .claude-shared 状态卷按 agent 组共享，同一组的不同会话共用该目录，故不记 working_directory。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/container-runner.ts",
+          "locator": "src/container-runner.ts (buildMounts)",
+          "lines": "L1203-L1226",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话与组目录挂载",
+          "note": "会话目录挂载到 /workspace，agent 组文件夹共享挂载到 /workspace/agent。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/cli/resources/sessions.ts",
+          "locator": "src/cli/resources/sessions.ts",
+          "lines": "L13-L29",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话模型定义",
+          "note": "每个会话有独立 UUID 并映射到独立容器与邮箱数据库。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "vendor_sdk",
+      "unknown_reason": null,
+      "value_note": "默认安装仅注册 claude 单一提供方，通过 @anthropic-ai/claude-agent-sdk 调用 Anthropic 接口；OneCLI 仅作请求时的凭据注入代理，不转换多厂商模型协议。其他提供方需另装技能才具备。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/index.ts",
+          "locator": "container/agent-runner/src/providers/index.ts",
+          "lines": "L1-L5",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认提供方注册",
+          "note": "默认仅导入 ./claude.js，其余提供方由技能追加。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts",
+          "locator": "container/agent-runner/src/providers/claude.ts",
+          "lines": "L1",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Claude 提供方",
+          "note": "直接导入并调用 @anthropic-ai/claude-agent-sdk 的 query。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "通过 Claude Agent SDK 的 allowedTools 与结构化工具调用接口（PreToolUse 接收 tool_name 与 tool_input）调用内置工具（native_structured）；同时内置 nanoclaw MCP 服务及默认开放的 container.json mcpServers 配置通过 MCP 协议转换为模型工具（protocol_translation）。<message> 标签解析仅用于消息投递，不作工具调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts",
+          "locator": "container/agent-runner/src/providers/claude.ts (preToolUseHook, sdkQuery)",
+          "lines": "L123-L142",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "结构化工具调用",
+          "note": "SDK 以结构化 tool_name/tool_input 调用工具并传入 mcpServers。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (resolveClaudeMcpServers)",
+          "lines": "L130-L139",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "MCP 协议转换",
+          "note": "为已注册的 MCP 服务生成 mcp__<server>__* 允许模式供 SDK 调用。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "SDK 内部向模型序列化工具定义的代码在 @anthropic-ai/claude-agent-sdk 依赖中，不在快照内，但结合 allowedTools/mcpServers 与 PreToolUse 的 tool_name/tool_input 可确认 native_structured 与 protocol_translation。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": null,
+        "unresolved": [
+          "model_selected_delegation"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "NanoClaw 仅向 sdkQuery 传入单一的 model/effort（默认为空，由 Claude Code 2.1.321 决定默认型号），自身无按角色、按请求或失败回退路由；因 TOOL_ALLOWLIST 包含 Task 子代理工具而 Claude Code 2.1.321 源码不在快照内，model_selected_delegation 列为疑似。子维度未确认：上下文压缩与 WebSearch/WebFetch 辅助调用在 Claude Code 内部完成，快照内无法确认其型号分配。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (resolveClaudeInference, TOOL_ALLOWLIST)",
+          "lines": "L114-L123",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认型号配置",
+          "note": "model 与 effort 原样透传给 SDK，未设置时由 SDK 自行决定单一默认型号；L63 允许 Task。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：标题生成—无；动作审核分类—无；媒体理解—无；生成类工具—无；上下文压缩与联网搜索/网页抓取（WebSearch/WebFetch）由容器内 Claude Code 2.1.321 执行，源码与文档不在快照内，故 auxiliary_models 写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": null,
+      "value_note": "NanoClaw 在调用 sdkQuery 时未设置 maxTurns、maxBudgetUsd 或 maxOutputTokens 等默认调用预算上限；CLAUDE_CODE_AUTO_COMPACT_WINDOW（165000）属于上下文压缩窗口而非预算限制；ABSOLUTE_CEILING_MS（30 分钟）与 CLAIM_STUCK_MS（60 秒）属于容器心跳失活检测，MAX_TRIES（5）属于崩溃重试上限。可选：可配置容器 CPU/内存限额，但默认为空。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts",
+          "locator": "container/agent-runner/src/providers/claude.ts (ClaudeProvider.query)",
+          "lines": "L270-L312",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "SDK 调用参数",
+          "note": "sdkQuery 选项中未设置 maxTurns、maxBudgetUsd 或单次输出 token 上限。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/config.ts",
+          "locator": "src/config.ts",
+          "lines": "L95-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "宿主默认配置",
+          "note": "未设默认任务调用次数、token、时长或金额预算上限。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已核对 src/config.ts、container/agent-runner/src/providers/claude.ts、src/reconcile-session.ts 与 docs.nanoclaw.dev/operate/configuration；嵌入式 Claude Code 2.1.321 自身的默认 max_output_tokens 不在快照内，按 NanoClaw 自身配置与调用层记为 known_absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": null
+      },
+      "unknown_reason": null,
+      "value_note": "推断：构造模型请求的执行核心为容器内嵌入的 Claude Code 2.1.321（/pnpm/claude），其源码与自身官方文档不在本快照内。依据 NanoClaw 源码注释与文档导出：poll-loop 将消息推入长期保持的 sdkQuery 流，恢复会话时通过 resume 传入 continuation（.jsonl 转录本），文档明确说明已有会话恢复时上下文已包含先前内容，仅在达到 165000 token（CLAUDE_CODE_AUTO_COMPACT_WINDOW）时触发自动压缩并丢弃旧对话细节，符合对话历史逐轮累积、接近窗口时压缩的顺序消息模型。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L263-L284",
+          "locator": "container/agent-runner/src/providers/claude.ts (ClaudeProvider.query)",
+          "lines": "L263-L284",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认主循环请求构造",
+          "note": "调用 sdkQuery 传入 MessageStream 与 resume: input.continuation，注释说明 Claude Code 在会话首次请求记录提示并在每次恢复时重发直至压缩。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L202",
+          "locator": "container/agent-runner/src/providers/claude.ts (CLAUDE_CODE_AUTO_COMPACT_WINDOW)",
+          "lines": "L202",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认主循环压缩窗口",
+          "note": "默认设置 CLAUDE_CODE_AUTO_COMPACT_WINDOW 为 165000 token。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/agent-memory",
+          "locator": "Agent memory: How memory reaches a conversation",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认会话上下文与压缩行为",
+          "note": "文档说明恢复已有会话时上下文已包含先前注入内容，压缩时丢弃旧对话细节并重新注入记忆。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "因 /pnpm/claude（Claude Code 2.1.321）源码与官方文档均不在本快照中，按 F13 unknown_rule 与总则 R6 从 NanoClaw 快照内的文档与注释推断 sequential_messages，内部 layers 不可见故写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "truncation：memory/context.ts 对每次注入上下文的 memory/index.md 与 memory/system/definition.md 各按 16000 字符上限截断并附截断提示，宿主机合成 CLAUDE.md 时也有 4 MiB 上限并优先裁剪可丢弃段落；summarization：Claude Code 默认在 165000 token（CLAUDE_CODE_AUTO_COMPACT_WINDOW）自动压缩对话为摘要，NanoClaw 通过 PreCompact 钩子（compact-instructions.ts）向压缩提示注入保留路由信息的指令。可选：管理员可通过 /compact 命令手动触发压缩。嵌入二进制 /pnpm/claude 内部是否另有工具结果替换或分段选择在快照中不可见。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/memory/context.ts#L4-L55",
+          "locator": "container/agent-runner/src/memory/context.ts (readMemoryFile)",
+          "lines": "L4-L55",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认记忆上下文注入",
+          "note": "记忆文件超过 16000 字符（MEMORY_FILE_BUDGET_CHARS）时截断并附加 MEMORY_TRUNCATION_NOTICE。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/compact-instructions.ts#L1-L10",
+          "locator": "container/agent-runner/src/compact-instructions.ts",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认压缩钩子",
+          "note": "PreCompact 钩子向压缩提示输出自定义指令，要求摘要保留消息路由上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L202",
+          "locator": "container/agent-runner/src/providers/claude.ts (CLAUDE_CODE_AUTO_COMPACT_WINDOW)",
+          "lines": "L202",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认自动压缩阈值",
+          "note": "默认在 165000 token 触发 Claude Code 自动摘要压缩。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/architecture",
+          "locator": "Architecture: Composed at spawn",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "启动合成项目文档",
+          "note": "为 Claude 合成 CLAUDE.md 时设 4 MiB 上限，超限时优先移除可丢弃段落。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "truncation 与 summarization 均有 NanoClaw 源码与文档直接证据；因实际执行摘要压缩及任何内置工具结果替换的代码在 /pnpm/claude 内且不在快照中，confidence 记 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "value_note": "TOOL_ALLOWLIST 默认向模型注册内置的 Grep（与 Glob）工具，模型可直接按字面文本或正则搜索工作区文件；CLI 渠道（scripts/chat.ts 与 src/channels/cli.ts）只发送纯文本 JSON 行，不支持 @path 或附件；文档明确说明没有记忆数据库或向量嵌入库，也无结构索引工具。WebSearch/WebFetch 与 agent-browser 属于网页检索与浏览器访问，Skill 为说明常驻、正文按需读取，Read/Bash 为通用读文件与命令行，均不计入取值。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L54-L71",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (TOOL_ALLOWLIST)",
+          "lines": "L54-L71",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认工具允许列表",
+          "note": "默认向模型开放 Grep、Glob、Read、Bash、WebSearch、WebFetch、Skill 等内置工具，无语义或结构索引工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/scripts/chat.ts#L40-L46",
+          "locator": "scripts/chat.ts (main)",
+          "lines": "L40-L46",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "CLI 渠道输入",
+          "note": "pnpm run chat 仅将命令行参数拼为纯文本 { text } 写入 cli.sock，不支持文件引用或附件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/agent-memory",
+          "locator": "Agent memory",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "知识存储",
+          "note": "文档明确说明没有记忆数据库或向量嵌入存储，代理通过普通文件系统工具读取链接文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "CLI 渠道与工具列表均在源码中核对；Grep 为框架默认向模型注册的文本/正则检索工具。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次启动容器在宿主机将用户维护的 instructions.prepend.md 合成进只读 CLAUDE.md（src/project-doc-compose.ts），容器内 MEMORY_SESSION_HOOK（bun /app/src/memory/hook.ts）在 startup、clear、compact 时将 /workspace/agent/memory/index.md 与 memory/system/definition.md 注入上下文（resume 时不重复注入）。Claude Code 原生自动记忆被明确关闭（CLAUDE_CODE_DISABLE_AUTO_MEMORY=1、autoMemoryEnabled=false）。模型通过通用 Write/Edit 工具更新 memory/，没有专门记忆工具或会话结束自动摘要代码，不计 auto_summary；文档明确没有数据库或嵌入检索库，无 structured_records 与 retrieval_store。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/memory/session-hook.ts#L3-L23",
+          "locator": "container/agent-runner/src/memory/session-hook.ts (MEMORY_SESSION_HOOK)",
+          "lines": "L3-L23",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认记忆加载钩子",
+          "note": "在 startup、clear、compact 时调用 hook 注入 memory/index.md 与 memory/system/definition.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L147-L149",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (resolveClaudeMemoryRuntime)",
+          "lines": "L147-L149",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认记忆运行时开关",
+          "note": "设置 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 关闭 Claude Code 原生自动记忆。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/agent-memory",
+          "locator": "Agent memory: The memory tree; How memory reaches a conversation",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "跨会话记忆机制",
+          "note": "说明持久化记忆为普通 Markdown 文件树，无记忆数据库或嵌入库，由代理直接用文件系统工具读写。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 container/agent-runner/src/mcp-tools/ 中无专用记忆工具，且 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 关闭了原生自动记忆。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages"
+      ],
+      "facets": {
+        "unresolved": [
+          "event_log"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "宿主机与容器间通过每会话一对 SQLite 数据库（data/v2-sessions/<group>/<session>/inbound.db 与 outbound.db，journal_mode=DELETE）持久化收发消息行（messages_in、messages_out），不含控制条目；同时容器内 ~/.claude/projects/.../<sessionId>.jsonl（宿主机 .claude-shared 持久卷）保存对话转录本。PreCompact 钩子将对话文本另存为 /workspace/agent/conversations/*.md，仅作人类可读归档（原文仍在 .jsonl，不计 external_reference 或 state_snapshot）；update 事务快照（scripts/update/transaction.ts）仅在用户发起升级时创建，不计入默认单次运行。因 claude.ts 处理 SDK 的 compact_boundary 系统事件且 claude-history.ts 注释提到 .jsonl 含 session-owner 记录，但 /pnpm/claude 源码不在快照中、无法确认 .jsonl 落盘时是否包含按范围规则可改写回放的独立控制条目，故将 event_log 列入 unresolved。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/architecture",
+          "locator": "Architecture: The two database layers",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认会话持久化存储",
+          "note": "每个会话在 data/v2-sessions/<agent_group_id>/<session_id>/ 下持久化 inbound.db 与 outbound.db 消息行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-history.ts#L163-L187",
+          "locator": "container/agent-runner/src/providers/claude-history.ts (parseTranscript)",
+          "lines": "L163-L187",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Claude 转录本格式",
+          "note": "读取 ~/.claude/projects/.../<sessionId>.jsonl 中的 user 与 assistant 消息条目并归档为 Markdown。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L412-L420",
+          "locator": "container/agent-runner/src/providers/claude.ts (compact_boundary)",
+          "lines": "L412-L420",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "压缩事件迹象",
+          "note": "SDK 流发出 compact_boundary 系统事件，但是否以控制条目形式持久化于 .jsonl 无法从快照确认。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "inbound.db/outbound.db 与 .jsonl 均确认持久化消息；因 /pnpm/claude 写入 .jsonl 的完整条目类型不可见，event_log 列入 unresolved。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "容器退出或被宿主机杀死后，poll-loop 启动时从 outbound.db 读取上次持久化的 continuation（sessionId），通过 sdkQuery 的 resume 参数恢复 Claude Code 会话历史，同时 clearStaleProcessingAcks 与宿主机 reconcile-session 将死掉容器未完成的 processing 消息重置为 pending 重新投递；文档明确说明容器被杀会丢失正在进行的模型/工具调用，由模型在新一轮重新决定，故为 rebuild_and_rerun。若 .jsonl 超过 12MB 或 14 天，rotateClaudeContinuation 会归档并轮换后开启新会话。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/poll-loop.ts#L100-L124",
+          "locator": "container/agent-runner/src/poll-loop.ts (runPollLoop)",
+          "lines": "L100-L124",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认会话恢复入口",
+          "note": "启动时读取 continuation（过旧过大则轮换）并调用 clearStaleProcessingAcks 重放未完成消息。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/container-lifecycle",
+          "locator": "Container lifecycle",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器销毁与重唤醒",
+          "note": "文档说明所有状态留在宿主机挂载目录，容器被杀仅丢失在途调用，host sweep 重试未完成消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "poll-loop.ts 与 container-lifecycle 文档一致确认中断调用不续跑、由重建上下文后重新投递消息驱动模型重新决定。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "facets": {
+        "unresolved": [
+          "task_plan"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "通过 sdkQuery({ resume: continuation }) 重载 .jsonl 会话转录本，恢复先前的对话消息历史（conversation）及已完成工具调用的结果上下文（tool_results；文档称仅丢失未完成的在途调用，且已有会话恢复时上下文已完整保留）。groups/<folder>/ 为宿主机持久化挂载，不会回退到恢复前快照（无 workspace）；create_agent 创建的是独立 agent 组而非本会话子代理，/pnpm/claude 的 Task 子代理跨容器重启能否按原编号恢复在快照外无法核实（不计 subagent_links）；ncl tasks 定时任务属调度而非持续目标。因 TOOL_ALLOWLIST 含 TodoWrite 且 .claude-shared 卷跨重启保留，但 /pnpm/claude 是否在 resume 时自动恢复可用待办清单无法从快照源码确认，将 task_plan 列入 unresolved。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L270-L284",
+          "locator": "container/agent-runner/src/providers/claude.ts (ClaudeProvider.query)",
+          "lines": "L270-L284",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "恢复会话上下文",
+          "note": "向 sdkQuery 传入 resume: input.continuation 重载先前会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/agent-memory",
+          "locator": "Agent memory: How memory reaches a conversation",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "恢复会话上下文",
+          "note": "文档说明恢复已有会话时上下文已包含先前全部历史（故不再重复注入记忆）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L67",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (TOOL_ALLOWLIST)",
+          "lines": "L67",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "TodoWrite 工具可用性",
+          "note": "默认允许列表含 TodoWrite，但是否随 resume 恢复为可用待办清单在 /pnpm/claude 内部不可见。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "因 /pnpm/claude 内部恢复流程不在快照源码中，confidence 记 medium，并将 TodoWrite 对应的 task_plan 列入 unresolved。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "未发现任何默认生效的回退或工具调用幂等去重机制：/clear 命令直接清除 continuation 并开启全新会话，不保留可切换的旧分支（无 session_branch）；groups/ 默认不是 Git 仓库，EnterWorktree/ExitWorktree 均在 SDK_DISALLOWED_TOOLS 中禁用，scripts/update/transaction.ts 的 createSnapshot 仅用于用户发起升级 NanoClaw 自身时的回滚而非任务工作区快照（无 workspace_snapshot）；无内置外部副作用补偿步骤（无 compensation）；inbound.db 的 delivered 表与 poll-loop 的 nudgedWindow 仅用于消息投递与文本块去重，不针对工具调用做幂等键去重（无 idempotency_key）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/poll-loop.ts#L169-L173",
+          "locator": "container/agent-runner/src/poll-loop.ts (runPollLoop)",
+          "lines": "L169-L173",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话重置命令",
+          "note": "/clear 直接调用 clearContinuation 清除续接编号，不保留可切回分支。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/agent-memory",
+          "locator": "Agent memory: Ask the agent to remember",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工作区文件版本",
+          "note": "文档明确说明 groups/ 默认不是 Git 仓库，需要用户自行备份。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L43-L44",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (SDK_DISALLOWED_TOOLS)",
+          "lines": "L43-L44",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "禁用 worktree 工具",
+          "note": "EnterWorktree 与 ExitWorktree 被显式禁用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索全库 idempotency/rollback/branch 相关实现，确认仅存在消息投递去重与系统升级快照，无任务级回退或工具调用幂等键。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "deny",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "规则维度：tool_category 体现为 container_configs.mcp_servers（按服务器名生成允许模式接入或移除 MCP 工具）、skills（all 或技能名列表）及 cli_scope（disabled/group/global 控制 ncl 资源访问）；file_path 体现为 ~/.config/nanoclaw/mount-allowlist.json（allowedRoots、blockedPatterns、allowReadWrite/readOnly）与 container_configs.additional_mounts；network_target 体现为 NANOCLAW_EGRESS_LOCKDOWN 进程/容器级联网总开关及 OneCLI 凭据网关按主机注入与审批规则。默认效果：容器内以 bypassPermissions 运行，工作区 /workspace/agent 挂载读写且 Edit/Write/Bash 均在 TOOL_ALLOWLIST 中，故 default_edit=allow、default_command=allow（注：container.json、CLAUDE.md、plugins/ 为只读覆盖不可写）；额外挂载白名单默认为空，容器隔离阻止向宿主机工作区外路径写入且无审批放行通道（容器内 /tmp 等临时路径可写），记 default_outside_write=deny；NANOCLAW_EGRESS_LOCKDOWN 默认关闭，容器有正常外网出口，故 default_network=allow。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L76-L106",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (mcpAllowPattern, resolveClaudeExecutionPolicy)",
+          "lines": "L76-L106",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认执行策略与 MCP 工具允许模式",
+          "note": "设置 permissionMode 为 bypassPermissions（allowDangerouslySkipPermissions=true），并按 mcpServers 键生成工具允许模式。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/operate/hardening",
+          "locator": "Hardening: Lock down network egress; Gate additional mounts",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "网络与挂载路径规则",
+          "note": "文档说明 NANOCLAW_EGRESS_LOCKDOWN 默认关闭（正常外网出口），mount-allowlist.json 默认不存在即阻止所有额外挂载。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/reference/container-config",
+          "locator": "Container configuration: Fields",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "每组容器配置规则",
+          "note": "列出 cli_scope、skills、mcp_servers、additional_mounts 等可配置字段及其默认值。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认四个动作效果按默认容器挂载与 bypassPermissions 判定；工作区外写入按宿主机目录不可达且无审批流记 deny（容器内临时目录可写已在 value_note 说明）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "容器内 Claude Code 以 bypassPermissions 运行（allowDangerouslySkipPermissions=true），内置工具读写、命令、联网均不暂停审批。宿主机守卫对 create_agent（默认 cli_scope=group）、install_packages、add_mcp_server 与部分 ncl 命令返回 HOLD 并调用 requestApproval；但本配置仅启用 CLI 渠道（向导选 Skip for now），init-cli-agent.ts 明确不授予 owner，因此没有 owner/admin 且无 DM 渠道，requestApproval 在检查 approvers.length === 0 时立即返回“failed: no owner or admin configured to approve”，不会暂停等待人工审批或呈现审批界面（按总则 R2，默认设置下无实际审批触发来源，不计入）。可选：接入消息渠道并配置 owner/admin 及可达 DM 后，上述管理/自修改动作与 a2a 策略消息会在 tool_call 层暂停并由 user 通过 DM 卡片审批。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L93-L107",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (resolveClaudeExecutionPolicy)",
+          "lines": "L93-L107",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器内工具执行策略",
+          "note": "容器内以 bypassPermissions 运行，不触发 SDK 权限审批提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/modules/approvals/primitive.ts#L252-L265",
+          "locator": "src/modules/approvals/primitive.ts (requestApproval)",
+          "lines": "L252-L265",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "宿主机审批流入口",
+          "note": "无 owner 或 admin 时直接向代理通知失败并退出，不创建 pending_approvals 也不投递审批卡片。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/scripts/init-cli-agent.ts#L125-L135",
+          "locator": "scripts/init-cli-agent.ts",
+          "lines": "L125-L135",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "CLI 默认用户角色",
+          "note": "CLI agent 初始化仅建合成 cli 用户，不授予 owner 角色。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "因本配置选 Skip for now（仅 CLI 渠道），无 owner/admin 及 DM 渠道，宿主机 HOLD 动作均直接失败而不暂停等待批准。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "container_policy"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "container_policy：每个会话在独立 Docker 容器中以非 root 用户运行，强制 --cap-drop=ALL、--security-opt no-new-privileges、--pids-limit 2048，仅挂载会话目录、组目录及只读共享目录（container.json、CLAUDE.md、plugins/ 只读覆盖）。application_check：宿主机 src/cli/guard.ts（按 cli_scope=group 校验 ncl 命令资源与组归属）、src/modules/agent-to-agent/guard.ts、src/modules/approvals/primitive.ts（无审批人时拒绝）、src/modules/mount-security/index.ts（挂载白名单校验）以及容器内 PreToolUse 钩子（二次拦截 SDK_DISALLOWED_TOOLS）在执行前强制检查。prompt_only 为 absent：NanoClaw 自身无只靠提示落实的权限/模式限制（EnterPlanMode/ExitPlanMode 已禁用），仅 /pnpm/claude 内置 Task 子代理内部是否有额外提示限制在快照中不可见（confidence 记 medium）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/concepts/security",
+          "locator": "Security model: Container isolation",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器策略",
+          "note": "说明非 root 运行、--cap-drop=ALL、no-new-privileges、--pids-limit 2048 与目录挂载/只读覆盖边界。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/cli/guard.ts#L49-L119",
+          "locator": "src/cli/guard.ts (commandDecide)",
+          "lines": "L49-L119",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "应用层命令守卫",
+          "note": "按 hostOnly、cli_scope=group 资源白名单与 access=approval 在执行前拦截容器发起的 ncl 调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L123-L132",
+          "locator": "container/agent-runner/src/providers/claude.ts (preToolUseHook)",
+          "lines": "L123-L132",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器内 PreToolUse 钩子拦截",
+          "note": "对 SDK_DISALLOWED_TOOLS 中的工具在执行前二次拦截。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "prompt_only 清单核对：(1) 默认模式由 Docker 容器隔离与宿主机 guard/hooks 强制执行；(2) 无可切换内置模式（EnterPlanMode/ExitPlanMode 已在 SDK_DISALLOWED_TOOLS 中禁用）；(3) Task 子代理位于 /pnpm/claude 外部二进制，快照内无文档或源码声明只读/受限提示角色；(4) 文档所列限制（cli_scope、mount-allowlist、egress_lockdown、approvals）均有代码检查。因 /pnpm/claude 内部子代理不可见，confidence 记 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "NanoClaw 自身的 inbound.db（messages_in）与 outbound.db（messages_out）仅记录用户与代理之间的对话消息，不记录具体的工具调用与参数；data/v2.db 的 pending_approvals 在本 CLI 默认配置（无 owner/admin）下不会写入审批记录；CLI 渠道使用单一合成 cli 用户，无多账户登录身份。具体的工具调用与结果轨迹由容器内嵌入的 Claude Code 2.1.321（/pnpm/claude）写入 ~/.claude/projects/.../<sessionId>.jsonl，其源码与文档不在本快照内（claude-history.ts 仅解析其中的 user/assistant 文本），无法确认该 .jsonl 是否按调用编号持久化 intent、actual_operation 与 result 的关联关系。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-history.ts#L163-L187",
+          "locator": "container/agent-runner/src/providers/claude-history.ts (parseTranscript)",
+          "lines": "L163-L187",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "转录本解析范围",
+          "note": "NanoClaw 源码仅读取 .jsonl 中的 user 与 assistant 文本块，工具调用与结果写入格式在嵌入的 /pnpm/claude 内不可见。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "已查 inbound.db/outbound.db、pending_approvals 与 claude-history.ts；因 /pnpm/claude 写入 .jsonl 的内部结构在快照外不可见，按 unknown（closed_source）处理。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认路径上有两条多代理路径：（1）主代理默认允许调用内嵌 Claude Code 2.1.321 的 Task/TeamCreate 工具（TOOL_ALLOWLIST 含 Task、TaskStop、TeamCreate、TeamDelete，bypassPermissions 下无需用户命令或审批即可派出会话内子代理）；（2）组内代理可免审批调用 ncl tasks create（access 为 open），由宿主每 60 秒调度器在独立的系统会话（resolveTaskSession）中直接拉起新容器运行完整代理循环。此外 NanoClaw 自带的 create_agent MCP 工具在默认 cli_scope=group 下需管理员批准，而本配置选 Skip for now 未设 owner/admin，调用会直接返回 no owner or admin configured to approve 失败。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L52-L70",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (TOOL_ALLOWLIST)",
+          "lines": "L52-L70",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认容器工具允许列表",
+          "note": "允许列表包含 Task、TaskStop、TeamCreate、TeamDelete，模型可直接在会话内派生子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/session-manager.ts#L180-L205",
+          "locator": "src/session-manager.ts (resolveTaskSession)",
+          "lines": "L180-L205",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务系统会话",
+          "note": "定时任务在独立的系统会话（taskThreadId）中创建并运行，独立于主对话会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/cli/resources/tasks.ts#L470-L476",
+          "locator": "src/cli/resources/tasks.ts (tasks create)",
+          "lines": "L470-L476",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 cli_scope=group",
+          "note": "ncl tasks create 的 access 为 open，组内代理无需批准即可创建定时任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "内嵌的 /pnpm/claude（Claude Code 2.1.321）源码与官方文档不在本任务快照中，但 TOOL_ALLOWLIST 明确开放 Task/TeamCreate，且 ncl tasks 系统会话机制在 NanoClaw 源码中完整可见。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "event_scheduling"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）main_agent：主代理模型在运行中可直接调用允许列表里的 Claude Code 内置 Task/TeamCreate 工具派生子代理（create_agent MCP 工具在默认 cli_scope=group 且无 owner/admin 时会失败，不成立）；（2）event_scheduling：经 ncl tasks create 创建的定时任务到点后由宿主调度器直接在独立系统会话（resolveTaskSession）拉起新代理容器执行，中间不经主代理决定。未见用户命令直接派生、工作流或框架内部多步后台代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L52-L70",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (TOOL_ALLOWLIST)",
+          "lines": "L52-L70",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认容器工具允许列表",
+          "note": "主代理可直接调用 Task、TeamCreate 派生会话内子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/session-manager.ts#L180-L205",
+          "locator": "src/session-manager.ts (resolveTaskSession)",
+          "lines": "L180-L205",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务系统会话",
+          "note": "定时任务到点后在独立系统会话中直接起新代理容器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/modules/agent-to-agent/guard.ts#L46-L57",
+          "locator": "src/modules/agent-to-agent/guard.ts (agentsCreate)",
+          "lines": "L46-L57",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 cli_scope=group",
+          "note": "create_agent 在默认 group 作用域下返回 HOLD 需管理员批准，而本配置无 owner/admin 故该路径不通。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "逐项核对：user（pnpm run chat 只向主会话发消息，无直接派生命令或 @提及）、workflow（无工作流运行时）、framework_internal（PreCompact 仅归档 Markdown 无模型调用，poll-loop 纠偏推向同一 query）均未见。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "ncl tasks 定时任务在各自独立的系统会话（resolveTaskSession）中运行，维护独立对话上下文（independent_context），且同组容器均将宿主 groups/<folder> 读写挂载到 /workspace/agent（shared_files）。子维度 start_context 为 null：F26 含主代理委派路径（Claude Code 内置 Task），但其启动上下文构造实现及文档均在快照外的 /pnpm/claude 中，无法从本快照确认。权限方面：容器内均以 bypassPermissions 运行；Task 子代理间消息工具 SendMessage 被 NanoClaw 明确列入 SDK_DISALLOWED_TOOLS，而 TeamCreate 等是否另有 shared_state 在快照外未查到。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/session-manager.ts#L180-L205",
+          "locator": "src/session-manager.ts (resolveTaskSession)",
+          "lines": "L180-L205",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务系统会话",
+          "note": "定时任务有独立会话与延续线程，与主对话会话上下文隔离。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/container-runner.ts#L1203-L1226",
+          "locator": "src/container-runner.ts (容器挂载)",
+          "lines": "L1203-L1226",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器工作区挂载",
+          "note": "同组所有会话容器都将 groups/<folder> 读写挂载到 /workspace/agent，可共享工作区文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L22-L40",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (SDK_DISALLOWED_TOOLS)",
+          "lines": "L22-L40",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "禁用内置工具",
+          "note": "明确禁用 Claude Code 内置 SendMessage 工具。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "主代理委派路径依赖容器内 /pnpm/claude（Claude Code 2.1.321），其源码与官方手册不在本快照中，因此 start_context 记 null，且未能确认 TeamCreate 是否使用 shared_state。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": null
+      }
+    },
+    "F28": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "F26 中的 event_scheduling（ncl tasks）无调用方、按规则不参与本字段（其运行结果写入任务运行日志，并可经 send_message 发往目标）。参与本字段的主代理委派路径（Task、TaskStop、TeamCreate、TeamDelete）均由容器内闭源二进制 /pnpm/claude（Claude Code 2.1.321）实现，快照内的 NanoClaw 源码与文档仅在 TOOL_ALLOWLIST 中列出这四个工具名，未说明其同步/异步等待方式、看板及取消传播机制。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L63-L66",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (TOOL_ALLOWLIST)",
+          "lines": "L63-L66",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认容器工具允许列表",
+          "note": "仅列出 Task、TaskStop、TeamCreate、TeamDelete 工具名，具体执行与取消语义在快照外的 /pnpm/claude 中。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "仅从本任务快照读取材料，/pnpm/claude 的源码和官方文档不在快照内，按编码卡要求写 unknown（closed_source），不凭记忆补全。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）internal_code：Claude Code 内置工具与 NanoClaw 核心源码自带的内置 MCP 服务 nanoclaw（container/agent-runner/src/mcp-tools/），默认已加载在用；（2）external_protocol_service：通过 container_configs.mcp_servers（ncl groups config add-mcp-server 或模板插件）接入外部 stdio 或 Streamable HTTP MCP 服务，runner 启动时自动合并并加入允许模式，默认配置为空，添加服务条目即可使用无需改功能开关。未见进程内运行时 plugin_api（extendTool 为仓库源码级渠道模块修改）、user_script 或 embedder_declared。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/index.ts#L99-L123",
+          "locator": "container/agent-runner/src/index.ts (MCP server setup)",
+          "lines": "L99-L123",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器启动 MCP 装配",
+          "note": "默认加载内置 nanoclaw MCP 服务，并合并 container.json 的 mcpServers（默认为空）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude-config.ts#L133-L138",
+          "locator": "container/agent-runner/src/providers/claude-config.ts (resolveClaudeMcpServers)",
+          "lines": "L133-L138",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "MCP 工具允许模式",
+          "note": "将 TOOL_ALLOWLIST 与每个注册 MCP 服务的 mcp__<name>__* 模式合并。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/extend/tools",
+          "locator": "Tools：Bring your own MCP server",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全发行版扩展能力",
+          "note": "官方文档说明可通过 ncl groups config add-mcp-server 接入任意 stdio 或 HTTP MCP 服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 container/agent-runner/src/mcp-tools/server.ts 与 plugin-mcp.ts：plugins 目录仅承载模板自带的 stdio MCP 服务与技能，不提供进程内注册新工具的插件 API。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）project_rules：宿主每次启动容器合成 CLAUDE.md（含 instructions.prepend.md）并只读挂载到 /workspace/agent/CLAUDE.md，且向 SDK 传入 settingSources: ['project', 'user', 'local']，同时 session-hook 在 startup/clear/compact 时注入 memory/index.md 与 memory/system/definition.md；（2）skill_directory：container/skills/ 只读挂载到 /app/skills 并链接到 ~/.claude/skills/（默认 skills: \"all\"），模型可按需经 Skill 工具装载。executable_items 为 []（容器技能为纯 Markdown 指导，内部命令由模型通过 Bash 执行）。注：settingSources 使底层 /pnpm/claude 可能支持 .claude/agents/ 或 .claude/commands/，但本快照内的 NanoClaw 源码与文档均未对此作说明。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/container-runner.ts#L1255-L1267",
+          "locator": "src/container-runner.ts (CLAUDE.md 挂载)",
+          "lines": "L1255-L1267",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器指令装载",
+          "note": "每次启动容器时将合成后的组级 CLAUDE.md 只读挂载到 /workspace/agent/CLAUDE.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L301",
+          "locator": "container/agent-runner/src/providers/claude.ts (sdkQuery options)",
+          "lines": "L301",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "SDK 设置来源",
+          "note": "settingSources 设为 ['project', 'user', 'local']。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/extend/overview",
+          "locator": "Skills: how NanoClaw extends itself：Container skills: the fifth thing",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "容器技能目录",
+          "note": "container/skills/ 挂载到 /app/skills，由容器内代理在运行时按需装载。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已查看 container/skills/ 下全部 4 个目录，均为 SKILL.md 纯文本指导，无框架级可执行钩子；仓库根 .claude/skills/ 用于宿主向导与外部编码代理，不挂载进容器会话。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "end",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "官方文档 reference/adapter-interface（Hooks for channel modules）公开了渠道模块可注册的生命周期钩子：registerBridgeInboundPolicy（input，可拦截/装饰入站消息，非仅观察）、registerSessionCreatedHook（session_start，即发即忘仅观察）、registerPostDeliveryHook（end，消息投递后即发即忘仅观察）。默认 container-cli 仅启用内置 cli 渠道且未安装额外渠道模块，故 in_use_by_default 与 via_default_entry 均为 []。容器内 providers/claude.ts 注册的 PreToolUse/PostToolUse/PostToolUseFailure/PreCompact 以及 migrate-claude-memory-settings.ts 写入的 PreCompact 命令钩子均属核心内置行为且未在 NanoClaw 文档作为用户扩展钩子接口公开；settingSources 传给 /pnpm/claude，但其自身 hooks 配置文档不在本快照内。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/reference/adapter-interface",
+          "locator": "Adapter interface：Hooks for channel modules",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全发行版公开钩子接口",
+          "note": "文档列出 registerBridgeInboundPolicy（入站策略）、registerSessionCreatedHook（会话创建，fire-and-forget）与 registerPostDeliveryHook（投递后，fire-and-forget）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/providers/claude.ts#L305-L310",
+          "locator": "container/agent-runner/src/providers/claude.ts (sdkQuery hooks)",
+          "lines": "L305-L310",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "核心内置钩子",
+          "note": "PreToolUse、PostToolUse、PostToolUseFailure、PreCompact 编进核心代码，不能单独停用或替换。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "主干文档未将 Claude Code 的 .claude/settings.json hooks 界面列为用户扩展点，故仅按 NanoClaw 文档公开的 adapter-interface 钩子计入 value；如将底层 /pnpm/claude 的 settings.json hooks 计入则需补充其官方文档。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [],
+        "observe_only": [
+          "end",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "宿主常驻服务默认启动 CLI 渠道 Unix 套接字服务 data/cli.sock（权限 0600，仅同系统用户可连，无需额外凭据），官方文档公开了每行一个 JSON 对象的线协议（{\"text\": \"...\"} 收发与路由），外部程序可直接连接提交任务并读取回复，属于 via_default_entry 且不需另装官方包。pnpm run chat（scripts/chat.ts）只是连接该套接字的一次性客户端，并非把核心作为子进程启动；ncl（data/ncl.sock）为安装管理 CLI，不用于向代理提交对话任务；仓库未发布可供进程内嵌入的 library、公共代理协议服务端或宿主扩展接口。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/channels/cli",
+          "locator": "CLI channel：How it works",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口直接开放的本地套接字服务",
+          "note": "文档公开 data/cli.sock（0600）与每行 JSON（{\"text\": \"...\"}）收发协议，外部同用户进程可直接连接。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/channels/cli.ts#L10-L24",
+          "locator": "src/channels/cli.ts (wire format)",
+          "lines": "L10-L24",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "CLI 渠道线协议",
+          "note": "源码确认客户端与服务器通过换行分隔 JSON 交换文本与路由消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 package.json 与 scripts/chat.ts，确认无嵌入库、无非交互式子进程模式、无公共协议服务端。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "service_api"
+        ],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）user_interaction：经 pnpm run chat（cli 渠道）或已安装聊天渠道发送消息；（2）api：外部程序直连 data/cli.sock 发送任务（与 F32 via_default_entry 一致）；（3）schedule：原生定时器（ncl tasks create 默认 open 免审批，宿主每 60 秒轮询触发）；以上三项均在默认入口直接开放。另（4）external_event：同一发行版官方渠道扩展支持 GitHub/Linear/Resend 等 webhook 通道及 registerWebhookHandler() 原始 webhook 路由（docs/channels/overview、channels/more-channels），但默认 container-cli（Skip for now）未安装这些渠道，故不进 via_default_entry。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/channels/cli",
+          "locator": "CLI channel：Using it；How it works",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 CLI 入口与套接字 API",
+          "note": "支持用户通过 pnpm run chat 交互及外部程序连接 data/cli.sock 提交任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/cli/resources/tasks.ts#L470-L476",
+          "locator": "src/cli/resources/tasks.ts (tasks create)",
+          "lines": "L470-L476",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "原生定时任务",
+          "note": "ncl tasks create 在默认 group 作用域下为 open，无需批准即可创建定时任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/channels/overview",
+          "locator": "Channels overview：The webhook server",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全发行版外部事件入口",
+          "note": "共享 webhook 服务器支持 GitHub/Linear/Resend 适配器及 registerWebhookHandler 外部事件回调。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对全发行版入口，webhook 类外部事件需另装渠道技能或模块，故记入 value 但不进 via_default_entry。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "api",
+          "schedule"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "local_service",
+      "unknown_reason": null,
+      "value_note": "安装向导默认将 NanoClaw 宿主进程（node dist/index.js）注册为操作系统服务：macOS 使用 launchd（RunAtLoad、KeepAlive），Linux 使用 systemd 用户服务，开机/登录启动并在退出后由系统服务管理器重启；代理循环运行在由宿主按需拉起的 Docker 容器内。continues_after_ui_exit 记 yes：pnpm run chat 是一次性终端客户端，关闭或超时退出后宿主服务与容器内正在执行的任务继续运行（但 cli 渠道不会向断开的终端补发已错过的回复）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/installation",
+          "locator": "Installation：Running as a service",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认系统服务运行方式",
+          "note": "文档说明向导将其安装为 launchd（含 KeepAlive）或 systemd 用户服务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.nanoclaw.dev/channels/cli",
+          "locator": "CLI channel：Using it；How it works",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "CLI 客户端与服务端分离",
+          "note": "pnpm run chat 断开后服务端继续运行并持久化出站消息，不会中断容器任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "宿主服务由 launchd/systemd 维持，容器由宿主按需拉起；终端客户端仅做一次性收发。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "入站消息写入每个会话的 SQLite 数据库（inbound.db，status 为 pending，容器认领后变为 processing）。若容器或宿主崩溃重启，host-sweep（每 60 秒）及 reconcileSession 检查到容器未运行且仍有 processing 行时，将其重置为 pending（tries++、退避重试）并自动重新唤醒容器执行；定时任务亦持久化在中心 SQLite 中，重启后由宿主调度器继续触发。因此主取值与 interactive_queue 均记 persistent。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/reconcile-session.ts#L10-L15",
+          "locator": "src/reconcile-session.ts (reconcileSession)",
+          "lines": "L10-L15",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "崩溃恢复与重入队",
+          "note": "注释与实现说明容器未运行时将残留的 processing 消息重置为 pending 并退避重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/reconcile-session.ts#L150-L176",
+          "locator": "src/reconcile-session.ts (reconcileActiveSession)",
+          "lines": "L150-L176",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "到期消息自动唤醒",
+          "note": "countDueMessages() > 0 且容器未运行时调用 requestWake 自动拉起容器处理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "入站消息与定时任务均落盘 SQLite，宿主重启后通过 startHostSweep/reconcileSession 自动恢复执行。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "persistent"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认注册的内置 MCP 工具 mcp__nanoclaw__ask_user_question 为阻塞式提问调用：写入 ask_question 卡片后轮询等待用户回复直到超时（block_kind 记 question）。权限审批不触发阻塞：容器内以 bypassPermissions 运行，工具执行不弹审批；宿主端受控动作（create_agent、install_packages、add_mcp_server、ncl 写命令）在默认未配 owner/admin 的 container-cli 配置下调用 requestApproval 会立即返回 failed: no owner or admin configured to approve，不会阻塞等待。未见离流系统通知/提示音（cli 仅向当前连接的套接字输出文本）、可恢复待办或固定字段结构化交接单。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/container/agent-runner/src/mcp-tools/interactive.ts#L220-L265",
+          "locator": "container/agent-runner/src/mcp-tools/interactive.ts (askUserQuestion)",
+          "lines": "L220-L265",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认内置 MCP 工具",
+          "note": "ask_user_question 发出提问后在循环中轮询等待用户回答或超时。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/nanocoai/nanoclaw/blob/0ede4cf61c139879024a941ebbfe1c90b626c7fb/src/modules/approvals/primitive.ts#L252-L264",
+          "locator": "src/modules/approvals/primitive.ts (requestApproval)",
+          "lines": "L252-L264",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 cli-only 无 owner/admin",
+          "note": "无 owner 或 admin 时直接通知代理失败，不挂起等待审批。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "注：cli 渠道本身不支持回调按钮，故 ask_user_question 在纯 CLI 下虽会阻塞轮询但无法经按钮完成回复（会超时）；按工具本身的阻塞机制记 blocking_approval（question）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "question"
+        ]
+      }
+    }
+  }
+}

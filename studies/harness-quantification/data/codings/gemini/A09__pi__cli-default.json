@@ -1,0 +1,1456 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A09__pi__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链由 agentLoop() / runLoop() 驱动：发送提示后流式获取模型回复，若含工具调用则执行并将 toolResult 回传模型继续循环，直到模型不再请求工具或被中断/停止。--print、--mode json、--mode rpc 与交互模式共用同一 AgentSession/agentLoop。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/agent/src/agent-loop.ts",
+          "locator": "packages/agent/src/agent-loop.ts: runLoop",
+          "lines": "L152-L280",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 入口",
+          "note": "主循环流式接收模型输出并执行工具调用，将结果追加到上下文后继续下一轮模型请求。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/cli.md",
+          "locator": "packages/coding-agent/docs/cli.md: Invocation and output",
+          "lines": "L21-L65",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "全部内置入口",
+          "note": "列出交互、--print、--mode text/json/rpc 等模式，均不引入其他控制方式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/slash-commands.ts",
+          "locator": "packages/coding-agent/src/core/slash-commands.ts: BUILTIN_SLASH_COMMANDS",
+          "lines": "L18-L45",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置斜杠命令",
+          "note": "全部 24 个内置斜杠命令均不改变任务推进的控制方式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 docs/quickstart.md、docs/cli.md（--print、--mode text/json/rpc 及子命令）与 src/core/slash-commands.ts 的全部内置命令：均不切换到 user_stepwise、explicit_workflow 或 event_scheduling，secondary_modes 判为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "已核对默认系统提示（system-prompt.ts）、默认工具清单（read、bash、edit、write）与内置斜杠命令表，均无计划工具、任务表或要求先产出计划的提示/模式；README 也明确说明不内置 plan mode。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/README.md",
+          "locator": "packages/coding-agent/README.md",
+          "lines": "L19",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认配置",
+          "note": "README 明确说明不内置 plan mode。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/system-prompt.ts",
+          "locator": "packages/coding-agent/src/core/system-prompt.ts: buildSystemPromptSections",
+          "lines": "L143-L169",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认系统提示",
+          "note": "默认系统提示只描述辅助编码与可用工具，不要求先写出计划。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/index.ts",
+          "locator": "packages/coding-agent/src/core/tools/index.ts: allToolNames",
+          "lines": "L97-L106",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置工具清单",
+          "note": "内置工具仅含 read、bash、powershell、edit、write、grep、find、ls，无计划或待办工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型回复不含工具调用且无待处理队列消息时结束运行（model_end_signal）；交互模式下用户按 Esc 或 Ctrl+C 触发 abort() 中止当前运行（user_interrupt）。默认无 call_count/total_tokens/time/money 预算截止；单次输出截断后的恢复处理归 F12，不计入本字段 budget。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/agent/src/agent-loop.ts",
+          "locator": "packages/agent/src/agent-loop.ts: runLoop",
+          "lines": "L234-L280",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环",
+          "note": "模型不再请求工具且无 steering/follow-up 消息时退出循环并发出 agent_end。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/modes/interactive/interactive-mode.ts",
+          "locator": "packages/coding-agent/src/modes/interactive/interactive-mode.ts: setupKeyHandlers",
+          "lines": "L3195-L3205",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互模式",
+          "note": "流式运行期间按 Esc 触发 abort，中止当前任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: abort",
+          "lines": "L1479-L1486",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认会话",
+          "note": "abort() 中止重试、压缩、bash 与 agent.abort()。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：默认开启自动重试（retry.enabled=true, maxRetries=3, baseDelayMs=2000），可重试的接口错误自动退避重发。model_self_repair：未知工具、参数校验失败或工具执行异常均转为 isError=true 的工具结果回传模型自行修正。framework_input_repair：validateToolArguments() 默认启用 pi-schema 的 coerce: true 进行类型转换，内置 edit 工具通过 prepareEditArguments() 解析字符串化的 edits、包装单个编辑对象并折叠旧版 oldText/newText 字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/settings-defaults.ts",
+          "locator": "packages/coding-agent/src/core/settings-defaults.ts: SETTINGS_DEFAULTS.retry",
+          "lines": "L16-L23",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认配置",
+          "note": "默认启用 retry（maxRetries=3，baseDelayMs=2000）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _willRetryAfterAgentEnd",
+          "lines": "L1265-L1278",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环",
+          "note": "agent_end 后检查是否为可重试错误且未超 maxRetries，满足则自动重发。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/agent/src/agent-loop.ts",
+          "locator": "packages/agent/src/agent-loop.ts: prepareToolCall / executePreparedToolCall",
+          "lines": "L781-L846",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具执行",
+          "note": "参数校验或工具执行失败时构造 isError=true 的工具结果交回模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/ai/src/utils/validation.ts",
+          "locator": "packages/ai/src/utils/validation.ts: getValidator / validateToolArguments",
+          "lines": "L13-L60",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具参数校验",
+          "note": "编译工具 schema 时启用 coerce: true，在校验前强制转换标量、数组等参数类型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/edit.ts",
+          "locator": "packages/coding-agent/src/core/tools/edit.ts: prepareEditArguments",
+          "lines": "L103-L153",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具 edit",
+          "note": "在校验前将字符串化 edits、单个编辑对象或旧版 oldText/newText 转换为 edits 数组。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "默认终端 CLI/TUI 入口下，InteractiveMode 与 AgentSession/Agent 运行在同一个 Node.js 进程内，直接调用进程内方法与订阅事件。可选：--mode rpc 以子进程标准输入输出 JSONL 协议连接。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/main.ts",
+          "locator": "packages/coding-agent/src/main.ts: main",
+          "lines": "L1012-L1045",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 入口",
+          "note": "交互模式在主进程内直接实例化 InteractiveMode 并传入 runtime。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/how-pi-works.md",
+          "locator": "packages/coding-agent/docs/how-pi-works.md: Interfaces",
+          "lines": "L49-L57",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 入口",
+          "note": "所有界面模式共用同一套进程内代理与会话机制。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认启用的 read、edit、write 工具在执行核心所在的 Node.js 主进程内通过 fs/promises 直接读写文件（main_process）；bash 工具通过 child_process.spawn() 拉起 shell 子进程执行命令（subprocess）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/read.ts",
+          "locator": "packages/coding-agent/src/core/tools/read.ts: defaultReadOperations",
+          "lines": "L60-L66",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具 read",
+          "note": "read 工具在主进程内直接调用 fs/promises 的 readFile。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/write.ts",
+          "locator": "packages/coding-agent/src/core/tools/write.ts: defaultWriteOperations",
+          "lines": "L30-L36",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具 write",
+          "note": "write 工具在主进程内直接调用 fs/promises 的 writeFile。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/bash.ts",
+          "locator": "packages/coding-agent/src/core/tools/bash.ts: createLocalShellOperations",
+          "lines": "L125-L131",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具 bash",
+          "note": "bash 工具通过 spawn() 启动 shell 子进程执行命令。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "执行核心层的 AgentSession 与 SessionManager 持有会话消息树和运行状态，并将其持久化为本机 JSONL 会话文件，恢复会话时由 SessionManager 读回并重建上下文。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/session-manager.ts",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: newSession / _loadEntries",
+          "lines": "L1058-L1101",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认会话存储",
+          "note": "SessionManager 负责创建、加载、索引与持久化 JSONL 会话文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/how-pi-works.md",
+          "locator": "packages/coding-agent/docs/how-pi-works.md: Sessions",
+          "lines": "L35-L47",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认会话存储",
+          "note": "文档说明会话以 JSONL 树存盘并在核心层重建模型上下文。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个会话分配独立的 sessionId（UUID）并按 <timestamp>_<sessionId>.jsonl 分别存盘；默认不给每个新会话另起进程、专用工作目录、独立文件系统视图或容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/session-manager.ts",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: newSession",
+          "lines": "L1062-L1083",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认会话隔离",
+          "note": "newSession 生成独立 sessionId 并创建按时间戳和 sessionId 命名的会话文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "核心通过 packages/ai 内的多协议适配层将统一请求转换为多种厂商原生接口格式（如 openai-responses、anthropic-messages、google-generative-ai、bedrock-converse-stream 等）。钉住环境前提使用 openai 提供方（ChatGPT OAuth），走 api.openai.com 的 openai-responses 接口。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/ai/src/api/openai-responses.ts",
+          "locator": "packages/ai/src/api/openai-responses.ts: streamOpenAIResponses",
+          "lines": "L364-L380",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "OpenAI Responses 协议适配",
+          "note": "packages/ai 内置 openai-responses 等多套独立接口协议适配器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/model-runtime.ts",
+          "locator": "packages/coding-agent/src/core/model-runtime.ts: streamSimple",
+          "lines": "L744-L780",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型运行时",
+          "note": "ModelRuntime 将内部统一请求调度到对应提供方的协议适配器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型通过接口原生结构化 toolCall 字段发出工具调用，框架校验并执行后回传 toolResult（native_structured）；默认加载的 builtin:mcp 扩展开放 MCP 外部工具协议接入，用户只需添加 MCP 服务配置即可将外部 MCP 工具转为模型可调工具（protocol_translation）。可选：内置 builtin:codemode 扩展提供 script_dispatch 工具，但默认未激活（需配置 MCP 服务或通过 --tools/defaultTools 启用）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/agent/src/agent-loop.ts",
+          "locator": "packages/agent/src/agent-loop.ts: runLoop",
+          "lines": "L241-L260",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具调用",
+          "note": "从模型响应中提取结构化 toolCall 项并执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/extensions/mcp/index.ts",
+          "locator": "packages/coding-agent/src/extensions/mcp/index.ts",
+          "lines": "L7-L15",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置 MCP 扩展",
+          "note": "builtin:mcp 默认加载，可将用户配置的 MCP 服务工具注册并转发调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/cli.md",
+          "locator": "packages/coding-agent/docs/cli.md: Tools",
+          "lines": "L153",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置扩展工具",
+          "note": "codemode 与 tool_search 工具默认关闭，不计入默认 script_dispatch。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链在钉住环境下固定使用 openai/gpt-6.1-sol，无默认子代理、按角色分配、按请求路由、失败回退或模型自选型号（可选：用户可通过 /model 或 --model 切换）。辅助调用方面，默认开启的上下文自动压缩（compaction）与分支摘要（branchSummary）均直接复用当前主模型，故 auxiliary_models 记 single_fixed。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/model-resolver.ts",
+          "locator": "packages/coding-agent/src/core/model-resolver.ts: defaultModelPerProvider",
+          "lines": "L597-L612",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "钉住环境 openai 提供方",
+          "note": "在仅配置 openai 凭据时默认解析到 openai/gpt-6.1-sol（defaultModelPerProvider.openai 在 L24）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _runAutoCompaction / navigateTree",
+          "lines": "L2887-L2897",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "上下文压缩与分支摘要",
+          "note": "compaction 直接使用当前主模型 request.model（navigateTree 的 generateBranchSummary 在 L4223-L4230 同样使用 this.model）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/read.ts",
+          "locator": "packages/coding-agent/src/core/tools/read.ts",
+          "lines": "L103-L106",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "媒体读取",
+          "note": "read 工具读取图片后直接附带给主模型，不调用独立辅助模型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 清单逐项核对：1. 标题生成：无；2. 上下文压缩或摘要：有，compaction 与 branchSummary 均复用主模型（agent-session.ts L2889、L4224），记 single_fixed；3. 动作审核分类：无（无审批分类器）；4. 联网搜索与网页抓取：无；5. 媒体理解：无独立辅助模型（read 直接传给主模型）；6. 生成类工具：无默认注册的生成类工具。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "钉住环境为 ChatGPT OAuth 登录，openai-responses.ts 中 omitUnsupportedFields=true 时不发送 max_output_tokens（上限由服务端施加），但框架在收到 stopReason=length 时有专门的截断恢复处理：agent-loop.ts 对被截断的 toolCall 统一报错提示模型重新发出完整调用，且 agent-session.ts 通过 isRecoverableLength() 触发一次压缩并重试（compact-and-retry）。其他维度（total_tokens、call_count、time、money）均无默认阈值或提醒。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/ai/src/api/openai-responses.ts",
+          "locator": "packages/ai/src/api/openai-responses.ts: streamOpenAIResponses",
+          "lines": "L364-L376",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "ChatGPT OAuth 登录",
+          "note": "isChatGPTSignIn 为真时省略 max_output_tokens，由服务端控制单次输出上限。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/agent/src/agent-loop.ts",
+          "locator": "packages/agent/src/agent-loop.ts: runLoop / failToolCallsFromTruncatedMessage",
+          "lines": "L245-L253",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环",
+          "note": "stopReason=length 时调用 failToolCallsFromTruncatedMessage()（L480-L505），不执行可能截断的工具调用而是返回错误提示模型重发完整调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _checkCompaction",
+          "lines": "L3163-L3203",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认会话",
+          "note": "stopReason=length 且低于预期上限时触发一次 compact-and-retry 恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/settings-defaults.ts",
+          "locator": "packages/coding-agent/src/core/settings-defaults.ts: SETTINGS_DEFAULTS",
+          "lines": "L1-L65",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认设置",
+          "note": "无 total_tokens、call_count、time、money 等默认任务预算阈值。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "typed_event_rebuild",
+      "facets": {
+        "layers": [
+          "typed_event_rebuild"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每次主循环发请求前，prepareRequest 调用 sessionManager.buildSessionProjection() 从类型化会话条目重建消息列表：compaction 条目定位 firstKeptEntryId 并跳过其前的 system 消息，context_edit 条目（默认恢复路径 _omitRecoveryAttempt 会写入）按 targetId 省略或替换指定旧条目。随后 convertToLlm 每轮现转为 LLM 消息，不跨轮保留另建列表。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts#L848-L872",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _installAgentRequestProjection",
+          "lines": "L848-L872",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环每次请求构造",
+          "note": "在 agent.prepareRequest 中每次请求都调用 sessionManager.buildSessionProjection() 重建上下文消息列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/session-manager.ts#L476-L574",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: buildContextEntries & buildSessionProjection",
+          "lines": "L476-L574",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话投影与控制条目解释",
+          "note": "按 compaction 边界截取并跳过旧系统消息，再按 context_edit 控制条目逐条省略或替换目标条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts#L1309-L1337",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _omitRecoveryAttempt",
+          "lines": "L1309-L1337",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认恢复路径写入 context_edit",
+          "note": "失败或溢出重试时默认写入 context_edit（replacement 为 null）以持久省略失败轮次及关联工具结果。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "默认工具 read 用 truncateHead、bash 用 OutputAccumulator/truncateTail 按 2000 行或 50KB 截断（bash 超限将完整输出另存系统临时文件并附路径，仍计 truncation）；compaction.enabled 默认 true，超阈值或溢出时自动调模型摘要旧历史（可选：用户也可用 /compact 手动触发）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/truncate.ts#L11-L13",
+          "locator": "packages/coding-agent/src/core/tools/truncate.ts: DEFAULT_MAX_LINES & DEFAULT_MAX_BYTES",
+          "lines": "L11-L13",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具输出截断上限",
+          "note": "定义默认截断阈值 2000 行和 50KB。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/bash.ts#L366-L380",
+          "locator": "packages/coding-agent/src/core/tools/bash.ts: formatOutput",
+          "lines": "L366-L380",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 bash 工具输出截断与落盘",
+          "note": "bash 输出超限时截断尾部并在结果末尾附上 fullOutputPath 临时文件路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/settings-defaults.ts#L9-L13",
+          "locator": "packages/coding-agent/src/core/settings-defaults.ts: SETTINGS_DEFAULTS.compaction",
+          "lines": "L9-L13",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "自动摘要压缩默认开关",
+          "note": "compaction.enabled 默认 true，reserveTokens 16384、keepRecentTokens 20000。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts#L837-L846",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _compactBeforeNextAssistantResponse",
+          "lines": "L837-L846",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "自动摘要压缩触发",
+          "note": "超过压缩阈值时自动调用 _runAutoCompaction 生成摘要替换旧历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "支持在 CLI 用 @file 参数以及在交互式 TUI 中用 @ 自动补全或粘贴文件/图片将外部材料带入上下文。默认启用工具为 read、bash、edit、write；grep/find/ls 默认未启用（可选：通过 defaultTools 或 --tools 开启），模型经 bash 自行运行 rg/fd 不计入检索工具；技能目录仅将说明放入系统提示、正文按需读取。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/cli/file-processor.ts#L24-L60",
+          "locator": "packages/coding-agent/src/cli/file-processor.ts: processFileArguments",
+          "lines": "L24-L60",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI @file 参数",
+          "note": "解析用户传入的 @file 路径并读取文本或图片内容附入初始消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/modes/interactive/interactive-mode.ts#L846-L867",
+          "locator": "packages/coding-agent/src/modes/interactive/interactive-mode.ts: createBaseAutocompleteProvider",
+          "lines": "L846-L867",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式 TUI @ 文件引用",
+          "note": "默认编辑器装配 CombinedAutocompleteProvider 支持 @ 文件路径补全。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/settings-manager.ts#L85",
+          "locator": "packages/coding-agent/src/core/settings-manager.ts: DEFAULT_TOOL_NAMES",
+          "lines": "L85",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具集",
+          "note": "默认仅启用 read、bash、edit、write，不含 grep/find/ls 等检索工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "每次启动新会话时自动从全局目录与工作目录及其上级目录读取 AGENTS.override.md、AGENTS.md、AGENTS.MD、CLAUDE.md、CLAUDE.MD 并注入系统提示；无内置跨会话自动摘要、结构化记忆条目或记忆检索库。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/resource-loader.ts#L212-L231",
+          "locator": "packages/coding-agent/src/core/resource-loader.ts: loadContextFileFromDir",
+          "lines": "L212-L231",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认上下文文件自动加载",
+          "note": "自动发现并读取 AGENTS.override.md、AGENTS.md、AGENTS.MD、CLAUDE.md、CLAUDE.MD。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/security.md#L57",
+          "locator": "packages/coding-agent/docs/security.md: Resources protected by project trust",
+          "lines": "L57",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "上下文文件默认加载",
+          "note": "说明 AGENTS.override.md、AGENTS.md 与 CLAUDE.md 在默认配置下始终加载。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "external_reference"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "SessionManager 将会话持久化为 JSONL 文件，除 message 条目外还包含 compaction、context_edit、branch_summary、model_change 等控制条目，记 event_log；当 bash 输出超过 2000 行或 50KB 时，完整输出写入系统临时文件（跨进程保留）并在持久化 toolResult 中记录 fullOutputPath，记 external_reference。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/session-manager.ts#L64-L195",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: SessionEntry",
+          "lines": "L64-L195",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话 JSONL 持久化条目类型",
+          "note": "会话文件包含 message 以及 compaction、context_edit、branch_summary、model_change 等控制条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/utils/output-files.ts#L31-L34",
+          "locator": "packages/coding-agent/src/utils/output-files.ts: createOutputFileStream",
+          "lines": "L31-L34",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "超限输出外部文件",
+          "note": "在系统临时目录创建持久输出文件供工具结果引用，不在会话结束时删除。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/bash.ts#L370-L380",
+          "locator": "packages/coding-agent/src/core/tools/bash.ts: formatOutput",
+          "lines": "L370-L380",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "bash 超限输出引用",
+          "note": "截断时在工具结果文本和 details 中记录 fullOutputPath。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "通过 --continue/-c、--resume/-r、--session 或交互式 /resume 重新加载会话文件，调用 buildSessionContext() 重建消息上下文与模型/思考等级配置后等待下一次输入继续，不接续中断时未完成的工具调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/main.ts#L462-L480",
+          "locator": "packages/coding-agent/src/main.ts: createSessionManager",
+          "lines": "L462-L480",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 会话恢复入口",
+          "note": "处理 --resume 和 --continue 参数打开已有会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/sdk.ts#L210-L232",
+          "locator": "packages/coding-agent/src/core/sdk.ts: createAgentSession",
+          "lines": "L210-L232",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复时重建会话上下文",
+          "note": "调用 sessionManager.buildSessionContext() 并将 existingSession.messages 与模型设置装入新会话。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "恢复时通过 buildSessionContext() 自动带回原分支对话消息（含压缩摘要与分支摘要）以及已持久化的 toolResult 工具结果（默认工具 read/bash/edit/write 均启用）；同时带回 model 与 thinkingLevel 等控制设置。不带回计划、工作区文件快照或子代理关联。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/session-manager.ts#L544-L584",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: buildSessionProjection & buildSessionContext",
+          "lines": "L544-L584",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复带回的状态",
+          "note": "重建激活分支的对话消息（含 toolResult、compactionSummary、branchSummary）及 model、thinkingLevel。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/sdk.ts#L403-L410",
+          "locator": "packages/coding-agent/src/core/sdk.ts: createAgentSession",
+          "lines": "L403-L410",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复后初始化 Agent 状态",
+          "note": "将 existingSession.messages 直接注入新建 Agent 的 initialState.messages。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "会话条目以树形 parentId 存储，交互式 /tree 可切回任意历史节点继续并保留原分支；/fork 与 --fork 可从历史用户消息分叉出新会话并保留原会话在列表中；/clone 复制当前分支。无内置工作区文件快照回滚、外部补偿操作或持久工具调用幂等去重。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/sessions.md#L36-L48",
+          "locator": "packages/coding-agent/docs/sessions.md: Choose how to branch",
+          "lines": "L36-L48",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话树分支与分叉",
+          "note": "说明 /tree、/fork、/clone 均保留原分支或原会话，支持回到过去节点分出新路线。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts#L4117-L4126",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: navigateTree",
+          "lines": "L4117-L4126",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话树导航",
+          "note": "在同一会话文件内切换到历史条目继续，保留原分支。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "可通过 defaultTools 设置及 --tools、--exclude-tools 按工具名或通配符增删可用工具（如 -write、mcp__*），记 tool_category；无命令规则、文件路径规则或网络目标规则。默认无审批且以启动用户系统权限直接执行，四个默认动作均直接放行（allow）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/settings.md#L42-L52",
+          "locator": "packages/coding-agent/docs/settings.md: Tools",
+          "lines": "L42-L52",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "可配置工具允许/移除规则",
+          "note": "defaultTools 支持按工具名替换或用 +name/-name 增删默认工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/security.md#L3-L33",
+          "locator": "packages/coding-agent/docs/security.md: Run Pi safely",
+          "lines": "L3-L33",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限与边界",
+          "note": "不逐次询问批准，工作目录不限制工具或命令访问其他路径及网络。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/write.ts#L57-L88",
+          "locator": "packages/coding-agent/src/core/tools/write.ts: execute",
+          "lines": "L57-L88",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "写文件工具路径处理",
+          "note": "通过 resolveToCwd 解析相对或绝对路径后直接写入，不限制在工作区内。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下无任何工具调用审批机制，所有工具调用以启动账户权限直接执行，无审批界面与批准者。（首次进入含 .pi 或 .agents/skills 目录时的项目信任提示仅控制配置加载，且不在本配置环境前提下触发，不计审批。）",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/security.md#L3",
+          "locator": "packages/coding-agent/docs/security.md: Run Pi safely",
+          "lines": "L3",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限模式",
+          "note": "明确说明 Pi 以启动账户权限运行，不在工具调用前请求批准。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/bash.ts#L315-L380",
+          "locator": "packages/coding-agent/src/core/tools/bash.ts: execute",
+          "lines": "L315-L380",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具执行路径",
+          "note": "默认 bash 工具直接执行命令，无内置审批拦截点。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下无应用层权限拦截、操作系统隔离、容器策略或运行时沙箱（builtin:codemode 的 QuickJS 沙箱默认未激活，见 docs/cli.md#L153），代理以启动用户的系统权限直接读写与执行。核对默认模式、无内置切换模式/子代理、以及 defaultTools/images.blockImages 等设置，均无只靠提示落实的动作限制。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/security.md#L3-L19",
+          "locator": "packages/coding-agent/docs/security.md: Choose how to run Pi",
+          "lines": "L3-L19",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认隔离与边界",
+          "note": "明确指出无内置沙箱，直接以启动账户的操作系统权限运行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/security.md#L99",
+          "locator": "packages/coding-agent/docs/security.md: Report a security issue",
+          "lines": "L99",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "安全边界说明",
+          "note": "明文说明缺少内置沙箱（lack of a built-in sandbox）为预期行为。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/sdk.ts#L282-L331",
+          "locator": "packages/coding-agent/src/core/sdk.ts: createAgentSession",
+          "lines": "L282-L331",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "限制性设置代码检查",
+          "note": "defaultTools 与 images.blockImages 均在代码中实际过滤工具清单与图片载荷，非仅靠提示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单：默认模式未宣称动作限制（security.md:3）；无内置可切换只读/计划模式（README.md:19）；无内置子代理（README.md:19）；限制性设置 defaultTools 与 images.blockImages 均有代码强制过滤（sdk.ts:282-331）。因此记 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "无专门审计账本，由常规会话 JSONL 持久化承担：同一按顺序写入的记录中，user 消息与 assistant 的思考/文本可对应后续 toolCall（intent），toolCall 持久记录工具名与完整参数（actual_operation），toolResult 通过 toolCallId 精确关联输出、退出码或错误（result）。默认无审批（不计 approval），SessionHeader 与条目均不记录登录用户或账户身份（不计 identity）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/session-manager.ts#L43-L67",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: SessionHeader & SessionMessageEntry",
+          "lines": "L43-L67",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话记录结构",
+          "note": "顺序持久化 user/assistant/toolResult 消息（含 toolCall 参数与 toolCallId 结果），无审批与用户身份字段。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts#L1228-L1235",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _handleAgentEvent",
+          "lines": "L1228-L1235",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认消息持久化",
+          "note": "message_end 时自动将 user、assistant（含 thinking 与 toolCall）、toolResult 追加到 SessionManager。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known_absent",
+      "value": "absent",
+      "unknown_reason": null,
+      "value_note": "默认 CLI/TUI 入口与默认工具集（read、bash、edit、write）均不包含内置子代理或委派工具；内置扩展（llama.cpp、codemode、tool-search、mcp）及会话命令（/fork、/clone、/new、/resume）也不创建受父会话跟踪并交回结果的子代理；cacheWarming 仅做单次模型预热调用（无工具循环）。可选：可通过第三方包或参考 examples/extensions/subagent/ 自建扩展添加。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/README.md#L19",
+          "locator": "packages/coding-agent/README.md",
+          "lines": "L19",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认功能范围",
+          "note": "官方 README 明确说明 Pi 默认不提供 sub-agents 与 plan mode，需用户自建或安装扩展包。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/settings-manager.ts#L84-L85",
+          "locator": "packages/coding-agent/src/core/settings-manager.ts: DEFAULT_TOOL_NAMES",
+          "lines": "L84-L85",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具清单",
+          "note": "默认启用的内置工具仅为 read、bash、edit、write，无委派或子代理工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/cli.md#L142-L159",
+          "locator": "packages/coding-agent/docs/cli.md: Tools",
+          "lines": "L142-L159",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "全部内置工具与内置扩展工具",
+          "note": "完整列出 8 个内置工具（read、bash、powershell、edit、write、grep、find、ls）与 2 个默认未激活的内置扩展工具（codemode、tool_search），均非子代理委派工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/slash-commands.md#L19-L32",
+          "locator": "packages/coding-agent/docs/slash-commands.md: Sessions and context",
+          "lines": "L19-L32",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置斜杠命令",
+          "note": "列出全部会话命令（/new、/resume、/fork、/clone 等），仅用于切换或复制独立会话，无派生子代理命令。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对默认工具表、全部内置工具与内置扩展（src/extensions/index.ts）、斜杠命令清单及 CacheWarmer（仅单次 streamSimple 调用），确认默认路径无多代理管理。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": null
+      }
+    },
+    "F28": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "核心内置工具（read、bash、edit、write 等）在 core/tools 实现（internal_code，默认已在用）；扩展可通过 pi.registerTool() 注册新工具（plugin_api，内置扩展 codemode 与 tool_search 注册时为未激活状态、mcp 默认无已配服务器，故均不计入 in_use_by_default）；内置 MCP 扩展通过 mcp.json 或 pi mcp add 连接外部 MCP 服务（external_protocol_service）；TypeScript SDK 的 createAgentSession({ customTools }) 允许嵌入方为会话声明工具并由嵌入方执行（embedder_declared，非 CLI 默认入口直接开放）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/tools/index.ts#L179-L234",
+          "locator": "packages/coding-agent/src/core/tools/index.ts: createCodingTools / createAllTools",
+          "lines": "L179-L234",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置工具实现",
+          "note": "内置工具在核心代码实现与注册，默认启用 read、bash、edit、write。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/extensions.md#L123-L140",
+          "locator": "packages/coding-agent/docs/extensions.md: Extension Locations",
+          "lines": "L123-L140",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件 API 扩展边界",
+          "note": "默认 CLI 自动发现并加载 ~/.pi/agent/extensions/ 等目录中的扩展模块，可通过 pi.registerTool() 注册工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/extensions/tool-search/index.ts#L5-L15",
+          "locator": "packages/coding-agent/src/extensions/tool-search/index.ts",
+          "lines": "L5-L15",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置扩展默认工具激活状态",
+          "note": "tool_search 与 codemode 均以 defaultActive: false（未激活）注册，默认不在模型工具清单中。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/mcp.md#L30-L60",
+          "locator": "packages/coding-agent/docs/mcp.md: Configure servers",
+          "lines": "L30-L60",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "外部协议服务边界",
+          "note": "内置 MCP 扩展读取 ~/.pi/agent/mcp.json 与受信任项目的 .pi/mcp.json，连接 stdio 或 streamable HTTP MCP 服务器并将工具暴露给模型。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/sdk.md#L96-L107",
+          "locator": "packages/coding-agent/docs/sdk.md: Configuring a session",
+          "lines": "L96-L107",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "SDK 嵌入方声明工具",
+          "note": "SDK createAgentSession({ customTools }) 支持由宿主程序为会话声明自定义工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 user_script：未发现读取用户脚本目录并将其自动注册为按名调用独立工具的机制（技能附带脚本由模型通过 bash 调用，不计）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个会话自动加载 AGENTS.override.md/AGENTS.md/CLAUDE.md 及 SYSTEM.md/APPEND_SYSTEM.md（project_rules）；扫描 ~/.pi/agent/skills、.pi/skills、~/.agents/skills、.agents/skills 中的 SKILL.md 目录并将名称与简介放入提示词，由模型按需读取全文，亦支持用户 /skill:name 调用（skill_directory，按 R8 不另记 prompt_template）；~/.pi/agent/prompts 与 .pi/prompts 中的 Markdown 模板按文件名暴露为斜杠命令并在调用时展开为单条提示（prompt_template）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/configuration.md#L11-L47",
+          "locator": "packages/coding-agent/docs/configuration.md: Agent directory / Context files",
+          "lines": "L11-L47",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "指导文件与规则加载",
+          "note": "说明 AGENTS.md/CLAUDE.md、SYSTEM.md/APPEND_SYSTEM.md、skills/ 与 prompts/ 的发现目录与加载时机。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/skills.md#L41-L65",
+          "locator": "packages/coding-agent/docs/skills.md: Understand how skills load",
+          "lines": "L41-L65",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "技能目录装载",
+          "note": "启动时仅将技能名称、描述和路径加入系统提示，模型按需读取 SKILL.md；同时支持 /skill:name 显式触发。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/prompt-templates.md#L1-L48",
+          "locator": "packages/coding-agent/docs/prompt-templates.md",
+          "lines": "L1-L48",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "提示模板装载",
+          "note": "Markdown 模板注册为 /<name> 斜杠命令，展开时仅做 $1/$@ 等文本参数替换，不含框架执行的代码。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 role_template 与 workflow_definition：Pi 默认不内置角色模板或工作流定义装载机制；prompt_template 仅做文本替换，skill 附带脚本由模型通过 bash 执行而非框架执行，故 executable_items 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "扩展系统通过 pi.on() 提供：input 与 before_agent_start（input，可改写或拦截）；context、context_with_system、before_provider_headers、before_provider_request、after_provider_response（model_call，可改写请求消息、头部或负载）；tool_call、tool_result、tool_execution_start/update/end（tool_before_after，可阻断或改写参数与结果）；agent_before_settle、agent_end、agent_settled、turn_end、session_shutdown（end，其中 agent_before_settle 可追加条目并要求继续）；session_before_compact、session_compact、session_compact_failed（context_compaction，可取消或替换摘要）；session_start（仅观察）。默认加载且可经 -builtin:mcp 单独停用/替换的内置扩展 builtin:mcp 在 session_start、before_agent_start（input）、tool_call（tool_before_after）、session_shutdown（end）上挂有处理器。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/extensions.md#L473-L1145",
+          "locator": "packages/coding-agent/docs/extensions.md: Events",
+          "lines": "L473-L1145",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "全部扩展生命周期事件",
+          "note": "文档列出 session_start、session_before_compact、before_agent_start、agent_before_settle、context/before_provider_request、tool_call/tool_result、input 等事件及返回值干预能力。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/extensions/index.ts#L6-L13",
+          "locator": "packages/coding-agent/src/extensions/index.ts: builtInExtensions",
+          "lines": "L6-L13",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认加载且可停用/替换的内置扩展",
+          "note": "builtin:mcp 标记为 replaceable: true, builtin: true，可用 -builtin:mcp 单独停用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/extensions/mcp/index.ts#L1115-L1258",
+          "locator": "packages/coding-agent/src/extensions/mcp/index.ts: event handlers",
+          "lines": "L1115-L1258",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "builtin:mcp 默认注册的事件处理器",
+          "note": "builtin:mcp 无条件注册 session_start、before_agent_start、tool_call、turn_start、mcp_servers_change、session_shutdown 处理器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/extensions/types.ts#L1648",
+          "locator": "packages/coding-agent/src/core/extensions/types.ts: ExtensionAPI.on(\"session_start\")",
+          "lines": "L1648",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "session_start 返回类型",
+          "note": "session_start 使用普通 ExtensionHandler<SessionStartEvent>，不接收阻断或改写返回值（仅观察）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 save：会话事件仅含 session_start、session_info_changed、session_before_switch、session_before_fork、session_before_compact、session_before_tree、session_shutdown，无会话/检查点写盘前后的干预或通知钩子。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "input",
+          "tool_before_after",
+          "end",
+          "session_start"
+        ],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版支持以 CLI 子进程方式运行：非交互管道输入/输出自动进入 print 模式（不加参数即可直接经管道使用，故 cli_subprocess 进 via_default_entry），另有 --print、--mode json（JSONL 事件流）与 --mode rpc（stdin/stdout JSONL 双向控制协议及 RpcClient）；同时 @earendil-works/pi-coding-agent（与 CLI 同包）导出 createAgentSession() TypeScript SDK 供进程内调用（library，无需另装独立包）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/cli.md#L25-L53",
+          "locator": "packages/coding-agent/docs/cli.md: Invocation and output",
+          "lines": "L25-L53",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 非交互与管道入口",
+          "note": "stdin 或 stdout 重定向时默认进入 print 模式，另支持 --print、--mode json 与 --mode rpc。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/rpc.md#L1-L18",
+          "locator": "packages/coding-agent/docs/rpc.md: RPC Mode",
+          "lines": "L1-L18",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "RPC 子进程协议",
+          "note": "pi --mode rpc 通过 stdin/stdout JSONL 运行长生命周期子进程，并导出 RpcClient。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/sdk.md#L1-L18",
+          "locator": "packages/coding-agent/docs/sdk.md: SDK",
+          "lines": "L1-L18",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "进程内 TypeScript SDK",
+          "note": "@earendil-works/pi-coding-agent 导出 createAgentSession() 在 Node.js/Bun 进程内直接嵌入 Pi。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 service_api、public_protocol、host_extension_api：Pi 不提供内置 HTTP/Socket 服务 API、ACP/MCP 等公共协议服务端或编辑器宿主扩展接口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "cli_subprocess"
+        ],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 TUI 交互输入任务（user_interaction）；经管道/print/JSON/RPC 或 TypeScript SDK 提交任务（api，因 cli_subprocess 在 F32 进 via_default_entry 故 api 亦进）；随官方包附带的示例扩展 examples/extensions/file-trigger.ts 监视外部触发文件并在内容写入时通过 pi.sendMessage(..., { triggerTurn: true }) 触发新回合，放入默认开放的 ~/.pi/agent/extensions/ 即可生效（external_event）。无原生定时器调度（schedule）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/cli-integration.md#L1-L20",
+          "locator": "packages/coding-agent/docs/cli-integration.md: Choose a mode",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互与程序触发入口",
+          "note": "默认交互 TUI 接收用户任务，管道/print/JSON/RPC 与 SDK 接收外部程序任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/examples/extensions/file-trigger.ts#L1-L41",
+          "locator": "packages/coding-agent/examples/extensions/file-trigger.ts",
+          "lines": "L1-L41",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "官方附带外部事件示例扩展",
+          "note": "随发行版 examples/ 附带的官方示例扩展使用 fs.watch 监视触发文件，内容变化时调用 pi.sendMessage(..., { triggerTurn: true }) 启动新一轮。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/package.json#L23-L30",
+          "locator": "packages/coding-agent/package.json: files",
+          "lines": "L23-L30",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "发行版包含内容",
+          "note": "examples 目录随 @earendil-works/pi-coding-agent 正式包一并发布。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 schedule：源码与文档中无原生定时任务或 cron 调度机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "api",
+          "external_event"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "pi 以当前终端的前台进程运行（cli.ts 调用 main() 后直接启动 InteractiveMode），不脱离终端常驻，也不注册系统服务；关闭终端或退出界面时进程结束，当前任务随之终止。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/cli.ts#L1-L6",
+          "locator": "packages/coding-agent/src/cli.ts",
+          "lines": "L1-L6",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 启动入口",
+          "note": "CLI 直接在前台进程调用 main()，未派生后台守护进程或系统服务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/main.ts#L1012",
+          "locator": "packages/coding-agent/src/main.ts: main",
+          "lines": "L1012",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认交互模式",
+          "note": "默认交互入口在当前进程内实例化 InteractiveMode 并运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "value_note": "任务执行期间用户可提交 steering 或 follow-up 后续消息，AgentSession 将其保存在内存数组 _steeringMessages 与 _followUpMessages 中；进程崩溃或退出后队列丢失，不会在重启时自动恢复执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts#L426-L428",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _steeringMessages / _followUpMessages",
+          "lines": "L426-L428",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "运行中消息队列存储",
+          "note": "steering 与 followUp 队列仅存放在 AgentSession 实例的内存数组字段中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/agent-session.ts#L2363-L2395",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: steer / followUp / _queueSteer",
+          "lines": "L2363-L2395",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "运行中用户输入入队",
+          "note": "steer() 与 followUp() 将运行中提交的消息推入内存队列并交给 agent 内存调度，未落盘持久队列。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认无每工具调用审批（security.md），无内置提问工具或回合/费用上限阻塞确认，且钉住的环境前提中无 .pi/ 或 .agents/skills，启动时不触发项目信任提示（blocking_approval 不成立）；终端标题仅设置应用名、会话名与目录名，不发系统通知或需要人注意的状态序列（message_notification 不成立；可选：examples/extensions/notify.ts 提供 OSC 777 完成通知）；无持久待办或结构化交接对象。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/docs/security.md#L3",
+          "locator": "packages/coding-agent/docs/security.md",
+          "lines": "L3",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限与审批模式",
+          "note": "Pi 默认不在工具调用前暂停请求用户批准。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/modes/interactive/interactive-mode.ts#L1177-L1179",
+          "locator": "packages/coding-agent/src/modes/interactive/interactive-mode.ts: updateTerminalTitle",
+          "lines": "L1177-L1179",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "终端标题与通知",
+          "note": "默认仅将终端标题设为应用名、会话名与目录名，不输出表示完成或需要操作的状态通知序列。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/earendil-works/pi/blob/b4afdddf44e059c67ccf5097e5317d913521b470/packages/coding-agent/src/core/settings-manager.ts#L84-L85",
+          "locator": "packages/coding-agent/src/core/settings-manager.ts: DEFAULT_TOOL_NAMES",
+          "lines": "L84-L85",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具",
+          "note": "默认仅启用 read、bash、edit、write，无提问工具、待办持久化工具或结构化交接输出。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 blocking_approval、message_notification、resumable_todo、structured_handoff，默认配置下均无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": null
+      }
+    }
+  }
+}

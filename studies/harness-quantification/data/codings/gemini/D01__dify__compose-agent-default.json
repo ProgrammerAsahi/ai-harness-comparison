@@ -1,0 +1,1509 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "D01__dify__compose-agent-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "所选入口（社区版 Agents 页新建空白新 Agent 的 Build 对话）在 agent_backend 中运行 Pydantic AI 的 Agent.run 模型循环，由模型决定工具调用并循环至结束。社区版前端禁用 Preview 模式；工作流、Chatflow 与旧版 agent-chat 属于同一部署中的其他入口/产品形态，不计入本配置。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py#L381-L387",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py (AgentRunRunner._run_agent)",
+          "lines": "L381-L387",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "新 Agent 默认运行循环",
+          "note": "通过 agent.run 启动 Pydantic AI 模型循环，直到模型结束或触发上限。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/web/features/agent-v2/agent-detail/configure/page.tsx#L21-L55",
+          "locator": "web/features/agent-v2/agent-detail/configure/page.tsx",
+          "lines": "L21-L55",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "社区版默认 Build 对话入口",
+          "note": "编辑页右侧面板默认 mode 为 build，社区版不开放 Preview 切换。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单（官方 Build an Agent 文档与 web/features/agent-v2/agent-detail/configure/components/preview/）：所选 Build 对话入口无斜杠命令、无启动参数或内置切换模式；沙箱内 dify-agent CLI 供模型读写配置，不改变任务控制方式。工作流/Chatflow/旧版 Agent 属于配置记录排除的其他形态，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "默认模块注册表无计划或待办工具；Build 模式系统提示只给出搭建引导，不要求先输出完整计划再执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/modules.py#L33-L51",
+          "locator": "dify-agent/src/dify_agent/runtime/modules.py (REGISTRY)",
+          "lines": "L33-L51",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "agent_backend 默认模块注册表",
+          "note": "可用模块只有 prompt、shell、config、history、llm、tools、core_tools、knowledge、knowledge_fs、output，没有计划或待办模块。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/clients/agent_backend/request_builder.py#L77-L121",
+          "locator": "api/clients/agent_backend/request_builder.py (_BUILD_DRAFT_AGENT_SOUL_PROMPT)",
+          "lines": "L77-L121",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Build 模式默认系统提示",
+          "note": "Build 模式提示仅说明搭建目标与 dify-agent CLI 用法，没有要求先写出计划。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 modules.py、request_builder.py 与 shell/layer.py 默认提示，均无计划工具或先出计划的提示要求。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "model_end_signal：模型不再调用工具并输出文本回复时结束；budget：单次运行默认上限 500 次模型请求（_MAX_AGENT_STEPS_PER_RUN）及 3600 秒超时（DEFAULT_AGENT_RUN_TIMEOUT_SECONDS）；user_interrupt：用户停止时通过 queue_manager.is_stopped() 触发 _cancel_run 取消后台运行。可选：若用户配置了结构化输出，output_layer 会启用 final_output 的 JSON Schema 校验。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py#L68-L69",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py",
+          "lines": "L68-L69",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "运行预算上限常量",
+          "note": "定义默认最大步数 _MAX_AGENT_STEPS_PER_RUN = 500 与默认超时 DEFAULT_AGENT_RUN_TIMEOUT_SECONDS = 3600。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py#L375-L402",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py (AgentRunRunner._run_agent)",
+          "lines": "L375-L402",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "主循环结束与超限处理",
+          "note": "agent.run 在无工具调用时返回结果；达到 request_limit=500 或 asyncio.timeout 超时时抛出 UsageLimitExceeded 终止运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_runner.py#L909-L933",
+          "locator": "api/core/app/apps/agent_app/app_runner.py (AgentAppRunner._consume_stream)",
+          "lines": "L909-L933",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "用户中断路径",
+          "note": "消费事件流时检测到 queue_manager.is_stopped() 则调用 _cancel_run 向 agent_backend 发送取消请求。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "空白新 Agent 未声明结构化输出，runner.py L316-318 默认 output_type=str，故不计入 verification_condition。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "model_self_repair：shell 工具错误/退出码、core_tools/plugin 工具错误及 Pydantic AI 参数校验重试（RetryPromptPart）均作为工具结果回传模型自修；framework_input_repair：若通过默认开放的工具扩展点添加插件或 MCP 工具，dify_plugin/tools_layer 在调用前按参数类型对字符串数字、布尔值等做类型强转（仅覆盖插件/MCP 工具层）。LLM HTTP 调用与插件工具调用失败时均不自动重发（无 call_retry），运行失败直接报错结束（无 escalate_to_human）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py#L363-L366",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py (ShellSession._tool_run)",
+          "lines": "L363-L366",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "shell 工具错误处理",
+          "note": "shell_run 捕获异常并通过 _known_tool_error / _tool_unexpected_error 作为工具结果返回模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/adapters/llm/model.py#L427-L437",
+          "locator": "dify-agent/src/dify_agent/adapters/llm/model.py (_map_model_request_to_prompt_messages)",
+          "lines": "L427-L437",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具与输出校验重试",
+          "note": "将 Pydantic AI 的 RetryPromptPart 映射为 ToolPromptMessage 或 UserPromptMessage 交回模型自修。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/dify_plugin/tools_layer.py#L396-L450",
+          "locator": "dify-agent/src/dify_agent/layers/dify_plugin/tools_layer.py (_cast_tool_parameter_value)",
+          "lines": "L396-L450",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "插件工具参数类型转换",
+          "note": "调用插件工具前按声明类型将字符串形式的数字、布尔值等强转为目标类型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/adapters/llm/provider.py#L131-L170",
+          "locator": "dify-agent/src/dify_agent/adapters/llm/provider.py (DifyApiLLMClient.iter_llm_result_chunks)",
+          "lines": "L131-L170",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "LLM 网关请求错误处理",
+          "note": "遇到 HTTP 错误、超时或连接失败直接抛出 ModelHTTPError / ModelAPIError，不做自动重发。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 provider.py、tool_client.py、dify_core_tools/layer.py 与 app_runner.py；无 LLM 调用自动重试与人工升级恢复机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "浏览器前端经 nginx、api 服务通过 HTTP/SSE（AGENT_BACKEND_BASE_URL=http://agent_backend:5050）调用独立常驻的 agent_backend 容器（FastAPI 服务），由 Docker Compose 维持生命周期，独立于浏览器页面存活。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/envs/core-services/api-worker.defaults#L204-L210",
+          "locator": "docker/envs/core-services/api-worker.defaults",
+          "lines": "L204-L210",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "api 到 agent_backend 连接配置",
+          "note": "api 通过 AGENT_BACKEND_BASE_URL 连接独立服务 http://agent_backend:5050。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/server/routes/runs.py#L44-L100",
+          "locator": "dify-agent/src/dify_agent/server/routes/runs.py",
+          "lines": "L44-L100",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "agent_backend HTTP/SSE 接口",
+          "note": "agent_backend 作为独立 FastAPI 服务提供 /runs 创建、取消与 /runs/{run_id}/events/sse 流式接口。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "subprocess",
+        "local_service",
+        "container"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认注册的 shell_run 等工具由 agent_backend 容器通过 HTTP 调用独立常驻的 local_sandbox 容器服务（shellctl serve，http://local_sandbox:5004），再在 local_sandbox 容器内拉起 shell 子进程执行命令与文件操作；核心与工具分处两个容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/docker-compose.yaml#L564-L660",
+          "locator": "docker/docker-compose.yaml (local_sandbox, agent_backend)",
+          "lines": "L564-L660",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Compose 默认容器拓扑",
+          "note": "local_sandbox 运行 shellctl serve 作为独立容器服务，agent_backend 运行在另一个容器中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/envs/core-services/dify-agent.defaults#L63-L64",
+          "locator": "docker/envs/core-services/dify-agent.defaults",
+          "lines": "L63-L64",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认沙箱后端与端点",
+          "note": "DIFY_AGENT_RUNTIME_BACKEND 默认为 local，端点指向 http://local_sandbox:5004。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "空白新 Agent 默认未挂 Dify 插件或内置工具，仅默认注册 shell_run/wait/input/interrupt，均经 local_sandbox 执行。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "state_service",
+      "unknown_reason": null,
+      "value_note": "api 将会话绑定与各层运行状态快照（session_snapshot）及消息历史持久化在独立 PostgreSQL 数据库（agent_workspace_bindings 等表）中；agent_backend 跨轮无状态，运行中事件流暂存 Redis。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/session_store.py#L60-L150",
+          "locator": "api/core/app/apps/agent_app/session_store.py (AgentAppWorkspaceStore)",
+          "lines": "L60-L150",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话状态读写",
+          "note": "从 PostgreSQL 的 AgentWorkspaceBinding 读写 session_snapshot，跨轮构造请求与保存终态快照。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id",
+        "working_directory"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个对话或 Build 草稿拥有独立的 conversation_id / binding_id / workspace_id（logical_id），并在共用 local_sandbox 容器内分配专属的 Home 目录（以 binding_id 命名）与 Workspace 目录（以 workspace_id 命名，权限 700）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime_backend/local.py#L119-L145",
+          "locator": "dify-agent/src/dify_agent/runtime_backend/local.py (LocalExecutionBindingBackend.create_binding)",
+          "lines": "L119-L145",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 会话目录隔离",
+          "note": "为每个 binding_id 与 workspace_id 创建各自独立的 Home 目录与 Workspace 目录并设 chmod 700。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/session_store.py#L38-L80",
+          "locator": "api/core/app/apps/agent_app/session_store.py (AgentAppWorkspaceStore.load_or_create)",
+          "lines": "L38-L80",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "按会话分配绑定",
+          "note": "按 BUILD_DRAFT 或 CONVERSATION 的 owner_id 分别为不同会话创建独立绑定。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "protocol_gateway",
+      "unknown_reason": null,
+      "value_note": "执行核心 agent_backend 只通过 DifyApiLLMClient 向 api 的统一网关端点（/inner/api/agent/llm/invoke）发送 Graphon 协议请求，再由 api 与独立的 plugin_daemon 服务转发给各模型提供方插件（钉住环境为 langgenius/openai）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/adapters/llm/provider.py#L110-L132",
+          "locator": "dify-agent/src/dify_agent/adapters/llm/provider.py (DifyApiLLMClient.iter_llm_result_chunks)",
+          "lines": "L110-L132",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "执行核心 LLM 调用出口",
+          "note": "agent_backend 将请求统一发往 api 的 /inner/api/agent/llm/invoke 网关，不内置各厂商 SDK。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/services/agent_llm_inner_service.py#L53-L112",
+          "locator": "api/services/agent_llm_inner_service.py (AgentLLMInnerService)",
+          "lines": "L53-L112",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "api 与 plugin_daemon 模型网关转发",
+          "note": "通过 create_plugin_provider_manager 与 ModelManager 解析模型提供方插件并流式转发调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：通过模型接口原生 tools 字段声明工具并解析结构化 tool_calls；protocol_translation：支持在 Integrations 中添加 HTTP MCP 服务并挂载给 Agent，由框架将 MCP 工具转换为模型原生函数调用（dify.core.tools）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/adapters/llm/model.py#L214-L225",
+          "locator": "dify-agent/src/dify_agent/adapters/llm/model.py (DifyLLMAdapterModel._build_request_input)",
+          "lines": "L214-L225",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "将工具定义映射为 PromptMessageTool 随原生 tools 参数发送并接收结构化 tool_calls。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/workflow/nodes/agent_v2/dify_tools_builder.py#L135-L157",
+          "locator": "api/core/workflow/nodes/agent_v2/dify_tools_builder.py",
+          "lines": "L135-L157",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "MCP 协议工具转换",
+          "note": "将工作区配置的 MCP 服务工具解析并包装为 dify.core.tools 供 Agent 模型调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链全程使用用户选定的单一固定型号（钉住环境为 gpt-5.2），无子代理或按角色/请求路由。auxiliary_models：对话标题自动生成默认开启且使用工作区默认 LLM（钉住环境中同样为 gpt-5.2）；上下文压缩摘要在 compaction.py 中未另指定型号（pydantic-ai-harness 依赖源码不在快照内）；其余辅助调用项（动作审核分类、联网搜索、媒体理解、生成类工具）默认均无。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/dify_plugin/llm_layer.py#L25-L42",
+          "locator": "dify-agent/src/dify_agent/layers/dify_plugin/llm_layer.py (Capability.build_model)",
+          "lines": "L25-L42",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "主执行链单一型号构建",
+          "note": "每次运行只从 llm 层配置构建一个固定型号的 DifyLLMAdapterModel。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/llm_generator/llm_generator.py#L200-L217",
+          "locator": "api/core/llm_generator/llm_generator.py (LLMGenerator.generate_conversation_name)",
+          "lines": "L200-L217",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "对话标题生成辅助调用",
+          "note": "自动生成对话标题时若未传型号则取工作区默认 LLM（钉住环境与主型号同为 gpt-5.2）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/compaction.py#L16-L43",
+          "locator": "dify-agent/src/dify_agent/runtime/compaction.py (build_compaction_capability)",
+          "lines": "L16-L43",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "上下文摘要辅助调用",
+          "note": "配置 SummarizingCompaction 时未传入独立型号参数。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：标题生成=使用工作区默认 LLM（钉住环境同为主型号 gpt-5.2）；上下文压缩或摘要=compaction.py 未传独立型号，但 pydantic-ai-harness 源码不在快照内，无法核实其内部是否另选型号；动作审核分类=无（moderation 默认关且非 LLM 分类器）；联网搜索与网页抓取=无；媒体理解=无；生成类工具=无（Build 界面 Generate 按钮需用户点击）。因摘要依赖库源码不在快照内，confidence 记 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "call_count",
+        "time"
+      ],
+      "facets": {
+        "hard_stop": [
+          "call_count",
+          "time"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "call_count：单次运行默认最多 500 次模型请求（_MAX_AGENT_STEPS_PER_RUN = 500）；time：单次运行默认超时 3600 秒（DEFAULT_AGENT_RUN_TIMEOUT_SECONDS = 3600）。两者到达后均抛出 UsageLimitExceeded 强制终止运行（hard_stop）。未默认设置 max_tokens（output_limit）、总 Token 或金额上限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py#L68-L69",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py",
+          "lines": "L68-L69",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认调用次数与时长上限",
+          "note": "默认 _MAX_AGENT_STEPS_PER_RUN = 500、DEFAULT_AGENT_RUN_TIMEOUT_SECONDS = 3600。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py#L375-L402",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py (AgentRunRunner._run_agent)",
+          "lines": "L375-L402",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "超限强制截止",
+          "note": "达到 request_limit=500 或 run_timeout_seconds=3600 时均抛出 UsageLimitExceeded 结束运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/models/agent_config_entities.py#L534-L539",
+          "locator": "api/models/agent_config_entities.py (AgentSoulModelSettings)",
+          "lines": "L534-L539",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "模型参数默认值",
+          "note": "AgentSoulModelSettings.max_tokens 默认为 None，未设默认单次输出上限。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每轮运行前从 history 层状态（session_snapshot）加载 list[ModelMessage]，经 without_historical_knowledge_evidence 过滤（默认未启用 knowledge_fs，无实际剥离）后直接传给 pydantic_ai 的 agent.run(..., message_history=message_history)，运行中按顺序追加 ModelRequest/ModelResponse；接近上下文预算（模型窗口 80% 扣除 max_tokens）时由 pydantic_ai_harness.compaction.TieredCompaction（ClearToolResults + SummarizingCompaction）就地缩减，无独立控制条目。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/history.py",
+          "locator": "dify-agent/src/dify_agent/layers/history.py (State, Capability.load_messages, Capability.save_messages)",
+          "lines": "L17-L43",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 主执行链",
+          "note": "历史状态仅保存 list[ModelMessage]，无控制条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py (AgentRunRunner._run_agent)",
+          "lines": "L306-L312",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 主执行链",
+          "note": "加载 message_history 并传给 agent.run(message_history=...)。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py (AgentRunRunner._run_agent)",
+          "lines": "L380-L391",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 主执行链",
+          "note": "使用 message_history 运行 agent.run 并在结束或中断后写回 history。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/compaction.py",
+          "locator": "dify-agent/src/dify_agent/runtime/compaction.py (build_compaction_capability)",
+          "lines": "L16-L43",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 主执行链",
+          "note": "在上下文预算内通过 TieredCompaction 压缩消息列表。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "pydantic_ai 与 pydantic_ai_harness 为外部依赖包，源码不在快照内，但 dify-agent 的 history.py、runner.py 与 compaction.py 已直接说明请求由 list[ModelMessage] 构造。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) truncation：shell 工具输出超过 _SHELL_OUTPUT_PROMPT_EDGE_BYTES（4096 字节）或被 shellctl 截断时，保留首尾各最多 4096 字节并在中间插入截断提示及完整输出文件路径 output_path；若挂载知识库，knowledge_base_search 对单条内容与总观察文本也按字符上限截断。2) tool_result_replacement：上下文接近预算（窗口 80% 扣除 max_tokens）时，TieredCompaction 第一层 ClearToolResults 清除较早的工具结果，仅保留最近 3 对。3) summarization：第二层 SummarizingCompaction 调用模型增量摘要旧历史，保留首条用户消息及最近 20 条消息。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py (_SHELL_OUTPUT_PROMPT_EDGE_BYTES, render_prompt_observation_from_result)",
+          "lines": "L48-L49",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent shell 工具",
+          "note": "定义 shell 输出边缘字节上限为 4096 字节（总限额 8192 字节）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py (render_prompt_observation_from_result)",
+          "lines": "L645-L673",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent shell 工具",
+          "note": "超限时截断中间部分并附上完整输出路径 output_path。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/output_text.py",
+          "locator": "dify-agent/src/dify_agent/layers/shell/output_text.py (normalized_output_text)",
+          "lines": "L25-L52",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent shell 工具",
+          "note": "格式化截断后的首尾文本、截断说明与 output_path。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/compaction.py",
+          "locator": "dify-agent/src/dify_agent/runtime/compaction.py (build_compaction_capability)",
+          "lines": "L16-L43",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 主执行链",
+          "note": "配置 TieredCompaction：先 ClearToolResults(keep_pairs=3)，再 SummarizingCompaction(keep_messages=20, preserve_first_user_message=True)。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "keyword",
+        "semantic_retrieval"
+      ],
+      "unknown_reason": null,
+      "value_note": "知识库（Knowledge）为默认内置能力，Compose 默认启动 Weaviate；用户新建知识库并挂接到 Agent（添加内容，总则 R2）后，knowledge 层在 user_query 模式下在进入模型前自动检索并注入用户提示，或在 generated_query 模式下注册 knowledge_base_search(set_name, query) 工具；默认检索方式为 SEMANTIC_SEARCH（semantic_retrieval），同时支持 FULL_TEXT_SEARCH、KEYWORD_SEARCH 与 HYBRID_SEARCH（keyword）。代理通过 shell_run 运行 grep 等通用命令行搜索不计；技能（Skills）说明常驻上下文、正文在沙箱按需读取，不计。可选：在 Chat Features 打开文件上传后支持上传文件（user_specified，默认关闭）；knowledge_fs 需在 COMPOSE_PROFILES 中启用 knowledge-fs 才启动，默认不启动。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/knowledge/layer.py",
+          "locator": "dify-agent/src/dify_agent/layers/knowledge/layer.py (module docstring, knowledge_base_search)",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 知识库层",
+          "note": "说明 knowledge 层支持 user_query 自动预检索注入与 generated_query 工具检索。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/knowledge/layer.py",
+          "locator": "dify-agent/src/dify_agent/layers/knowledge/layer.py (knowledge_base_search)",
+          "lines": "L176-L196",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 知识库层",
+          "note": "为模型注册 knowledge_base_search 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/rag/datasource/retrieval_service.py",
+          "locator": "api/core/rag/datasource/retrieval_service.py (default_retrieval_model)",
+          "lines": "L82-L83",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 RAG 检索服务",
+          "note": "默认检索方式为 RetrievalMethod.SEMANTIC_SEARCH。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/rag/retrieval/retrieval_methods.py",
+          "locator": "api/core/rag/retrieval/retrieval_methods.py (RetrievalMethod)",
+          "lines": "L4-L16",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 RAG 检索服务",
+          "note": "内置支持语义检索、全文检索、关键词检索与混合检索。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/web/features/agent-v2/agent-detail/configure/components/preview/chat-features-panel.tsx",
+          "locator": "web/features/agent-v2/agent-detail/configure/components/preview/chat-features-panel.tsx (defaultFeatureState)",
+          "lines": "L27-L46",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认聊天特性面板",
+          "note": "Chat Features 中的文件上传默认关闭（file.enabled: false）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_generator.py",
+          "locator": "api/core/app/apps/agent_app/app_generator.py (AgentAppGenerator.generate)",
+          "lines": "L130-L143",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 对话生成",
+          "note": "未启用 file_upload 时不构造文件对象，按空列表处理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "新 Agent 尚不支持跨会话记忆：agent_soul.memory 列在 RESERVED_AGENT_BACKEND_FEATURES 中，明确标为 reserved_not_executed（Agent backend 不执行）；dify-agent 模块注册表无 memory 模块，也无每次新会话自动读入的用户记忆文件、自动摘要或跨会话检索库。Build 模式下点击 Apply 会保存沙箱 Home 快照供后续新会话复制初始环境，但不属于会话记忆的写入与取回。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/workflow/nodes/agent_v2/runtime_feature_manifest.py",
+          "locator": "api/core/workflow/nodes/agent_v2/runtime_feature_manifest.py (RESERVED_AGENT_BACKEND_FEATURES, build_runtime_feature_manifest)",
+          "lines": "L23-L49",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "新 Agent 运行时特性清单",
+          "note": "memory 为保留特性，标为 reserved_not_executed，Agent backend 不执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/modules.py",
+          "locator": "dify-agent/src/dify_agent/runtime/modules.py (REGISTRY)",
+          "lines": "L33-L51",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "dify-agent 模块注册表",
+          "note": "模块注册表中无跨会话记忆模块。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/session_store.py",
+          "locator": "api/core/app/apps/agent_app/session_store.py (AgentAppSessionScope.workspace_owner)",
+          "lines": "L39-L48",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "新 Agent 会话绑定",
+          "note": "每个会话或构建草稿各自绑定独立工作区与快照，不跨会话共享记忆。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) messages：api 在 PostgreSQL 的 messages 与 message_agent_thoughts 表持久化消息、思考、工具名/参数与观察结果，history 层也在会话状态中保存 list[ModelMessage]，均无控制条目。2) state_snapshot：每次运行收尾（成功、失败或取消后）agent_backend 生成各层状态的 SessionSnapshot，由 api 存进 agent_workspace_bindings.session_snapshot，供下一轮或恢复时读回。3) external_reference：shell_run 等命令输出超过 4096 字节或被截断时，完整输出保存在持久沙箱卷的 jobs/<job_id>/output.log，并在工具结果正文及元数据中保留 output_path。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_runner.py",
+          "locator": "api/core/app/apps/agent_app/app_runner.py (_create_thought, _update_thought)",
+          "lines": "L501-L578",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 数据库持久化",
+          "note": "每步思维、工具调用与观察结果持久化到 MessageAgentThought。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py (AgentRunRunner._run_agent)",
+          "lines": "L389-L405",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 运行时快照",
+          "note": "运行结束或取消清理后保存 messages 并生成 SessionSnapshot。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/session_store.py",
+          "locator": "api/core/app/apps/agent_app/session_store.py (AgentAppWorkspaceStore.save_active_snapshot, _stored)",
+          "lines": "L137-L161",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 会话存储",
+          "note": "将 SessionSnapshot 持久化到 agent_workspace_bindings.session_snapshot 并在恢复时读回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py (render_prompt_observation_from_result)",
+          "lines": "L645-L673",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent shell 工具",
+          "note": "输出超限时在上下文与元数据中保留 output_path 外部引用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent-runtime/internal/server/service.go",
+          "locator": "dify-agent-runtime/internal/server/service.go",
+          "lines": "L173-L200",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 持久卷输出日志",
+          "note": "完整输出写入持久沙箱卷 StateDir 下的 jobs/<jobID>/output.log。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "进程重启、运行结束或取消后，用户在同一 Build 对话或会话中再次发送消息时，api 从数据库读回绑定记录的 session_snapshot，agent_backend 从中恢复 history 层的 list[ModelMessage] 并以 message_history 传入新的 agent.run(...)；若上次在工具调用后中断，history.save_messages 将末尾未完的 tool-call 响应标为 interrupted 供历史修复，未完成的工具调用不会自动接续执行，而是由新的一轮模型调用重新决定。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/session_store.py",
+          "locator": "api/core/app/apps/agent_app/session_store.py (AgentAppWorkspaceStore.load_or_create, _stored)",
+          "lines": "L63-L80",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 会话恢复",
+          "note": "按绑定记录读回已保存的 session_snapshot。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_runner.py",
+          "locator": "api/core/app/apps/agent_app/app_runner.py (AgentAppRunner._build_runtime)",
+          "lines": "L823-L838",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 会话恢复",
+          "note": "构造运行时请求时传入已存储的 session_snapshot。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/history.py",
+          "locator": "dify-agent/src/dify_agent/layers/history.py (Capability.load_messages, Capability.save_messages)",
+          "lines": "L27-L43",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 历史恢复",
+          "note": "载入 messages 列表，并在中断时标记未闭合的 tool-call 响应为 interrupted。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py (AgentRunRunner._run_agent)",
+          "lines": "L309-L312",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 主执行链",
+          "note": "将恢复的 message_history 传入新的 agent.run。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时从 session_snapshot 读回 history 层的 list[ModelMessage]，其中包含之前的对话消息（conversation）以及默认注册的 shell 工具（shell_run 等）的历史调用与返回结果（tool_results）。local 后端使用持久 Docker 命名卷存放沙箱 Home 与 Workspace，但恢复已有绑定时不会自动将文件还原到某一历史快照（仅新建绑定时从 Apply 的 Home 快照复制初始目录），故不计 workspace；无内置计划工具或子代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/history.py",
+          "locator": "dify-agent/src/dify_agent/layers/history.py (State, Capability.load_messages)",
+          "lines": "L17-L43",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 历史恢复",
+          "note": "session_snapshot 的 history 层保存并恢复包含对话与工具返回的完整 ModelMessage 列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py (Capability.get_toolset)",
+          "lines": "L222-L254",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 默认工具",
+          "note": "默认注册 shell_run、shell_wait、shell_input、shell_interrupt 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime_backend/local.py",
+          "locator": "dify-agent/src/dify_agent/runtime_backend/local.py (LocalExecutionBindingBackend.create_binding)",
+          "lines": "L119-L144",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local 沙箱后端",
+          "note": "仅在新建绑定时从 Home 快照复制，恢复现有绑定时不自动回滚工作区文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "无会话分支（同一构建草稿或会话仅绑定单个线性 AgentWorkspaceBinding 与 session_snapshot）、无自动工作区文件快照或内置文件回退入口（Build 模式下用户点击 Apply 仅生成供新建会话复制的 Home 初始快照，并非针对工作文件的自动快照与回退）、无外部副作用补偿步骤，也无针对工具调用的重试去重幂等键（CreateRunRequest.idempotency_key 仅由 api 设为 message_id 用于运行请求提交层面，不用于跳过已执行工具调用）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/session_store.py",
+          "locator": "api/core/app/apps/agent_app/session_store.py (AgentAppWorkspaceStore.load_or_create)",
+          "lines": "L63-L80",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 会话绑定",
+          "note": "每个会话或构建草稿仅对应单个 AgentWorkspaceBinding，无分支机制。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/services/agent/composer_service.py",
+          "locator": "api/services/agent/composer_service.py",
+          "lines": "L1014-L1037",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Build 模式 Apply 操作",
+          "note": "Apply 时仅为新建会话生成 Home 快照并关联普通草稿，无任务中工作文件回退入口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_runner.py",
+          "locator": "api/core/app/apps/agent_app/app_runner.py (AgentAppRunner.run)",
+          "lines": "L688-L688",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "运行请求提交",
+          "note": "idempotency_key 仅设为 message_id 用于消息级运行请求，dify-agent 内部不据此对工具调用去重。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "deny",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "1) tool_category：用户可在 Agent 配置中添加/移除 Dify 工具、MCP 工具，或通过 enabled 开关停用 CLI 工具（内置 shell 工具不可移除）；2) file_path：管理员可通过 local-sandbox 环境配置 SHELLCTL_ENABLE_PATH_ISOLATION、SHELLCTL_LANDLOCK_RW_PATHS、SHELLCTL_LANDLOCK_RO_PATHS、SHELLCTL_LANDLOCK_RW_DEV_PATHS 调整 Landlock 路径允许范围；3) network_target：管理员可通过 SSRF_PROXY_ALLOW_PRIVATE_IPS 与 SSRF_PROXY_ALLOW_PRIVATE_DOMAINS 配置 agent_ssrf_proxy 允许访问的私网目标，其余私网默认拒绝、公网放行。无用户级或命令级允许/拒绝规则。默认效果：shell_run 在 local_sandbox 的工作区与 Home 目录内可直接改文件与运行命令且无需审批（allow）；Landlock 默认开启（SHELLCTL_ENABLE_PATH_ISOLATION=true），将可写目录限制在 Home 与 Cwd，写工作区外路径（如 /tmp、/opt）被内核直接拒绝且无审批通道（deny，且不挂载宿主机目录）；出站公网经 agent_ssrf_proxy 放行（allow，私网地址被拦）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/models/agent_config_entities.py",
+          "locator": "api/models/agent_config_entities.py (AgentCliToolConfig)",
+          "lines": "L306-L310",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Agent 工具配置",
+          "note": "可选 CLI 工具支持通过 enabled 开关控制是否启用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/envs/core-services/local-sandbox.env.example",
+          "locator": "docker/envs/core-services/local-sandbox.env.example",
+          "lines": "L5-L17",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 环境配置",
+          "note": "可配置 SHELLCTL_ENABLE_PATH_ISOLATION 及 Landlock RW/RO/DEV 路径列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent-runtime/internal/landlock/landlock_linux.go",
+          "locator": "dify-agent-runtime/internal/landlock/landlock_linux.go (buildRules)",
+          "lines": "L21-L48",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 默认路径隔离",
+          "note": "默认仅允许读写 Home 与 Cwd，写工作区外路径被 Landlock 拒绝。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/ssrf_proxy/squid-agent.conf.template",
+          "locator": "docker/ssrf_proxy/squid-agent.conf.template",
+          "lines": "L16-L22",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 网络出口代理",
+          "note": "默认拒绝私网地址并放行公网访问（http_access allow all）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/ssrf_proxy/docker-agent-entrypoint.sh",
+          "locator": "docker/ssrf_proxy/docker-agent-entrypoint.sh",
+          "lines": "L38-L40",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 网络出口代理配置",
+          "note": "支持通过 SSRF_PROXY_ALLOW_PRIVATE_IPS 与 SSRF_PROXY_ALLOW_PRIVATE_DOMAINS 配置允许的私网目标。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下没有任何动作会暂停等待审批：shell_run 等命令直接在 local_sandbox 执行，无逐条审批；在所选 Build 对话（debug_build）中，dify-agent config 写入同样直接生效，无逐项审批（前端 Apply/Discard 为事后保存或放弃整份构建草稿，而非执行前拦截）；agent_soul.human 尚在 RESERVED_AGENT_BACKEND_FEATURES 中，Agent backend 不执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py (Capability.get_toolset)",
+          "lines": "L222-L254",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent shell 工具",
+          "note": "直接向 shellctl 发送执行请求，无审批拦截。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/services/agent_config_service.py",
+          "locator": "api/services/agent_config_service.py (_require_writable)",
+          "lines": "L1102-L1116",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Build 模式配置写入",
+          "note": "debug_build 草稿下允许直接写入，无人工审批流程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/workflow/nodes/agent_v2/runtime_feature_manifest.py",
+          "locator": "api/core/workflow/nodes/agent_v2/runtime_feature_manifest.py (RESERVED_AGENT_BACKEND_FEATURES)",
+          "lines": "L23-L49",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "新 Agent 运行时特性清单",
+          "note": "human 特性尚未在 Agent backend 实现。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "os_isolation",
+        "container_policy"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "1) os_isolation：local_sandbox 里的 shellctl-runner 默认启用 Landlock V1 路径隔离（PathIsolationEnabled() 在未设置或为 true 时返回 true），将可写目录限制在 Agent 的 Home 与 Cwd，拒绝写入其他路径。2) container_policy：shell 命令在独立的 local_sandbox Docker 容器中运行，仅挂载命名卷 dify_agent_local_sandbox_home 与 dify_agent_local_sandbox_workspace（不挂载宿主机目录），通过内部网络及 agent_ssrf_proxy 控制出口（拒绝私网地址）。所选 Build 入口（debug_build）允许经 dify-agent config 写入配置，仅在另一模式（普通草稿/已发布快照）下由 agent_stub 返回 403 拒绝写入；dify-sandbox（runtime_sandbox）仅用于工作流代码节点，不用于新 Agent。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent-runtime/cmd/runner/main.go",
+          "locator": "dify-agent-runtime/cmd/runner/main.go (main, childMode)",
+          "lines": "L105-L113",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 命令执行器",
+          "note": "PathIsolationEnabled() 为真时向子进程传递 --landlock 参数。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent-runtime/internal/envvar/envvar.go",
+          "locator": "dify-agent-runtime/internal/envvar/envvar.go (PathIsolationEnabled)",
+          "lines": "L33-L40",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 命令执行器",
+          "note": "SHELLCTL_ENABLE_PATH_ISOLATION 未设置时默认返回 true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent-runtime/internal/landlock/landlock_linux.go",
+          "locator": "dify-agent-runtime/internal/landlock/landlock_linux.go (Restrict, buildRules)",
+          "lines": "L12-L48",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "local_sandbox 操作系统隔离",
+          "note": "调用 Landlock V1 RestrictPaths 限制可读写与只读目录。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/docker-compose.yaml",
+          "locator": "docker/docker-compose.yaml (services.local_sandbox)",
+          "lines": "L591-L614",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Docker Compose 默认部署",
+          "note": "local_sandbox 独立容器运行，仅挂载两个命名卷并经 agent_ssrf_proxy 出网。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/clients/agent_backend/request_builder.py",
+          "locator": "api/clients/agent_backend/request_builder.py (_BUILD_DRAFT_AGENT_SOUL_PROMPT)",
+          "lines": "L77-L86",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Build 模式系统提示",
+          "note": "Build 模式提示仅引导使用 dify-agent CLI 与完成配置，未声明仅靠提示落实的动作限制。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 逐项核对：1) 默认模式（Build 对话）：request_builder.py L77-86 无仅靠提示落实的限制，不可改项（模型、Dify 工具）未暴露 CLI 写接口（代码级不提供）；2) 其余可不改设置切换的内置模式：社区版编辑页仅提供 Build 对话，无 Preview 模式（page.tsx L21-55）；3) 默认内置子代理/角色：无（modules.py 无派生模块）；4) 限制性设置：Landlock（SHELLCTL_ENABLE_PATH_ISOLATION）与 agent_ssrf_proxy（SSRF_PROXY_ALLOW_PRIVATE_IPS）均有系统/容器级强制执行。故 prompt_only 记 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result",
+        "identity"
+      ],
+      "unknown_reason": null,
+      "value_note": "无专门审计账本，但默认持久化到 PostgreSQL 的 messages 与 message_agent_thoughts 表以及 session_snapshot 的 history 层可互相对上：每条 MessageAgentThought 挂在对应 message_id 下（关联用户 query），并记录思考过程（thought）、工具名与输入参数（tool、tool_input）、观察结果（observation）以及发起账户身份（created_by_role 与 created_by=user_id，Dify 社区版支持多账户登录）。默认无逐次审批，不计 approval。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_runner.py",
+          "locator": "api/core/app/apps/agent_app/app_runner.py (_create_thought, _update_thought)",
+          "lines": "L501-L578",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 消息与思考持久化",
+          "note": "同一 MessageAgentThought 行关联 message_id、thought、tool、tool_input、observation 与 created_by（user_id）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/history.py",
+          "locator": "dify-agent/src/dify_agent/layers/history.py (State, Capability.save_messages)",
+          "lines": "L17-L43",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认新 Agent 历史状态持久化",
+          "note": "按顺序保存用户请求、ThinkingPart、ToolCallPart（含 tool_call_id 与参数）和 ToolReturnPart（含对应 tool_call_id 与结果）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known_absent",
+      "value": "absent",
+      "unknown_reason": null,
+      "value_note": "所选入口（新建空白新 Agent 的 Build 对话）由 agent_backend 运行单个 pydantic-ai agent.run(...) 循环；modules.py 的 REGISTRY 中无子代理或委派模块，dify-agent CLI 仅用于读写配置/文件/技能。对话标题生成（单次 LLM 调用）与上下文压缩属于辅助调用（总则 R4）。工作流中串联多个 Agent 节点属于另一入口形态，不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/modules.py#L33-L51",
+          "locator": "dify-agent/src/dify_agent/runtime/modules.py: REGISTRY",
+          "lines": "L33-L51",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口（新 Agent Build 对话）默认注册模块",
+          "note": "agent_backend 模块注册表仅包含提示词、执行上下文、runtime、shell、config、history、llm、tools、core_tools、knowledge、knowledge_fs、output，无子代理或委派模块。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py#L378-L390",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py: AgentRunRunner.run",
+          "lines": "L378-L390",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口主执行循环",
+          "note": "单次运行仅执行单个 agent.run(...) 模型循环。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/self-host/use-dify/build/new-agent/overview",
+          "locator": "Two Ways to Use an Agent",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "新 Agent 独立运行与工作流运行区分",
+          "note": "文档说明独立运行的新 Agent 为单个对话应用，多 Agent 协作需在 Workflow 中通过 Agent 节点串联。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 dify-agent REGISTRY、runner.py 主循环、_agent_cli_help 命令行及新 Agent 官方文档，确认默认路径上无第二个代理。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": null
+      }
+    },
+    "F28": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "内置工具通过核心代码注册（internal_code），其中 shell_run/shell_wait/shell_input/shell_interrupt 默认注册给模型；Marketplace/本地插件工具与工作流转工具经 plugin_api 加入；HTTP MCP 服务器工具经 external_protocol_service 加入；另支持添加自定义 OpenAPI/Swagger REST 工具。新建空白 Agent 默认不挂载任何插件、工作流、自定义 API 或 MCP 工具。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py#L222-L254",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py: Toolset",
+          "lines": "L222-L254",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口默认工具",
+          "note": "默认在核心代码注册 shell_run、shell_wait、shell_input、shell_interrupt 工具给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/workflow/nodes/agent_v2/dify_tools_builder.py#L38-L157",
+          "locator": "api/core/workflow/nodes/agent_v2/dify_tools_builder.py",
+          "lines": "L38-L157",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口工具边界",
+          "note": "支持将 builtin、api、workflow、mcp 工具与 plugin 插件工具注入 agent_backend。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/self-host/use-dify/workspace/tools",
+          "locator": "Tool Types",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "同一发行版工具扩展文档",
+          "note": "文档说明支持内置工具、Marketplace 工具插件、Workflow 工具、Custom API 与 HTTP MCP 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/envs/core-services/api-worker.defaults#L184-L210",
+          "locator": "docker/envs/core-services/api-worker.defaults",
+          "lines": "L184-L210",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认安装插件配置",
+          "note": "MARKETPLACE_ENABLED 默认 true，NEW_USER_DEFAULT_PLUGIN_IDS 默认为空，新工作区无预装插件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对词表五项：internal_code 有（shell_* 与 builtin_tool/*）；plugin_api 有（plugin_daemon 插件与 Workflow 转工具）；external_protocol_service 有（HTTP MCP 客户端）；user_script 无（simple_code 为内置工具，shell_run 为通用命令，不扫描用户脚本目录逐个注册具名工具）；embedder_declared 无（Service API 与 MCP 服务端不支持调用方在会话中声明回调工具）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "skill_directory"
+      ],
+      "unknown_reason": null,
+      "value_note": "所选入口支持为 Agent 添加工作区技能库或上传 .zip/.skill 内嵌技能（含 SKILL.md），技能存放在产品数据库/存储中而非工作区本地目录；dify-agent 在系统指令中注入技能清单，模型按需通过 dify-agent config skills pull 拉取（提示中 / 提及的技能会在启动时预拉取）。技能附带脚本由模型经 shell_run 自行执行，不进 executable_items。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/self-host/use-dify/build/new-agent/build#skills",
+          "locator": "Skills",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口技能配置",
+          "note": "文档说明可从工作区技能库添加技能或上传含 SKILL.md 的 .zip/.skill 技能包。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/config/layer.py#L48-L175",
+          "locator": "dify-agent/src/dify_agent/layers/config/layer.py: Capability",
+          "lines": "L48-L175",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口技能发现与拉取",
+          "note": "向模型提供当前配置清单（含技能列表）与 dify-agent config skills pull 命令，并在首轮自动拉取提示词中提及的技能。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对五项：project_rules 无（dify-agent 不自动读取工作区 AGENTS.md 类文件，也不提供跨所有 Agent 会话自动装载的全局规则设置；单个 Agent 的 System Prompt 属于该 Agent 自身配置）；skill_directory 有；role_template 无（不在会话内按名切换或向子代理分派角色模板）；workflow_definition 无（工作流为另一应用形态）；prompt_template 无（提示词编辑器中的 / 用于插入技能/文件/工具引用，非对话斜杠命令提示模板）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "tool_before_after",
+        "end"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版中，API 扩展（api-extension）的 app.moderation.input 与 app.moderation.output 可在输入与输出阶段阻断或改写内容；Service API 流式接口（POST /v1/chat-messages、POST /v1/workflows/run）推送 node_started/node_finished、agent_thought、message_end、workflow_finished 等类型化事件（message/agent_message/text_chunk/reasoning_chunk 等增量文本块不计为 model_call）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/self-host/use-dify/workspace/api-extension/moderation-api-extension",
+          "locator": "Extension Points (app.moderation.input / app.moderation.output)",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "同一发行版 API 扩展点",
+          "note": "文档说明自定义审核端点可在输入与输出阶段返回 direct_output 阻断或 overridden 改写内容。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_generator.py#L360-L405",
+          "locator": "api/core/app/apps/agent_app/app_generator.py: _run_input_guards",
+          "lines": "L360-L405",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "新 Agent 输入审核实现",
+          "note": "在调用 agent_backend 前执行 InputModeration，可阻断或覆盖 query。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/task_pipeline/based_generate_task_pipeline.py#L110-L145",
+          "locator": "api/core/app/task_pipeline/based_generate_task_pipeline.py: OutputModeration",
+          "lines": "L110-L145",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "输出审核实现",
+          "note": "任务生成管线初始化并在完成时调用 OutputModeration 审核或替换输出。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/api-reference/workflow-runs/run-workflow",
+          "locator": "Streaming Mode Events",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Service API 类型化事件流",
+          "note": "文档列出 workflow_started、node_started、node_finished、workflow_finished 等 SSE 事件类型；对话接口另含 agent_thought 与 message_end。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对七项事件点：input（app.moderation.input）、tool_before_after（SSE node_started/node_finished 与 agent_thought，仅观察）、end（app.moderation.output 与 SSE message_end/workflow_finished）；model_call、save、context_compaction、session_start 在官方扩展点与 Service API 事件流中均无对应干预或阶段起止事件。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [],
+        "observe_only": [
+          "tool_before_after"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "public_protocol",
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版提供官方有文档的 Service API（/v1/chat-messages、/v1/workflows/run 等，含官方 SDK 与 difyctl HTTP 客户端包装）以及将应用暴露为 MCP Server 的公共协议服务端（POST /mcp/server/<server_code>/mcp）。新 Agent 初始 enable_api 为 False 且 MCP Server 默认关闭，均需发布或开启并生成凭证后方可使用；二者均内置于默认 Compose 发行版，无需另装官方包。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/self-host/use-dify/publish/publish-mcp",
+          "locator": "Configure Your Dify App as an MCP Server",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "MCP Server 公共协议服务端",
+          "note": "文档说明可在应用 Access Point 开启 MCP Server 开关以暴露 MCP 服务端点（默认关闭）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/controllers/mcp/mcp.py#L63-L95",
+          "locator": "api/controllers/mcp/mcp.py: MCPAppApi",
+          "lines": "L63-L95",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "MCP Server 路由实现",
+          "note": "提供 /mcp/server/<server_code>/mcp JSON-RPC 服务端点。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/services/agent/composer_service.py#L779-L794",
+          "locator": "api/services/agent/composer_service.py",
+          "lines": "L779-L794",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "新 Agent Service API 默认状态",
+          "note": "新 Agent 创建时 enable_api 为 False，首次发布后才开启，且需另建应用 API Key。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/api-reference/chat-messages/send-chat-message",
+          "locator": "Send Chat Message",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Service API 官方文档",
+          "note": "提供有文档的 HTTP Service API 供外部程序提交对话任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "dify-agent 为内部后端服务，不作公开嵌入式库；sdks/nodejs-client、sdks/php-client 与 difyctl 均为 HTTP 客户端包装，按其背后的 service_api 计入。无运行核心循环的 CLI 子进程或宿主扩展接口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版支持网页控制台用户交互（user_interaction）、Service API 与 MCP Server（api），以及 Workflow 中的定时触发器 Schedule Trigger（schedule）和集成/Webhook 触发器 Integration Trigger/Webhook Trigger（external_event）。所选的新 Agent Build 对话入口仅直接开放 user_interaction。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/web/features/agent-v2/agent-detail/configure/components/preview/build-chat.tsx#L67-L84",
+          "locator": "web/features/agent-v2/agent-detail/configure/components/preview/build-chat.tsx: AgentBuildChat",
+          "lines": "L67-L84",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口默认用户交互",
+          "note": "新 Agent 编辑页默认提供 Build 对话界面供用户直接交互。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/self-host/use-dify/nodes/trigger/overview",
+          "locator": "Trigger Types",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "同一发行版定时与外部事件触发",
+          "note": "文档说明同一发行版提供 Schedule Trigger（定时）、Integration Trigger（第三方事件订阅）与 Webhook Trigger（外部 HTTP 回调），仅用于 Workflow 应用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按总则 R5 记同一发行版全部官方有文档触发来源；via_default_entry 仅含 user_interaction（与 F32 via_default_entry 为空一致）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "local_service",
+      "unknown_reason": null,
+      "value_note": "容器运行时托管：Docker Compose 编排文件中 api、worker、agent_backend、local_sandbox 等核心服务均配置 restart: always，由容器运行时负责重启。用户提交消息后由 api 启动后台工作线程调用 agent_backend，关闭浏览器标签页仅断开 SSE 监听，AppExecutionCoordinator.listener_closed 明确保持执行继续直至完成。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/docker/docker-compose.yaml#L589-L632",
+          "locator": "docker/docker-compose.yaml: local_sandbox / agent_backend",
+          "lines": "L589-L632",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Docker Compose 服务重启策略",
+          "note": "local_sandbox、agent_backend（及 api、worker）均配置 restart: always，由容器运行时托管重启。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/agent_app/app_generator.py#L197-L212",
+          "locator": "api/core/app/apps/agent_app/app_generator.py: AgentAppGenerator.generate",
+          "lines": "L197-L212",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口后台线程执行",
+          "note": "在独立工作线程中运行 _generate_worker 并通过队列推送事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/api/core/app/apps/execution_coordinator.py#L170-L179",
+          "locator": "api/core/app/apps/execution_coordinator.py: AppExecutionCoordinator.listener_closed",
+          "lines": "L170-L179",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "退出界面（关闭浏览器监听）后的行为",
+          "note": "响应监听断开时仅记录日志，不中止正在进行的执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "所选入口在任务运行中（isResponding）前端拒绝新消息提交并提示等待回复（interactive_queue 为 none）；api 以进程内工作线程驱动，agent_backend 的 RunScheduler 明确为进程内调度（intentionally process-local），无持久化任务队列，进程崩溃后正在运行的任务丢失且不会自动恢复执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/web/app/components/base/chat/chat/chat-input-area/index.tsx#L144-L152",
+          "locator": "web/app/components/base/chat/chat/chat-input-area/index.tsx: handleSend",
+          "lines": "L144-L152",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口前端输入排队",
+          "note": "isResponding 为真时阻止发送新消息并弹出 waitForResponse 提示，不排队。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/run_scheduler.py#L1-L14",
+          "locator": "dify-agent/src/dify_agent/runtime/run_scheduler.py",
+          "lines": "L1-L14",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "agent_backend 运行调度器",
+          "note": "文档字符串明确说明调度器为进程内（process-local），无 Redis 任务队列，进程崩溃后活跃运行丢失。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "none"
+      }
+    },
+    "F36": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "所选入口（新 Agent Build 对话）无逐条命令审批或阻塞提问工具（shell_* 直接在沙箱执行，到达 500 步或 3600 秒上限直接以 UsageLimitExceeded 结束；含 Human Input 节点的工作流工具不可用于 Agent）；前端无桌面通知、提示音或按任务状态改写浏览器标签页标题；Build 模式下模型修改配置后留待用户 Apply/Discard 属于已完成的产出而非持久待办；无框架定义的结构化人类交接对象。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/layers/shell/layer.py#L222-L254",
+          "locator": "dify-agent/src/dify_agent/layers/shell/layer.py",
+          "lines": "L222-L254",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "所选入口命令执行无审批",
+          "note": "shell 工具直接在 local_sandbox 中执行，无逐条命令审批或阻塞提问。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/langgenius/dify/blob/8e689e868b63b6dd2b449d0eb568ca5cc7127759/dify-agent/src/dify_agent/runtime/runner.py#L381-L402",
+          "locator": "dify-agent/src/dify_agent/runtime/runner.py: AgentRunRunner.run",
+          "lines": "L381-L402",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "超限处理",
+          "note": "超过 500 次请求或 3600 秒超时直接抛出 UsageLimitExceeded，不停下问人。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.dify.ai/en/self-host/use-dify/workspace/tools",
+          "locator": "Tool Types",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工作流工具限制",
+          "note": "文档说明含 Human Input 节点的工作流工具不能给 Agent 使用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 dify-agent 工具表、runner.py 超限处理及 web/features/agent-v2 与 chat-input-area 前端代码（无 Notification API、无状态性 document.title 变更、无持久待办或结构化交接单）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": null
+      }
+    }
+  }
+}

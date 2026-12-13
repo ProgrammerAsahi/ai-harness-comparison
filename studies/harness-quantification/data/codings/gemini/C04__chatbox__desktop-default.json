@@ -1,0 +1,1255 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "C04__chatbox__desktop-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "桌面默认对话入口（Chat Mode，agentMode 默认为 'auto'）由 GenerationService.orchestrate 调用 model.chatStream，经 AI SDK streamText 驱动多步工具调用循环（Chat Mode 下可默认注册 save_memory/delete_memory 等工具）。可选：首次消息命中模式建议卡片并由用户点击接受，或在模式面板手动切至工作模式（agentMode='on'），仍属 model_loop。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/GenerationService.ts#L953-L959",
+          "locator": "GenerationService.orchestrateExistingSession",
+          "lines": "L953-L959",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "主执行链装配工具并调用 model.chatStream 运行生成循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/models/abstract-ai-sdk.ts#L370-L378",
+          "locator": "AbstractAISDKModel.chatStream",
+          "lines": "L370-L378",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "通过 AI SDK streamText 持续执行模型调用与工具结果回传循环，直到满足 stopWhen。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/session/mode-policy.ts#L44-L54",
+          "locator": "resolveSessionMode",
+          "lines": "L44-L54",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "agentMode 为 'auto' 或 'off' 时均为 Chat Mode，'on' 为 Work Mode。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单（命令表与官方模式列表）：源码 src/main/main.ts 仅处理 chatbox:// 协议唤醒与安装参数，无 CLI 子命令或内置斜杠命令表；官方文档（docs-pages.txt）与 mode-policy.ts 中仅包含 Chat Mode（默认）与 Work Mode（agentMode='on'，同样运行 GenerationService + streamText 的 model_loop），均不构成不同于主取值 model_loop 的其他控制方式，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "默认对话的系统提示（buildModelSystemPrompt）、默认工具清单（tools-builder.ts 在 Chat Mode 仅按条件注册记忆、上传文件只读、知识库与联网工具）及模式策略（mode-policy.ts）均不包含要求先写计划的提示、计划/待办工具或计划模式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/packages/model-calls/message-utils.ts#L45-L55",
+          "locator": "buildModelSystemPrompt",
+          "lines": "L45-L55",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "默认对话系统提示仅注入附加信息与 Runtime 元数据，无先规划约束。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L344-L362",
+          "locator": "buildToolsForSession",
+          "lines": "L344-L362",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "Chat Mode 不注册计划或待办工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已按 absent_rule 核对默认系统提示、工具注册表与内置模式列表，均无独立计划机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型不再请求工具并给出最终回复时结束本轮（model_end_signal）；默认 pauseOnToolCallLimit 为 true，连续工具调用达到 MAX_TOOL_CALLS_BEFORE_CONFIRMATION（25）后抛出 ToolCallLimitPausedError 并停在 tool-call-paused 状态等待用户确认（budget）；用户可通过 AbortController 触发中断并持久化 finishReason='canceled'（user_interrupt）。另注：agentMode='auto' 首条消息命中模式建议分类器时会注入建议卡片并暂停生成（finishReason='agent-mode-suggested'）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/GenerationService.ts#L1123-L1160",
+          "locator": "GenerationService.orchestrateExistingSession",
+          "lines": "L1123-L1160",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "正常完成持久化 finishReason，命中 ToolCallLimitPausedError 则持久化为 tool-call-paused 并置为 paused 阶段。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/utils/tool-call-limit-pause.ts#L8-L32",
+          "locator": "shouldPauseOnToolCallLimit",
+          "lines": "L8-L32",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "默认在连续 25 次工具调用后暂停等待用户确认。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/GenerationService.ts#L987-L1107",
+          "locator": "GenerationService.orchestrateExistingSession",
+          "lines": "L987-L1107",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "controller.signal 中止信号在流式循环中竞争退出并持久化 canceled 状态。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "HTTP 429/5xx 与网络错误由 createRetryableChatModel 自动退避重试最多 5 次（call_retry）；畸形 JSON 工具调用参数在执行前由 repairToolCallJson 自动剥离代码围栏、去尾逗号并修补解析（framework_input_repair）；工具执行错误作为结果交回模型继续推理（model_self_repair）；工具调用后发生 API 错误时，界面提供专门的从上次工具调用继续重试入口 retryFromLastToolCallAfterApiError（appendToMessage: true），从断点带原有历史恢复（escalate_to_human）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/models/retryable-chat-model.ts#L139-L160",
+          "locator": "createRetryableChatModel",
+          "lines": "L139-L160",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "对可重试状态码与网络错误按指数退避自动重试，最多 MAX_ATTEMPTS=5 次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/models/tool-call-json-repair.ts#L34-L56",
+          "locator": "repairToolCallJson",
+          "lines": "L34-L56",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "通过 experimental_repairToolCall 在校验前自动修复畸形工具参数 JSON。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/memory/memory-tools.ts#L38-L45",
+          "locator": "buildAgentMemoryTools",
+          "lines": "L38-L45",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "工具失败返回 { error } 给模型循环以供自修。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/GenerationService.ts#L1538-L1632",
+          "locator": "GenerationService.retryFromLastToolCallAfterApiErrorUnlocked",
+          "lines": "L1538-L1632",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "工具调用后发生 API 错误时，用户点选错误处专门重试入口可从最后一个工具调用处带历史续跑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "桌面端界面与执行核心（CurrentGenerationService、GenerationService、prepareAgentGenerationHarness 与 AbstractAISDKModel.chatStream）均运行在 Electron 渲染进程同一进程内，前端直接调用核心方法。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/adapters/CurrentGenerationService.ts#L1-L105",
+          "locator": "CurrentGenerationService",
+          "lines": "L1-L105",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "渲染进程直接实例化并调用 GenerationService 与模型流式接口。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process"
+      ],
+      "unknown_reason": null,
+      "value_note": "Chat Mode 默认仅可加载 save_memory/delete_memory（及条件加载上传文件只读 read_file/search_file_content、knowledge_base、web_search/parse_link），其工具 execute 代码均在执行核心所在的渲染进程内直接运行。可选：切换至工作模式（agentMode='on'）后才会注册在沙箱/宿主子进程执行的 run_command、code_execution 与 user_exec。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L344-L362",
+          "locator": "buildToolsForSession",
+          "lines": "L344-L362",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "Chat Mode 下不启用命令执行、沙箱代码执行或 MCP stdio 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/memory/memory-tools.ts#L38-L45",
+          "locator": "buildAgentMemoryTools",
+          "lines": "L38-L45",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "记忆工具在核心所在进程内直接调用内存/存储端口执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "会话消息历史与运行状态由执行核心（GenerationService 通过 GenerationSessionPort 对接 rendererApplication.sessions / CurrentSessionRepository）直接读写和持久化，恢复与生成时均由核心从仓储读回权威副本。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/adapters/CurrentGenerationService.ts#L80-L105",
+          "locator": "sessions (GenerationSessionPort)",
+          "lines": "L80-L105",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "GenerationService 通过 GenerationSessionPort 直接读写会话上下文、流式检查点与消息记录。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/app/renderer-application.ts#L23-L28",
+          "locator": "sessionRepository",
+          "lines": "L23-L28",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "CurrentSessionRepository 作为单一会话行仓储持有并持久化全部会话消息与状态。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个会话分配独立的 UUID（session.id），消息历史、会话设置及 sessionPromptContextSnapshot 按 sessionId 隔离存储与读取；Chat Mode 默认不分配独立进程、专用工作目录、文件系统视图或容器。可选：工作模式下代码执行沙箱使用 os.tmpdir()/chatbox-sandbox/<sessionId>。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/app/renderer-application.ts#L51-L56",
+          "locator": "common.session",
+          "lines": "L51-L56",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "通过 uuidv4 为每个会话分配独立 sessionId。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/types/session.ts#L469",
+          "locator": "SessionSettingsSchema",
+          "lines": "L469",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "sessionPromptContextSnapshot 等会话状态随各会话独立持久化。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "核心内置多套提供方协议适配器（OpenAI Chat/Responses、Claude、Gemini、DeepSeek、Bedrock、Ollama 等），在核心内通过 convertToModelMessages 与各模型类将统一内部消息转换为对应厂商接口格式。当前钉住环境配置 OpenAI（api.openai.com）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/providers/builtin-registration.ts#L8-L9",
+          "locator": "builtin-registration.ts",
+          "lines": "L8-L9",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "模型接入",
+          "note": "注册表内建 OpenAI、OpenAI Responses、Gemini、Claude、DeepSeek 等多种协议提供方。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/packages/model-calls/message-utils.ts#L20-L26",
+          "locator": "convertToModelMessages",
+          "lines": "L20-L26",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "模型接入",
+          "note": "在核心内将内部 Message[] 转换为 AI SDK ModelMessage[]。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured"
+      ],
+      "unknown_reason": null,
+      "value_note": "经 AI SDK streamText 的 tools 参数以模型原生结构化工具调用发出；若参数 JSON 畸形，执行前由 repairToolCallJson 修复，工具异常则作为结果回传模型。可选：切换至工作模式（agentMode='on'）后开放 MCP 工具协议转换（protocol_translation）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/models/abstract-ai-sdk.ts#L370-L378",
+          "locator": "AbstractAISDKModel.chatStream",
+          "lines": "L370-L378",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "使用 AI SDK 原生结构化 tools 字段与 experimental_repairToolCall。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L437-L442",
+          "locator": "buildToolsForSession",
+          "lines": "L437-L442",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "MCP 工具仅在 includeAgentTools（agentMode='on'）时注册，Chat Mode 不开放。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链全程使用用户在模型选择器选定的会话模型（无默认内置模型，无子代理或按角色/请求/失败回退换型号机制）。auxiliary_models：本地默认配置下 threadNamingModel 与 ocrModel 均未设置，标题生成、首轮模式建议分类器（shouldSuggestAgentMode）与本地上下文压缩摘要均回退使用会话模型（无许可证与 ocrModel 时遇到未 OCR 图片直接报错不调模型；Chat Mode 无生成类工具）。注：summary-generator.ts#L71-L79 会优先读取 /api/remote_config 下发的 fastModel（型号由服务端决定），快照外服务端是否下发该字段未核实。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/sessionHelpers.ts#L988-L996",
+          "locator": "initEmptyChatSession",
+          "lines": "L988-L996",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "新会话从用户选定的会话 provider/modelId 运行，无多模型角色分配。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/packages/context-management/summary-generator.ts#L68-L101",
+          "locator": "buildModelSettings",
+          "lines": "L68-L101",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "辅助模型调用",
+          "note": "压缩摘要优先取 remoteConfig.fastModel，其次 threadNamingModel（默认未设），否则用会话模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/GenerationService.ts#L680-L695",
+          "locator": "GenerationService.orchestrateExistingSession",
+          "lines": "L680-L695",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "辅助模型调用",
+          "note": "首轮模式建议分类器优先取 threadNamingModel（默认未设），否则用会话模型。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：1) 标题生成：naming.ts 用 threadNamingModel（默认未设）回退会话模型；2) 上下文压缩或摘要：summary-generator.ts 优先 remoteConfig.fastModel（服务端是否下发未核实），否则 threadNamingModel 回退会话模型；3) 动作审核分类：shouldSuggestAgentMode 用 threadNamingModel 回退会话模型（命令安全评估仅工作模式有）；4) 联网搜索与网页抓取：调搜索接口，不单独调模型；5) 媒体理解：ocr-helper.ts 在无 ocrModel 且无许可证时直接报错不发请求；6) 生成类工具：Chat Mode 无。因 remoteConfig.fastModel 服务端值未知，汇总性取值 confidence 记 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "call_count"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认 pauseOnToolCallLimit 为 true，连续工具调用达到 MAX_TOOL_CALLS_BEFORE_CONFIRMATION（25）次时抛出 ToolCallLimitPausedError 并暂停等待用户确认继续或停止（call_count，属 hard_stop）。单次输出上限 maxTokens 默认未设置，且 finishReason==='length' 时仅在界面提示用户可在设置中调整，无自动续写或继续按钮，故不计 output_limit。可选：可在会话设置配置 maxTokens 限制单次输出，或关闭 pauseOnToolCallLimit。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/utils/tool-call-limit-pause.ts#L8-L32",
+          "locator": "MAX_TOOL_CALLS_BEFORE_CONFIRMATION / shouldPauseOnToolCallLimit",
+          "lines": "L8-L32",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "默认在连续 25 次工具调用后触发暂停确认。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/generation-flow.ts#L262-L297",
+          "locator": "withToolCallLimitPause",
+          "lines": "L262-L297",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "达到阈值后抛出 ToolCallLimitPausedError 停止后续工具执行，等待用户确认。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/components/chat/Message.tsx#L1093-L1105",
+          "locator": "Message (finishReason === 'length' 提示)",
+          "lines": "L1093-L1105",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话入口",
+          "note": "输出截断时仅提示前往设置调整 Max Output Tokens，无自动续写或继续按钮。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每次构造主模型请求时，readRowContextSource/selectMessagesBeforeTarget 取出当前线程的消息序列，经 selectContextEntries（src/shared/context/builder.ts）按最新适用 compactionPoint 划定起点（一刀切：boundaryMessageId 之前的内容整体替换为 summaryMessage，之后的消息原样保留），再经 injectAttachments 与 prepareModelMessages 转为 AI SDK ModelMessage[]；多步工具调用中 MidRunCompactionController.prepareStep 亦只做前缀摘要替换。isSummary、isForkMarker、generating、error 等均为消息元数据或资格标志，不作逐类筛选控制条目，因此 value 与 layers 均为 sequential_messages。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/context/builder.ts#L15-L104",
+          "locator": "src/shared/context/builder.ts：buildContext / selectContextEntries / applyCompaction",
+          "lines": "L15-L104",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "直接取消息列表，按最新适用 compactionPoint 定位起点并整段替换为摘要，再注入附件与投影，无逐类解释删留控制条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/session/row-context.ts#L141-L160",
+          "locator": "packages/chatbox-core/src/application/session/row-context.ts：readRowContextSource",
+          "lines": "L141-L160",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "从行存储读取当前分支消息链并调用 selectContextEntries 与 findLatestApplicableCompactionPoint。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/agent-harness.ts#L273-L280",
+          "locator": "src/renderer/stores/session/agent-harness.ts：buildContext 调用",
+          "lines": "L273-L280",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "桌面渲染进程在每次生成前调用 buildContext 构造请求消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认启用自动摘要压缩（autoCompaction=true，compactionThreshold=0.75），发送前经 runCompactionWithUIState、多步运行中经 MidRunCompactionController.prepareStep 调用模型生成摘要替换旧前缀。截断方面，当用户附带大文件或链接且所选模型支持 read-file 能力时，injectAttachments 将超过 500 行的内联附件截断为前 100 行预览（getAttachmentContentMode / PREVIEW_LINES=100），read_file / search_file_content 对超长单行截断，tool-flatten 对回退工具参数与结果做字符截断；另代码有 maxContextMessageCount 分块丢弃旧消息（applyMessageLimit），但默认值为 MAX_SAFE_INTEGER。因默认模型未在环境前提中钉住，附件截断与工具触发依赖模型能力，置信度记 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/domain/settings/settings-defaults.ts#L53-L54",
+          "locator": "packages/chatbox-core/src/domain/settings/settings-defaults.ts：autoCompaction 与 compactionThreshold 默认值",
+          "lines": "L53-L54",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认全局设置",
+          "note": "autoCompaction 默认 true，compactionThreshold 默认 0.75。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/MidRunCompactionController.ts#L67-L106",
+          "locator": "packages/chatbox-core/src/generation/MidRunCompactionController.ts：prepareStep",
+          "lines": "L67-L106",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "多步生成中估算 token 超阈值时调用压缩摘要并重写模型消息前缀。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/context/attachments.ts#L16-L41",
+          "locator": "src/shared/context/attachments.ts：PREVIEW_LINES 与 getAttachmentContentMode",
+          "lines": "L16-L41",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "模型支持 read-file 且上传文件/链接超过 MAX_UPLOADED_FILE_LINES（500 行）时截断为前 100 行预览（L288-L303）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可在消息中附带文件或链接，由 injectAttachments 读入上下文（user_specified）；当消息含附件/链接且所选模型支持 read-file 能力时，聊天模式注册 read_file 与 search_file_content 工具，后者支持对已上传内容做字面文本或正则检索（keyword）。因默认模型未在环境前提中钉住，search_file_content 注册取决于模型能力，置信度记 medium。可选：会话附件语义检索（query_session_attachment）需先配置 defaultEmbeddingModel 或 Chatbox AI 许可证；知识库工具（knowledge_base）需先配置嵌入模型创建并链接知识库。web_search / parse_link 默认关闭且不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L355-L359",
+          "locator": "src/renderer/stores/session/tools-builder.ts：needFileToolSet 与 knowledgeBase 条件",
+          "lines": "L355-L359",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "用户附带文件/链接且模型支持 read-file 时注册文件工具集；knowledge_base 需会话已链接知识库。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/packages/model-calls/toolsets/file.ts#L160-L218",
+          "locator": "src/renderer/packages/model-calls/toolsets/file.ts：read_file 与 search_file_content",
+          "lines": "L160-L218",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "search_file_content 对已上传文件/链接内容执行字面或正则检索。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/sessionHelpers.ts#L314-L351",
+          "locator": "src/renderer/stores/sessionHelpers.ts：canUseSessionAttachmentRag",
+          "lines": "L314-L351",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（自有密钥、无许可证）",
+          "note": "无 defaultEmbeddingModel 且无 Chatbox AI 许可证时会话附件不入向量检索库，默认不注册语义检索工具。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "structured_records"
+      ],
+      "unknown_reason": null,
+      "value_note": "memoryEnabled 默认开启（!== false），模型支持 agent 工具能力时，聊天模式注册 save_memory 与 delete_memory（tools-builder.ts#L636-L650）。每条记忆作为带独立 id 与时间戳的 MemoryEntry 存在 agent-memories 存储中，可通过工具按条增删，并在新会话开始时通过 SessionPromptContextSnapshot 注入系统提示，符合 structured_records。因默认模型未在环境前提中钉住，工具是否注册取决于 model.isSupportToolUse('agent')，置信度记 medium。Soul（agent-soul）存在应用存储且仅工作模式注入系统提示；工作区 AGENTS.md 仅工作模式授权目录后读取；本机记忆导入扫描须打开记忆设置页确认；均不计 user_maintained_files。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L636-L650",
+          "locator": "src/renderer/stores/session/tools-builder.ts：记忆工具注册",
+          "lines": "L636-L650",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "memoryEnabled 默认开启且独立于工作模式，模型支持 agent 工具能力时注册记忆工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/memory/memory-tools.ts#L16-L109",
+          "locator": "packages/chatbox-core/src/application/memory/memory-tools.ts：save_memory 与 delete_memory",
+          "lines": "L16-L109",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "按独立条目 id 写入与删除持久记忆，写入对后续新会话生效。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/memory/MemoryService.ts#L23-L25",
+          "locator": "packages/chatbox-core/src/application/memory/MemoryService.ts：AGENT_MEMORIES_STORAGE_KEY",
+          "lines": "L23-L25",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认存储",
+          "note": "记忆条目数组（MemoryEntrySchema）持久化在 agent-memories 键下。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "会话持久化在 SQLite（chatbox-messagesSQLite.db 的 session_threads 与 session_messages 表）中：session_messages 存每条消息 JSON，同时 session_threads 单独存有 compaction_points_json（CompactionPoint[]，含 boundaryMessageId 与 summaryMessageId），回放与构造上下文时据它决定从哪条消息起取并用摘要替换前缀，按范围规则属控制条目，故消息存储层记 event_log。用户上传的文件、链接内容与图片另存为 blob 并仅在消息里保留 storageKey 引用，计 external_reference。session_prompt_context_snapshot_json、session_meta 与 config-backup-*.json 均不计 state_snapshot。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/persistence/capacitor-compatible-schema.ts#L66-L100",
+          "locator": "packages/chatbox-core/src/persistence/capacitor-compatible-schema.ts：session_threads 与 session_messages 表结构",
+          "lines": "L66-L100",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面持久化存储",
+          "note": "session_messages 存消息行，session_threads 单独存 compaction_points_json 供回放截取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/messages.ts#L421-L432",
+          "locator": "src/renderer/stores/session/messages.ts：附件 storageKey 引用",
+          "lines": "L421-L432",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "上传文件与链接内容独立存入 blob 存储，消息对象中仅保存 storageKey 引用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "进程退出或重启后，用户可从会话列表重新打开历史会话；读取 session_threads 与 session_messages 后经 buildContext（selectContextMessages）重建消息上下文，再由用户发送下一条消息或重新生成发起新一次模型调用。未完成的消息（generating: true）在构造上下文时被 isContextEligibleMessage 过滤，不会从步间检查点自动接续未完成的工具调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/session/row-context.ts#L141-L160",
+          "locator": "packages/chatbox-core/src/application/session/row-context.ts：readRowContextSource",
+          "lines": "L141-L160",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "重新打开或继续会话时从持久化行存储读取祖先消息链与压缩点重建上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/context/message-eligibility.ts#L11-L13",
+          "locator": "src/shared/context/message-eligibility.ts：isContextEligibleMessage",
+          "lines": "L11-L13",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "仅已完成的非分叉标记消息进入上下文，中断时未完成的 generating 消息不续跑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复或重新打开会话时，自动带回历史消息、系统消息与压缩摘要（conversation）；已完成的工具调用及其结果保存在消息的 contentParts（MessageToolCallPartSchema，含 toolCallId、toolName、args、result）中，随消息历史一并回到上下文（若新选模型不支持工具则由 flattenToolCallPartsToText 扁平化为文本）。因默认模型未钉住，默认路径上是否有工具结果依赖模型能力（如 save_memory 需 agent 能力，read_file 需 read-file 能力），置信度记 medium。无内置任务计划、无工作区文件还原、无子代理关联；会话设置与 prompt 快照等控制状态不单列取值。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/types/session.ts#L226-L245",
+          "locator": "src/shared/types/session.ts：MessageToolCallPartSchema",
+          "lines": "L226-L245",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "工具调用参数与结果持久化在消息的 contentParts 中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/context/builder.ts#L15-L24",
+          "locator": "src/shared/context/builder.ts：buildContext",
+          "lines": "L15-L24",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "从持久化消息重建上下文时保留对话历史、摘要及工具调用结果分片。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "支持在历史消息处创建分支、编辑重发并切换分支（ForkService 的 fork-create / fork-switch / fork-save-resend，以及 saveAndResendMessage），原分支保留在消息树（parent_message_id / active_child_id / branch_id）中可随时切回（session_branch）。聊天模式无工作区文件快照（config-backup-*.json 仅备份设置）；无外部副作用补偿；重试或重新生成新建消息编号重跑，不按幂等标识跳过已执行的工具调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/session/ForkService.ts#L17-L63",
+          "locator": "packages/chatbox-core/src/application/session/ForkService.ts：ForkService",
+          "lines": "L17-L63",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "支持创建消息分叉、在分叉间切换及编辑重发，原分支保留。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/chat/save-and-resend.ts#L28-L85",
+          "locator": "packages/chatbox-core/src/application/chat/save-and-resend.ts：saveAndResendMessage",
+          "lines": "L28-L85",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "编辑旧消息后以 fork-save-resend 持久化新分支并触发重新生成。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "default_edit": "unavailable",
+        "default_command": "unavailable",
+        "default_outside_write": "unavailable",
+        "default_network": "unavailable"
+      },
+      "unknown_reason": null,
+      "value_note": "所选桌面默认对话入口（Chat Mode）无权限规则系统，也不注册任何文件编辑、shell 命令执行或工作区外写入工具（run_command / code_execution / user_exec / write_file / edit_file / MCP / 内置浏览器等均仅在 agentMode='on' 的工作模式注册），四个默认动作效果均为 unavailable。可选/另一入口：工作模式（agentMode='on'）提供命令审批档位（smart / always_ask / full_access）与授权目录设置。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L344-L345",
+          "locator": "src/renderer/stores/session/tools-builder.ts：includeAgentTools 门控",
+          "lines": "L344-L345",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "仅 agentMode==='on' 且模型支持 agent 时才注册文件、命令、沙箱等工作模式工具；聊天模式无此类工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/session/mode-policy.ts#L44-L54",
+          "locator": "packages/chatbox-core/src/session/mode-policy.ts：resolveSessionMode",
+          "lines": "L44-L54",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "默认 agentMode='auto' 与 'off' 均属 Chat Mode，不开放工作模式工具与权限规则。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "所选桌面默认对话入口（Chat Mode）无任何逐次权限审批：可加载的记忆工具（save_memory / delete_memory）与上传文件只读工具（read_file / search_file_content）均直接执行，不暂停等用户或自动审核器放行。pauseOnToolCallLimit（默认 true）属工具步数到限暂停，不计审批；首轮模式建议卡片属提示用户切换至另一入口（工作模式），不计本入口审批。可选/另一入口：工作模式（agentMode='on'）下有命令审批（user_exec_approval / command_escalation_approval）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L344-L345",
+          "locator": "src/renderer/stores/session/tools-builder.ts：includeAgentTools 门控",
+          "lines": "L344-L345",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "聊天模式不注册命令或文件修改工具，无动作审批拦截点。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/memory/memory-tools.ts#L38-L43",
+          "locator": "packages/chatbox-core/src/application/memory/memory-tools.ts：save_memory execute",
+          "lines": "L38-L43",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "记忆工具直接执行并返回结果，不经审批暂停。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "所选桌面默认对话入口（Chat Mode）不开放命令执行、任意本地文件读写或沙箱执行（agent-harness.ts#L259 仅在 effectiveAgentMode!=='off' 即工作模式启动沙箱），也不存在无代码支撑的只读/禁止提示限制（prompt_only=absent）。read_file / search_file_content 仅按 storageKey 查找用户上传的附件对象，不构成作用域权限检查。可选/另一入口：工作模式（agentMode='on'）在 macOS 默认启用 @anthropic-ai/sandbox-runtime（Seatbelt）与命令审批检查。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/agent-harness.ts#L258-L264",
+          "locator": "src/renderer/stores/session/agent-harness.ts：resolveContextSandbox",
+          "lines": "L258-L264",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "沙箱仅在工作模式启用，默认聊天模式不启动沙箱隔离。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L344-L345",
+          "locator": "src/renderer/stores/session/tools-builder.ts：工作模式工具门控",
+          "lines": "L344-L345",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "默认聊天模式不注册需要权限检查或隔离的命令/文件写工具，且无只靠提示落实的限制模式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "逐项核对 prompt_only 清单：（1）默认聊天模式未声明只读或禁止动作模式（仅不注册相应工具）；（2）工作模式属另一入口且有代码门控与沙箱/审批；（3）无默认子代理或角色；（4）无仅靠提示落实的限制设置。故 prompt_only 记 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "无专门审计日志，但普通会话记录（session_messages.message_json）按顺序与父子消息编号持久化用户请求与助手消息（intent），并在助手消息的 MessageToolCallPartSchema 中按 toolCallId 记录工具名与参数（actual_operation）及执行结果或错误（result）。聊天模式无逐次审批决定（approval 不计），且桌面本地自有密钥模式无多用户登录账户身份（identity 不计）。因默认模型未钉住，默认路径是否发生工具调用取决于模型能力，置信度记 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/types/session.ts#L226-L245",
+          "locator": "src/shared/types/session.ts：MessageToolCallPartSchema",
+          "lines": "L226-L245",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认对话（Chat Mode）",
+          "note": "持久化的工具分片同时记录 toolCallId、toolName、args 与 state/result。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/persistence/capacitor-compatible-schema.ts#L83-L100",
+          "locator": "packages/chatbox-core/src/persistence/capacitor-compatible-schema.ts：session_messages 表",
+          "lines": "L83-L100",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面持久化存储",
+          "note": "用户消息与助手消息按 thread_id、parent_message_id 顺序持久保存于 SQLite。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known_absent",
+      "value": "absent",
+      "unknown_reason": null,
+      "value_note": "桌面默认聊天入口（及工作模式）均无任何子代理、委派工具或后台多步代理。packages/chatbox-core/src/headless/terminal-agent.ts 为内部私有包中的无头终端代理库，桌面端不注册。标题生成、自动压缩摘要与 agentMode='auto' 首条消息模式建议分类器均为单次辅助模型调用（总则 R4），不计入多代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L331-L651",
+          "locator": "src/renderer/stores/session/tools-builder.ts：buildToolsForSession",
+          "lines": "L331-L651",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "完整枚举会话工具装配逻辑，聊天模式与工作模式均未注册任何子代理或委派工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/GenerationService.ts#L677-L695",
+          "locator": "packages/chatbox-core/src/generation/GenerationService.ts：主执行循环与模式建议分类器",
+          "lines": "L677-L695",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "会话执行为单代理循环，agentMode='auto' 仅在首条消息做单次分类调用，不派生多步子代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 src/ 与 packages/ 下 subagent/delegate/dispatchAgent/spawnAgent 及 terminal-agent 引用，确认桌面端无多代理管理。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": null
+      }
+    },
+    "F28": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code：内置工具在核心代码实现并经 buildToolsForSession 注册（默认聊天模式下注册 save_memory/delete_memory，及按条件注册的 read_file/search_file_content、web_search/parse_link、knowledge_base 等）。external_protocol_service：桌面发行版内置 MCP 客户端（工作模式 agentMode='on' 时通过 mcpController.getAvailableTools() 注册工具，总则 R5 计入），但默认聊天入口不开放，且默认 mcp.servers=[]、enabledBuiltinServers=[]。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L344-L452",
+          "locator": "src/renderer/stores/session/tools-builder.ts：buildToolsForSession",
+          "lines": "L344-L452",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面发行版全部官方入口",
+          "note": "内置工具在代码内实现与注册；MCP 工具（mcpController.getAvailableTools()）仅在 includeAgentTools（agentMode='on'）时注册给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/domain/settings/settings-defaults.ts#L91-L94",
+          "locator": "packages/chatbox-core/src/domain/settings/settings-defaults.ts：MCP 默认配置",
+          "lines": "L91-L94",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面发行版默认安装",
+          "note": "默认 mcp.servers=[] 且 enabledBuiltinServers=[]，默认不连接任何 MCP 服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核查：plugin_api（无进程内插件注册工具接口，技能仅装载提示文本）、user_script（无用户脚本发现注册为独立工具）、embedder_declared（@chatbox/core 为 private:true 内部包，无公开嵌入接口）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "project_rules：用户在设置中填写的默认系统提示（settings.defaultPrompt，存本地配置）在每次新建聊天会话时自动作为 system 消息载入。role_template：用户可创建多个带名称与提示正文的自定义 Copilot（myCopilots 存本地存储），并在新建会话时按名选用（CopilotPicker）以自动载入其角色提示。可选：工作模式（agentMode='on'，另一入口）另支持技能目录（skill_directory）、工作区 AGENTS.md 与 chatbox://SOUL.md，默认聊天模式不加载。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/sessionHelpers.ts#L1008-L1010",
+          "locator": "src/renderer/stores/sessionHelpers.ts：initEmptyChatSession",
+          "lines": "L1008-L1010",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "新建会话时自动将 settings.defaultPrompt 作为 system 消息写入会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/application/copilots/CopilotService.ts#L4-L45",
+          "locator": "packages/chatbox-core/src/application/copilots/CopilotService.ts：MY_COPILOTS_STORAGE_KEY 与 CopilotDetail",
+          "lines": "L4-L45",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "支持用户创建并保存带 name 与 prompt 的自定义 Copilot 列表，并在 src/renderer/routes/index.tsx#L492 通过 CopilotPicker 按名选入会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/stores/session/tools-builder.ts#L585-L625",
+          "locator": "src/renderer/stores/session/tools-builder.ts：技能目录门控",
+          "lines": "L585-L625",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "load_skill 与技能目录扫描仅在 includeAgentTools（工作模式）时启用，默认聊天模式不加载。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "executable_items 为 []：defaultPrompt 与 Copilot prompt 均为纯提示文本，不由框架作为可执行代码运行。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "桌面发行版未向用户或外部扩展提供任何有文档的生命周期钩子、插件回调或类型化事件订阅接口；@chatbox/core 为私有内部包（private: true），不面向外部发布。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/domain/settings/settings-defaults.ts#L79-L106",
+          "locator": "packages/chatbox-core/src/domain/settings/settings-defaults.ts：扩展默认设置",
+          "lines": "L79-L106",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面发行版全部官方入口",
+          "note": "扩展设置仅含 webSearch、documentParser、mcp 与 skills（仅提示加载），无任何生命周期钩子配置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/package.json#L1-L6",
+          "locator": "packages/chatbox-core/package.json：私有包声明",
+          "lines": "L1-L6",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面发行版全部官方入口",
+          "note": "@chatbox/core 标记为 private: true，未作为公开扩展/构件库发布。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 docs-pages.txt、settings-schema.ts 与 src/main/skills/，均无生命周期钩子或事件订阅接口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": null,
+        "via_default_entry": null,
+        "observe_only": null
+      }
+    },
+    "F32": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "桌面发行版无命令行非交互模式、无本机 HTTP/套接字服务 API、无公共协议服务端、无宿主扩展接口；packages/chatbox-core、chatbox-i18n、chatbox-react 均标为 private: true，未公开发布。文档站中的 openai-compatible-api 属于云端托管服务（Chatbox AI Premium），不属本发行版。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/main/main.ts#L275-L285",
+          "locator": "src/main/main.ts：协议客户端注册与进程入口",
+          "lines": "L275-L285",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面发行版全部官方入口",
+          "note": "桌面端主进程仅启动 Electron GUI 与注册 chatbox:// deeplink，无 CLI 子进程或本地服务 API 入口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/package.json#L1-L6",
+          "locator": "packages/chatbox-core/package.json：private 标志",
+          "lines": "L1-L6",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面发行版全部官方入口",
+          "note": "@chatbox/core 标为 private: true（chatbox-i18n 与 chatbox-react 亦同），不属于公开发布的库。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 src/main/ deeplinks 与 process.argv、HTTP/WebSocket 服务端关键字及各 packages/*/package.json，确认无程序化嵌入入口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": null,
+        "needs_official_package": null
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction"
+      ],
+      "unknown_reason": null,
+      "value_note": "桌面发行版仅支持用户在 Electron 图形界面输入框中直接发起对话任务。无程序化 API（见 F32），无原生定时调度，无外部事件回调或文件监视触发。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/components/InputBox/submitAction.ts#L45-L78",
+          "locator": "src/renderer/components/InputBox/submitAction.ts：getSubmitAction",
+          "lines": "L45-L78",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面发行版全部官方入口",
+          "note": "任务由用户在图形界面 InputBox 中提交消息发起。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 cron/scheduledTask/fs.watch/chokidar，均无命中；结合 F32 known_absent，仅 user_interaction 成立。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "Electron 桌面应用，执行核心（GenerationService）运行在渲染进程（BrowserWindow）内，无独立后台守护进程或操作系统服务。关闭主窗口或退出应用时执行核心进程随之结束，正在执行的任务停止（taskCloseProtected 仅在关闭前弹窗确认，确认后即关闭并终止任务）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/main/main.ts#L609-L625",
+          "locator": "src/main/main.ts：mainWindow close 与 closed 处理",
+          "lines": "L609-L625",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "有活动任务时通过 taskCloseProtected 拦截窗口关闭并提示确认；确认或无保护时关闭窗口并销毁渲染进程（GenerationService 所在进程）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/main/main.ts#L820-L828",
+          "locator": "src/main/main.ts：before-quit 处理",
+          "lines": "L820-L828",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "应用退出时同样受 taskCloseProtected 保护提示，退出后主进程与渲染进程均终止，无后台常驻任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "桌面默认聊天模式下，任务运行中禁止提交新消息（mode-policy.ts 将 queue-message 与 steer-queued-message 列为 CHAT_MODE_UNAVAILABLE，submitAction.ts 返回 block），也无定时任务或待重试入站请求队列。可选：工作模式（agentMode='on'，另一入口）支持持久化的交互消息队列（chatbox-message-queue-state 存 localStorage，重启后由 QueuedMessagesBar 触发 wakeQueuedUserMessages 自动排空）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/session/mode-policy.ts#L65",
+          "locator": "packages/chatbox-core/src/session/mode-policy.ts：CHAT_MODE_UNAVAILABLE",
+          "lines": "L65",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "明确将 queue-message 与 steer-queued-message 设为聊天模式不可用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/components/InputBox/submitAction.ts#L68-L74",
+          "locator": "src/renderer/components/InputBox/submitAction.ts：getSubmitAction",
+          "lines": "L68-L74",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "generating 为真且 queueEnabled 为假时直接返回 block，不接受新消息排队。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "none"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认全局设置 pauseOnToolCallLimit=true，当会话注册了工具（默认聊天模式下模型支持 agent 工具能力时默认注册 save_memory/delete_memory，或按条件注册文件/联网/知识库工具）且连续工具调用达到 MAX_TOOL_CALLS_BEFORE_CONFIRMATION=25 次时，框架暂停并在 PendingActionBar 弹出“继续 / 停止”确认卡片等待用户选择（block_kind 仅 question；能否触发取决于用户所选模型是否声明工具调用能力，故 confidence 为 medium）。可选：工作模式（另一入口）另有命令与文件操作权限审批（permission）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/packages/chatbox-core/src/generation/GenerationService.ts#L953-L957",
+          "locator": "packages/chatbox-core/src/generation/GenerationService.ts：withToolCallLimitPause",
+          "lines": "L953-L957",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "只要当前会话存在已注册工具且 shouldPauseOnToolCallLimit 为真，即以 MAX_TOOL_CALLS_BEFORE_CONFIRMATION（25）包装工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/shared/utils/tool-call-limit-pause.ts#L8-L32",
+          "locator": "src/shared/utils/tool-call-limit-pause.ts：MAX_TOOL_CALLS_BEFORE_CONFIRMATION 与 shouldPauseOnToolCallLimit",
+          "lines": "L8-L32",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "默认连续工具调用上限为 25 步，全局设置 pauseOnToolCallLimit 默认 true（settings-defaults.ts#L50）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/components/InputBox/PendingActionBar.tsx#L690-L725",
+          "locator": "src/renderer/components/InputBox/PendingActionBar.tsx：tool-call-limit 确认交互",
+          "lines": "L690-L725",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "桌面默认聊天入口",
+          "note": "达到工具调用步数上限时暂停输入并呈现 Continue / Stop 等选项等待用户决定是否继续。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已检索 Notification/flashFrame/dock/setTitle，无系统通知或窗口标题提醒（message_notification 无）；无持久待办或结构化交接单（resumable_todo、structured_handoff 无）；默认聊天模式无命令/文件写工具，故无 permission 类审批。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "question"
+        ]
+      }
+    }
+  }
+}

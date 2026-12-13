@@ -1,0 +1,1582 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "C02__openclaw__gateway-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "Gateway 常驻服务接收任务后调用 runEmbeddedAgent 驱动 @openclaw/agent-core 的 runLoop 模型循环，由模型决定工具调用并回传结果直到结束；/goal 自动续跑仅在回合间排队续发提示，每回合内部仍为 model_loop；Code Mode（exec/wait）在单次或异步工具调用内执行脚本并把结果交回同一模型循环，不接管后续步骤。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/agent-core/src/agent-loop.ts#L146-L320",
+          "locator": "packages/agent-core/src/agent-loop.ts: runLoop",
+          "lines": "L146-L320",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 Gateway 内置运行时",
+          "note": "主执行循环由模型响应决定工具调用，执行后将结果交回模型继续循环，直到模型不再请求工具或被中止。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/agent-loop.md#L18-L25",
+          "locator": "docs/concepts/agent-loop.md: Run sequence",
+          "lines": "L18-L25",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Gateway agent RPC / runEmbeddedAgent",
+          "note": "说明 Gateway agent RPC 通过 runEmbeddedAgent 运行会话级模型循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对清单逐项检查：(1) docs/start/getting-started.md 快速开始入口（npx openclaw、openclaw gateway install、openclaw dashboard、openclaw tui）均接入 Gateway 的 model_loop；(2) docs/tools/slash-commands.md 全部斜杠命令：/new、/reset、/name、/compact、/stop、/session、/export* 管理会话；/think、/verbose、/trace、/fast、/reasoning、/elevated、/exec、/login、/model、/models、/queue、/steer 为参数或队列控制；/help、/commands、/tools、/status、/dashboard、/diagnostics、/openclaw、/context、/whoami、/usage 为查询/状态；/goal 为外层回合续跑（不另记）；/loop 创建定时任务（属任务发起）；/btw 为一次性无工具附带提问；/bash、! 为不经模型的直连命令；/subagents、/acp、/agents 为子代理/外部运行时管理；/config、/mcp、/plugins、/debug、/restart、/update、/send、/tts、/activation 为管理命令；/dreaming、/pair、/voice、/codex 为内置插件命令（codex 需另接外部运行时）；(3) docs/cli/index.md 全部子命令均不提供默认开启的显式工作流或事件调度任务内控制模式（lobster 为可选插件且需另装 CLI）。因此 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "默认工具目录（tools.profile: full，tools.updatePlan 未设为 false）注册 progress_card 工具，支持提交最多 50 条带 pending/in_progress/completed 状态的有序步骤清单（plan）并持久化为会话状态供界面展示，但不强制按计划顺序执行或拦下偏离动作（未完成清单结束时最多触发一次自检提醒，由模型自行决定继续或解释原因）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/openclaw-tools.registration.ts#L81-L116",
+          "locator": "src/agents/openclaw-tools.registration.ts: shouldIncludeProgressCardToolForOpenClawTools",
+          "lines": "L81-L116",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 tools.profile: full 且 tools.updatePlan 未禁用",
+          "note": "默认配置下 progress_card 工具注册给主会话模型。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/progress-card.md#L33-L79",
+          "locator": "docs/tools/progress-card.md: Update a card / Before an active run ends",
+          "lines": "L33-L79",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认内置运行时",
+          "note": "progress_card 保存最多 50 步带状态的有序 plan，未完成清单结束时最多做一次自检而不按计划条目推进或拦下动作。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "system-prompt.ts 仅提示“Continue to done/real blocker; no plan-only finish when tools can act”，不要求先写计划；progress_card 符合 structured_task_list。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "model_end_signal：模型不再请求工具或调用已确认的最终消息发送工具时结束本轮，若通过默认注册的 create_goal 开启目标续跑，调用 update_goal(status=\"complete\") 亦可结束续跑（工具说明限用户要求时用但代码不拦，按总则 R3 第一档计入）；budget：代理回合与子代理均受默认 48 小时运行超时（DEFAULT_AGENT_TIMEOUT_SECONDS=172800）硬截止，目标续跑另支持可选 token_budget（默认不设）；user_interrupt：支持 /stop、chat.abort 及前端停止按钮/Ctrl+C 中断。progress_card 未完成清单的自检仅提醒一次且由模型决定是否继续，不计入 verification_condition。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/agent-core/src/agent-loop.ts#L169-L197",
+          "locator": "packages/agent-core/src/agent-loop.ts: stopIfAborted / runLoop",
+          "lines": "L169-L197",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认内置运行时",
+          "note": "支持 AbortSignal 中断（用户中止或超时中止）以及模型无工具调用时的正常结束。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/timeout.ts#L13-L38",
+          "locator": "src/agents/timeout.ts: resolveAgentTimeoutMs",
+          "lines": "L13-L38",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认运行与子代理超时",
+          "note": "未配置 timeoutSeconds 时默认强制 48 小时（172800 秒）运行超时。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/openclaw-tools.ts#L553",
+          "locator": "src/agents/openclaw-tools.ts: createGetGoalTool / createCreateGoalTool / createUpdateGoalTool",
+          "lines": "L553",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具注册",
+          "note": "create_goal 与 update_goal 默认注册给模型，可启动目标续跑并通过模型调用 update_goal(complete) 结束。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 runLoop 结束条件、timeout.ts、goal-tools.ts、progress-card.md。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：failover-retry-controller 对瞬时错误（最多 8 次、90s 内退避）与限流（最多 10 次）自动重发同一请求（输出截断另有最多 1 次续写重试，只在 F12 记）；model_self_repair：工具执行错误、参数校验错误、未知工具及 before_tool_call 拦截理由均作为错误结果交回模型自行修正，连续 3 次完全相同的工具错误由框架强停（默认 rolling loopDetection 关闭，compaction 后重复防护默认开启）；escalate_to_human：通过默认注册的 create_goal 启动目标续跑后，回合以终态错误结束时框架自动暂停目标并保留上下文，需用户执行 /goal resume 或界面点按恢复后继续；framework_input_repair：validateToolArguments 在执行前按 JSON Schema/TypeBox 自动做类型强转（如字符串数字转数字）后继续执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/embedded-agent-runner/run/failover-retry-controller.ts#L27-L63",
+          "locator": "src/agents/embedded-agent-runner/run/failover-retry-controller.ts: MAX_TRANSIENT_RETRIES / MAX_RATE_LIMIT_ATTEMPTS",
+          "lines": "L27-L63",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认模型调用重试",
+          "note": "定义瞬时错误（最多 8 次、90s 窗口）和限流（最多 10 次）的退避自动重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/agent-core/src/agent-loop.ts#L996-L1045",
+          "locator": "packages/agent-core/src/agent-loop.ts: prepareToolCall / validateToolCallForBatchAdmission",
+          "lines": "L996-L1045",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具调用前置校验与拦截回传",
+          "note": "未知工具、参数校验失败或 beforeToolCall 拦截理由均返回 immediateToolCallError 交回模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/llm-core/src/validation.ts#L381-L410",
+          "locator": "packages/llm-core/src/validation.ts: validateToolArguments",
+          "lines": "L381-L410",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具参数校验",
+          "note": "执行前通过 coerceWithJsonSchema 与 TypeBox Convert 自动做类型转换以通过校验并继续执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/goal.md#L103-L107",
+          "locator": "docs/tools/goal.md: Statuses (paused)",
+          "lines": "L103-L107",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认注册的 create_goal 目标续跑",
+          "note": "目标续跑遇到终态错误时自动将目标置为 paused 并保留上下文，等待用户 /goal resume 或界面恢复后继续。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认 exec.mode=full 且 sandbox=off，故普通命令执行不触发权限审批暂停；escalate_to_human 依据默认工具 create_goal 启动的目标续跑在终态错误时暂停等待 /goal resume 的机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "本配置经 openclaw gateway install 将网关安装为常驻系统服务（macOS LaunchAgent / Linux systemd 用户单元），执行核心（runEmbeddedAgent / @openclaw/agent-core）运行在网关进程内并独立于前端界面存活，Control UI、TUI 与 CLI 均通过本机 WebSocket API（默认 127.0.0.1:18789）连接网关。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/architecture.md#L10-L53",
+          "locator": "docs/concepts/architecture.md: Overview / Components and flows",
+          "lines": "L10-L53",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "本机自托管网关",
+          "note": "常驻 Gateway 进程通过 127.0.0.1:18789 WebSocket API 为 CLI、WebChat/Control UI 等客户端提供服务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/start/getting-started.md#L83-L115",
+          "locator": "docs/start/getting-started.md: Install the Gateway service",
+          "lines": "L83-L115",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "快速开始默认安装服务",
+          "note": "openclaw gateway install 将网关装为 LaunchAgent/systemd 常驻后台服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认配置下 agents.defaults.sandbox.mode 为 off：文件读写工具（read/write/edit 等）及 Code Mode 默认的 node 执行器（node:vm 工作线程）均在网关主进程内执行（main_process）；exec 命令执行工具在宿主机拉起子进程运行（subprocess）。可选：启用 sandbox.mode 后命令可在容器中运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/bash-tools.exec-runtime.ts#L763-L824",
+          "locator": "src/agents/bash-tools.exec-runtime.ts: spawn",
+          "lines": "L763-L824",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "sandbox.mode=off 默认主机执行",
+          "note": "exec 工具通过拉起子进程执行宿主机命令。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/code-mode/executors.md#L18-L25",
+          "locator": "docs/tools/code-mode/executors.md: Choose an executor",
+          "lines": "L18-L25",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Code Mode 默认 node 执行器",
+          "note": "Code Mode 默认使用 Node.js node:vm 工作线程，与网关同进程共享操作系统权限。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/gateway/sandboxing.md#L9",
+          "locator": "docs/gateway/sandboxing.md",
+          "lines": "L9",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认沙箱设置",
+          "note": "Sandboxing 默认关闭（off），工具在宿主机而非容器内运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "会话消息记录（agents/<agentId>/sessions/*.jsonl）与会话状态/目标（openclaw-agent.sqlite / state/openclaw.sqlite）均由网关执行核心层的 SessionManager 持有并读写，前端仅通过网关 API 展示与提交请求。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/openclaw-agent-runtime.md#L50-L60",
+          "locator": "docs/openclaw-agent-runtime.md: Clean slate reset",
+          "lines": "L50-L60",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Gateway 执行核心状态存储",
+          "note": "会话记录与状态保存在网关宿主 ~/.openclaw/agents/<agentId>/sessions/ 与 SQLite 中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/config/sessions/paths.ts#L47-L56",
+          "locator": "src/config/sessions/paths.ts: resolveSessionTranscriptsDirForAgent",
+          "lines": "L47-L56",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "执行核心会话路径解析",
+          "note": "执行核心按 agentId 解析会话转录目录与存储路径。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "并发会话通过 sessionKey 与 sessionId 在同一网关进程内逻辑隔离，各自对应独立的记录文件与状态行；所有默认主代理会话共用 ~/.openclaw/workspace，不自动分配独立工作目录或容器。可选：通过 worktrees 命令或启用沙箱按会话隔离工作目录/容器。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/agent-loop.md#L58-L60",
+          "locator": "docs/concepts/agent-loop.md: Queueing and concurrency",
+          "lines": "L58-L60",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认多会话并发",
+          "note": "并发运行按 sessionKey 划分会话通道串行化，共享网关进程与默认工作区。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/openclaw-agent-runtime.md#L56-L60",
+          "locator": "docs/openclaw-agent-runtime.md: Clean slate reset",
+          "lines": "L56-L60",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工作区",
+          "note": "默认代理所有会话共用 workspace/，按 sessionId 区分记录。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行核心内置多套协议适配器（packages/ai/src/providers/ 下含 openai-responses、openai-completions、anthropic、google、mistral 等），在核心内部将统一消息与工具表示转换为不同厂商接口协议。本配置环境前提使用 OpenAI 协议接入 openai/gpt-6-astra。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/ai/src/providers/register-builtins.ts#L1-L20",
+          "locator": "packages/ai/src/providers/register-builtins.ts",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "内置多协议适配器",
+          "note": "核心内置注册 OpenAI Responses/Completions、Anthropic、Google、Mistral 等多套不同协议适配器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：通过厂商原生 tools/function call 结构化字段发出工具调用；protocol_translation：内置 MCP 客户端默认开放，用户配置 mcp.servers 后即可将外部 MCP 工具转为模型可调函数；script_dispatch：tools.codeMode 默认为 auto，对默认型号 openai/gpt-6-astra（compat.codeMode: preferred）默认启用 Code Mode，模型编写 JS 代码经 exec/wait 工具在脚本内调用其余工具与 Swarm。不使用 text_parsing（XML 影子调用文本仅隐藏不执行）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/mcp.md#L10-L24",
+          "locator": "docs/tools/mcp.md: Connect MCP servers",
+          "lines": "L10-L24",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认内置 MCP 客户端",
+          "note": "默认开放 MCP 协议接入，在 mcp.servers 添加配置即可将外部工具暴露给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/code-mode-runtime.ts#L66-L151",
+          "locator": "src/agents/code-mode-runtime.ts: isCodeModeEngagedForModel",
+          "lines": "L66-L151",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认型号 openai/gpt-6-astra + tools.codeMode=auto",
+          "note": "tools.codeMode 默认 auto，对标有 compat.codeMode=preferred 的 gpt-6-astra 默认启用 Code Mode 脚本分派。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/openai/openclaw.plugin.json#L100-L123",
+          "locator": "extensions/openai/openclaw.plugin.json: gpt-6-astra",
+          "lines": "L100-L123",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认型号目录项",
+          "note": "gpt-6-astra 声明 compat.codeMode: preferred。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role",
+          "per_request_routing"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链默认仅使用 openai/gpt-6-astra，未配置 agents.defaults.model.fallbacks 或子代理默认异构型号，但默认注册的 sessions_spawn（含 Code Mode Swarm）允许主模型在派生子代理时自选 model 或 thinking 推理强度（环境前提有 OPENAI_API_KEY，OpenAI 目录含多款型号且 gpt-6-astra 支持多档推理强度），故记 model_selected_delegation。辅助调用：标题生成（dashboard-session-title.ts）与摘要（summary-model.ts）使用厂商目录 defaultUtilityModel（gpt-5.6-luna，异于主型号）记 per_role；图片生成默认 gpt-image-2 亦异于主型号；媒体理解按类型路由（image 用 gpt-6-astra，audio 用 gpt-4o-transcribe）记 per_request_routing 与 per_role。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/tools/sessions-spawn-tool.ts#L178-L190",
+          "locator": "src/agents/tools/sessions-spawn-tool.ts: SessionsSpawnToolSchema",
+          "lines": "L178-L190",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认子代理派生工具",
+          "note": "sessions_spawn 默认向主模型暴露可选 model 与 thinking 参数。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/openai/openclaw.plugin.json#L65-L66",
+          "locator": "extensions/openai/openclaw.plugin.json: defaultUtilityModel",
+          "lines": "L65-L66",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "OpenAI 默认工具/辅助型号",
+          "note": "OpenAI 提供方默认 utilityModel 为 gpt-5.6-luna（异于主型号 gpt-6-astra）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/openai/openclaw.plugin.json#L461-L473",
+          "locator": "extensions/openai/openclaw.plugin.json: mediaUnderstandingProviderMetadata",
+          "lines": "L461-L473",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "OpenAI 媒体理解默认型号",
+          "note": "媒体理解按类型路由：image 默认 gpt-6-astra，audio 默认 gpt-4o-transcribe。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/openai/default-models.ts#L10",
+          "locator": "extensions/openai/default-models.ts: OPENAI_DEFAULT_IMAGE_MODEL",
+          "lines": "L10",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "OpenAI 图像生成默认型号",
+          "note": "图像生成默认型号为 gpt-image-2（异于主型号 gpt-6-astra）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 清单逐项核对：(1) 标题生成：dashboard-session-title.ts 使用 resolveUtilityModelRefForAgent 解析到 openai defaultUtilityModel=gpt-5.6-luna（per_role）；(2) 上下文压缩或摘要：summary-model.ts 使用 utilityModel gpt-5.6-luna（per_role）；(3) 动作审核分类：无 LLM 审核分类器（exec 审批为规则检查）；(4) 联网搜索与网页抓取：无搜索提供方密钥且 web_fetch 不用模型，openai 插件未声明 webSearchProviders，无；(5) 媒体理解：extensions/openai/openclaw.plugin.json 声明 image=gpt-6-astra、audio=gpt-4o-transcribe（per_request_routing、per_role）；(6) 生成类工具：extensions/openai/default-models.ts 默认图像生成型号 gpt-image-2（per_role）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit",
+        "time"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit",
+          "time"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "output_limit（hard_stop）：OpenAI 目录为 gpt-6-astra 设默认单次输出上限 maxTokens=128000，且嵌入式运行时对输出截断有专门的最多 1 次续写重试（MAX_OUTPUT_LIMIT_RETRIES=1）；time（hard_stop）：timeout.ts 为主代理运行及子代理设默认 48 小时运行总时长上限（DEFAULT_AGENT_TIMEOUT_SECONDS=172800），超时后中止运行。main runLoop 无默认调用次数/步数上限，无默认金额上限；可选：create_goal 支持可选 token_budget 参数（达到后置为 budget_limited 并停止续跑，默认不设）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/openai/openclaw.plugin.json#L100-L106",
+          "locator": "extensions/openai/openclaw.plugin.json: gpt-6-astra maxTokens",
+          "lines": "L100-L106",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认型号目录输出上限",
+          "note": "默认型号 gpt-6-astra 声明 maxTokens=128000 作为单次输出上限。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/embedded-agent-runner/run/failover-retry-controller.ts#L28",
+          "locator": "src/agents/embedded-agent-runner/run/failover-retry-controller.ts: MAX_OUTPUT_LIMIT_RETRIES",
+          "lines": "L28",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "输出截断恢复",
+          "note": "输出达到上限截断后提供专门的最多 1 次续写重试（docs/concepts/model-failover.md L35-L41）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/timeout.ts#L13-L38",
+          "locator": "src/agents/timeout.ts: resolveAgentTimeoutMs",
+          "lines": "L13-L38",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认运行与子代理总时长上限",
+          "note": "未配置 timeoutSeconds 时默认强制 48 小时（172800 秒）运行超时中止。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 timeout.ts、extensions/openai/openclaw.plugin.json、failover-retry-controller.ts、packages/agent-core/src/agent-loop.ts、goals-transitions.ts；Swarm 的 maxConcurrent/maxChildrenPerGroup/maxTotalPerGroup 属子代理总数限制，按 F12 规则不计入 call_count。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "typed_event_rebuild",
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每个用户回合开始时，createAgentSession 调用 sessionManager.buildSessionContext() 从持久化的类型化会话条目（message、compaction、reset、branch_summary、model_change、thinking_level_change、custom 等）按控制边界与排除规则折叠出 agent.state.messages；随后回合内每次向主模型发请求均从内存中的消息列表出发，经 transformContext（含 LegacyContextEngine.assemble 透传、tool-result-context-guard、边界规范化）与 convertToLlm 发出。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/agent-core/src/harness/session/session.ts",
+          "locator": "packages/agent-core/src/harness/session/session.ts / iterateSessionContextEntries, buildSessionContext",
+          "lines": "L64-L173",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "内置 openclaw 运行时，默认 legacy contextEngine",
+          "note": "回合开始从类型化会话条目折叠消息列表，按 compaction/reset/openclaw.system-prompt 控制条目筛选历史。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/sessions/sdk.ts",
+          "locator": "src/agents/sessions/sdk.ts / createAgentSession",
+          "lines": "L170-L174",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "内置 openclaw 运行时",
+          "note": "createAgentSession 读取初始会话上下文并写入 agent.state.messages。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/agent-core/src/agent-stream-response.ts",
+          "locator": "packages/agent-core/src/agent-stream-response.ts / convertMessages",
+          "lines": "L149-L156",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "主循环每次模型请求",
+          "note": "每次模型请求直接取 context.messages，经 transformContext 与 convertToLlm 修整后发送。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/context-engine/legacy.ts",
+          "locator": "src/context-engine/legacy.ts / LegacyContextEngine.assemble",
+          "lines": "L25-L34",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 contextEngine=legacy",
+          "note": "默认 legacy 上下文引擎的 assemble 直接透传消息列表。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认启用 installToolResultContextGuard 在发送前按上下文窗口比例截断超长单条工具结果（truncation），溢出恢复时亦会截断过长工具结果；默认开启自动压缩（agents.defaults.compaction.mode 默认 safeguard），调用模型将早期历史摘要为 compaction 条目（summarization，OpenAI API 密钥直连亦可走 /responses/compact）。可选：配置 agents.defaults.contextPruning.mode 为 cache-ttl 后可对旧工具结果进行软截断或占位替换（tool_result_replacement），默认未启用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/embedded-agent-runner/tool-result-context-guard.ts",
+          "locator": "src/agents/embedded-agent-runner/tool-result-context-guard.ts / installToolResultContextGuard, truncateToolResultToChars",
+          "lines": "L63-L148",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认主循环",
+          "note": "默认安装的上下文守卫在每次请求前按窗口预算截断超长工具结果。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/compaction.md",
+          "locator": "docs/concepts/compaction.md / How it works",
+          "lines": "L14-L45",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认自动压缩（safeguard）",
+          "note": "接近上下文上限时默认由模型摘要早期历史并写入 compaction 条目，OpenAI 直连亦支持服务端压缩。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/embedded-agent-runner/run/attempt-setup.ts",
+          "locator": "src/agents/embedded-agent-runner/run/attempt-setup.ts / cacheTtlSettings",
+          "lines": "L205-L214",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 contextPruning 未配置",
+          "note": "仅当 contextPruning.mode === 'cache-ttl' 时启用旧工具结果修剪与占位替换，默认不启用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可通过网关 chat.send / 界面附带附件（parseMessageWithAttachments）将文件或图片送入上下文，或在提示中给出路径由模型用 read 读取。代理可通过通用命令行 exec 运行文本搜索程序（不计入 keyword）；memory_search 默认仅索引工作区 MEMORY.md 与 memory/*.md（归 F16，不计入 F15）；web_search/web_fetch/browser 及说明常驻、正文按需读取的 skills_search/skills_read 均不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/gateway/chat-attachments.ts",
+          "locator": "src/gateway/chat-attachments.ts / parseMessageWithAttachments",
+          "lines": "L302-L340",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关对话入口",
+          "note": "用户发送消息时附带的附件由网关解析并注入提示或媒体引用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/tool-catalog.ts",
+          "locator": "src/agents/tool-catalog.ts / CORE_TOOL_DEFINITIONS",
+          "lines": "L89-L115",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "tools.profile=full",
+          "note": "默认核心工具含 ls、read、exec 等，不含项目文件关键词检索或代码结构索引工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "auto_summary",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认工作区 ~/.openclaw/workspace 下的 USER.md、MEMORY.md、AGENTS.md、SOUL.md 等文件在每次新会话开始时自动读入（user_maintained_files）；memory-core 的 dreaming 默认开启，每日 03:00 整理 memory/*.md 写入 MEMORY.md 与 DREAMS.md，且 Quick start 启用的 session-memory 钩子在 /new、/reset 与自动重置时保存对话摘录到 memory/（auto_summary）；默认记忆槽位插件 memory-core 注册 memory_search 与 memory_get，使用默认 OpenAI 嵌入（本配置具备 OPENAI_API_KEY）检索 MEMORY.md 与 memory/**/*.md（retrieval_store）。可选：配置渠道与发送者身份（commands.ownerAllowFrom）后可通过 intent 工具创建持久触发式记忆（standing intents，structured_records），本配置未配置渠道，默认无法创建。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/memory.md",
+          "locator": "docs/concepts/memory.md / How it works",
+          "lines": "L19-L40",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工作区与 memory-core",
+          "note": "USER.md 与 MEMORY.md 在会话开始时自动载入，memory/*.md 供 memory_search/memory_get 检索。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/memory-host-sdk/dreaming.ts",
+          "locator": "src/memory-host-sdk/dreaming.ts / resolveMemoryDreamingConfig",
+          "lines": "L350-L381",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "memory-core 默认配置",
+          "note": "dreaming.enabled 默认 true，每日 03:00 后台整理日常笔记到 MEMORY.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/hooks/bundled/session-memory/HOOK.md",
+          "locator": "src/hooks/bundled/session-memory/HOOK.md / session-memory",
+          "lines": "L10-L30",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Quick start 启用的默认钩子",
+          "note": "/new、/reset 与自动重置时把近期对话存到工作区 memory/。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/standing-intents.md",
+          "locator": "docs/concepts/standing-intents.md / Create an event-based intent",
+          "lines": "L28-L35",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "未配置渠道",
+          "note": "创建 standing intent 需要已认证的渠道与发送者身份，本地未接渠道时拒绝创建。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "SessionManager 将运行记录持久化为带类型化控制条目的事件日志（message、compaction、reset、branch_summary、model_change、thinking_level_change、leaf、custom 等）；网关接收用户上传的非图片附件或被卸载的图片时通过 saveMediaBuffer 另存到媒体目录，记录中仅保留 [media attached: <mediaRef>] 引用（external_reference）。默认配置下不对工作区文件保存供恢复读取的持久快照。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/sessions/session-manager-types.ts",
+          "locator": "src/agents/sessions/session-manager-types.ts / SessionEntry",
+          "lines": "L77-L90",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "会话持久化格式",
+          "note": "会话记录除 message 外还持久化 compaction、reset、branch_summary、model_change 等类型化控制条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/gateway/chat-attachments.ts",
+          "locator": "src/gateway/chat-attachments.ts / parseMessageWithAttachments",
+          "lines": "L439-L466",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关附件处理",
+          "note": "附件经 saveMediaBuffer 落盘保存，消息文本中只保留 mediaRef 外部引用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "网关重启或继续同一会话时，createAgentSession 通过 sessionManager.buildSessionContext() 从持久化记录重建消息列表与模型/思考等级等状态，随后发起新的回合或恢复续跑，由模型重新决定后续动作，不从中断的工具调用步点直接续跑。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/sessions/sdk.ts",
+          "locator": "src/agents/sessions/sdk.ts / createAgentSession",
+          "lines": "L170-L174",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "会话恢复",
+          "note": "恢复会话时从 SessionManager 读取并构建现有消息历史，重建 agent.state.messages。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/embedded-agent-runner/run/attempt-session-prepare.ts",
+          "locator": "src/agents/embedded-agent-runner/run/attempt-session-prepare.ts / resolveOrphanRepairPlan",
+          "lines": "L350-L415",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "孤儿消息与重启恢复",
+          "note": "恢复时重建规范消息上下文并修复未完成的尾部状态后重新进入模型回合。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时通过 buildSessionContext() 带回对话消息历史（conversation）与工具调用/结果（tool_results）；默认注册的线程目标工具 create_goal/get_goal/update_goal 将目标持久化在会话存储中，恢复后模型与界面均可继续读取和更新（task_plan）；子代理注册表持久化在磁盘，网关重启恢复会重建未投递的子代理完成唤醒并送回父会话，且可通过 sessions_send 向原关联子代理继续发消息（subagent_links）。工作区文件不自动回滚还原，外部副作用不在恢复范围内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/agent-core/src/harness/session/session.ts",
+          "locator": "packages/agent-core/src/harness/session/session.ts / buildSessionContext",
+          "lines": "L157-L173",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "会话上下文恢复",
+          "note": "从持久化条目恢复消息历史与工具调用/结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/tools/goal-tools.ts",
+          "locator": "src/agents/tools/goal-tools.ts / createGetGoalTool",
+          "lines": "L63-L79",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认注册的目标工具",
+          "note": "线程目标持久化在会话存储中，恢复后可通过 get_goal/update_goal 读取和更新。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/subagents/registry/subagent-registry-restart-recovery.ts",
+          "locator": "src/agents/subagents/registry/subagent-registry-restart-recovery.ts / findRequesterSettleWakeRecoveryBatch",
+          "lines": "L47-L95",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关重启后的子代理恢复",
+          "note": "从持久化的子代理注册表恢复未完成的请求方唤醒并继续向父会话交付子代理结果。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "网关提供 sessions.fork 与 sessions.branches.switch（src/gateway/server-methods/sessions-rewind.ts），可从过去消息分叉出新会话或在分支间切换并保留原会话；sessions.rewind 则用于截断回退到指定消息。chat.send/agent 的 idempotencyKey（agent-dedupe.ts）仅对用户请求提交去重，SessionManager 的 idempotencyLookup 仅对消息落盘去重，agent-stream-response.ts 的 executedIds 仅在单次响应内存中有效，均不构成跨重启的工具调用幂等去重；工作区快照回滚仅用于远程代码仓库工作区（session-repository-checkpoints.ts），本机默认工作区无自动快照。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/gateway/server-methods/sessions-rewind.ts",
+          "locator": "src/gateway/server-methods/sessions-rewind.ts / sessions.fork",
+          "lines": "L98-L106",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关会话管理入口",
+          "note": "提供 sessions.fork、sessions.branches.switch 与 sessions.rewind，支持从历史消息分叉并保留原会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/gateway/agent-turn/agent-dedupe.ts",
+          "locator": "src/gateway/agent-turn/agent-dedupe.ts / resolveAgentDedupeKeys",
+          "lines": "L13-L23",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关请求去重",
+          "note": "idempotencyKey 仅用于对用户提交的代理运行请求去重，不覆盖跨重启的工具调用去重。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "可配置规则覆盖四维：tools.profile / tools.allow / tools.deny（tool_category）；exec-approvals.json 的命令允许列表与 tools.exec.mode（command_rule）；tools.fs.workspaceOnly 与沙箱 workspaceAccess（file_path）；tools.web.fetch.ssrfPolicy 与 browser.ssrfPolicy 的主机名允许/阻止列表（network_target，仅限 web_fetch/browser 工具，不管 exec 命令行，另有沙箱 docker.network）。默认配置下 tools.profile=full、tools.exec.mode=full（security=full, ask=off）、sandbox.mode=off、workspaceOnly=false，四个固定动作均直接放行（allow）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/gateway/config-tools/tool-policy.md",
+          "locator": "docs/gateway/config-tools/tool-policy.md / Tool profiles",
+          "lines": "L14-L39",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 tools.profile=full",
+          "note": "支持按 tools.profile、allow、deny 按工具名或工具组过滤工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/infra/exec-approvals-config.ts",
+          "locator": "src/infra/exec-approvals-config.ts / DEFAULT_SECURITY, DEFAULT_ASK",
+          "lines": "L95-L98",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认命令执行策略",
+          "note": "支持 exec-approvals 允许列表命令规则；默认 security=full、ask=off。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/session-permission-exec-mode.ts",
+          "locator": "src/agents/session-permission-exec-mode.ts / resolveSessionFsPolicy",
+          "lines": "L55-L61",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 tools.exec.mode=full",
+          "note": "支持 workspaceOnly 限制工作区路径；默认 mode=full 时 workspaceOnly 为 false。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/config/zod-schema.agent-runtime.ts",
+          "locator": "src/config/zod-schema.agent-runtime.ts / ssrfPolicy",
+          "lines": "L260-L265",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "web_fetch 与 browser 网络策略",
+          "note": "提供 ssrfPolicy（allowedHostnames、blockedHostnames 等）配置项。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认权限模式为 tools.exec.mode = full（等价 security=full + ask=off），沙箱默认 off，工具调用在宿主机直接执行、不暂停等待审批。可选：在配置中开启 exec 审批（ask=on-miss 或 always）后，可在工具调用前（tool_call）暂停等待人工或审批流放行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/infra/exec-approvals-config.ts",
+          "locator": "src/infra/exec-approvals-config.ts / DEFAULT_SECURITY, DEFAULT_ASK",
+          "lines": "L95-L98",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限模式",
+          "note": "默认 DEFAULT_SECURITY='full'、DEFAULT_ASK='off'，不触发调用审批。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/exec.md",
+          "locator": "docs/tools/exec.md / Host exec defaults",
+          "lines": "L126",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认网关宿主机执行",
+          "note": "文档确认网关默认采用无审批 host exec（mode=full）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "runtime_sandbox"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "默认生效两类约束：（1）application_check：web_fetch 与 browser 默认经 fetchWithSsrFGuard 执行 SSRF 检查，阻止访问私网与环回地址（仅管特定网络工具，不限制 exec 命令行）；（2）runtime_sandbox：本配置默认开启 Code Mode（tools.codeMode 默认 auto，默认型号 gpt-6-astra 为 preferred），模型生成的 JS 在 node:vm 工作线程受限上下文（createContext(Object.create(null))）中运行，只能经注册宿主函数调用工具，无直接文件/进程/网络能力；docs/tools/code-mode.md 声明“Node is the default executor and uses node:vm in a worker thread for trusted execution; it is not a security boundary.”（仅约束脚本本身，宿主工具仍按网关权限在宿主机执行）。可选：开启 agents.defaults.sandbox.mode 后可启用 Docker container_policy。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/tools/web-fetch.ts",
+          "locator": "src/agents/tools/web-fetch.ts / fetchWithSsrFGuard",
+          "lines": "L650-L665",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 web_fetch 工具",
+          "note": "web_fetch 默认经过 fetchWithSsrFGuard 执行 SSRF 地址范围检查。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/code-mode-node.worker.ts",
+          "locator": "src/agents/code-mode-node.worker.ts / createContext",
+          "lines": "L258-L275",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 Code Mode（gpt-6-astra）",
+          "note": "模型脚本在空原型 node:vm 上下文中运行，仅通过 __openclawHostRequest 宿主桥接调用工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/code-mode.md",
+          "locator": "docs/tools/code-mode.md / Overview",
+          "lines": "L45-L53",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Code Mode Node 执行器",
+          "note": "文档声明默认的 node:vm 执行器不是安全边界。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "prompt_only 核对清单：（1）默认模式：tools.exec.mode=full，无只靠提示的限制；（2）不改设置就能切换的内置模式：查 src/auto-reply/commands-registry.data.ts，无只读或计划等仅靠提示的模式；（3）默认会被调用的内置子代理/角色：自学习审阅代理（src/skills/workshop/review-run.ts）有代码工具白名单，dreaming（docs/concepts/dreaming.md）以无工具补全运行，均由代码强制；（4）文档列出的限制设置（tools.profile、allow/deny、exec.mode、workspaceOnly、sandbox.mode、ssrfPolicy）均由代码检查。故 prompt_only 判为 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "会话记录（SessionManager，无独立审计账本）按顺序持久化用户请求、模型回复（含思考内容与带编号和参数的 toolCall）及挂在对应 toolCallId 下的 toolResult 输出与错误状态，可关联意图、实际操作与结果。默认模式无逐次审批决定（ask=off），不计 approval；本配置无多账户登录且未接渠道，不计 identity。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/sessions/session-manager-types.ts",
+          "locator": "src/agents/sessions/session-manager-types.ts / SessionMessageEntry",
+          "lines": "L28-L35",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "会话持久化记录",
+          "note": "顺序持久化用户消息、含 toolCall 的助手消息及含 toolCallId 与结果的 toolResult 消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/packages/agent-core/src/types.ts",
+          "locator": "packages/agent-core/src/types.ts / toolCallId",
+          "lines": "L72-L88",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "工具调用与结果关联",
+          "note": "工具调用与结果通过 toolCallId 唯一关联。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认路径存在多条框架管理的多代理路径：1) 主代理默认配置（tools.profile: full）暴露 sessions_spawn 与 subagents 工具，可派出独立会话上下文的原生子代理（支持嵌套至默认深度 5）；2) 默认型号 openai/gpt-6-astra 触发 Code Mode 自动启用且 tools.swarm 默认开启，模型可通过 Code Mode 脚本（agents.run）经 sessions_spawn(collect: true) 派出收集型子代理；3) 自学习后台审阅（skills.workshop.autonomous.mode 默认 auto）在累计 10 次模型迭代且空闲 30 秒后由框架自动派生带多步工具白名单的审阅代理；4) 默认启用的 automations（cron）工具支持创建 isolated 会话的 agentTurn 定时任务直接起独立代理运行。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/subagents.md#L12-L22",
+          "locator": "docs/tools/subagents.md",
+          "lines": "L12-L22",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认网关配置（tools.profile=full）",
+          "note": "子代理是从现有运行派生的后台代理运行，拥有独立会话并在原生子代理生命周期管理下跟踪运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/skills/workshop/review-run.ts#L13-L55",
+          "locator": "src/skills/workshop/review-run.ts：runSkillWorkshopReview",
+          "lines": "L13-L55",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认自学习后台审阅（skills.workshop.autonomous.mode=auto）",
+          "note": "框架在后台自动启动带多步工具（skill_workshop、read、ls、web_search 等）的独立审阅代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "memory-core dreaming 是不带工具的后台模型补全（单次辅助调用，按总则 R4 不计）；/btw 为单次旁路提问；suggest_task 只登记任务卡不启动代理。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "workflow",
+        "event_scheduling",
+        "framework_internal"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) main_agent：主代理调用 sessions_spawn 派出原生子代理；2) workflow：Code Mode 下模型写出含 agents.run() 的编排脚本（Swarm 默认开启且 gpt-6-astra 默认启用 Code Mode），由运行时按脚本控制流派生收集型子代理；3) event_scheduling：原生 automations（cron）支持定时或 on-exit/stream 条件触发 isolated 会话的 agentTurn 独立代理运行；4) framework_internal：skills.workshop.autonomous.mode 默认 auto，同一会话累计 10 次迭代且空闲 30 秒后由框架内部自动派生审阅代理。未见用户不经主代理直接派出子代理的默认路径（/subagents 仅支持 list/log/info；/acp spawn 需外部 ACP 代理运行时与对应凭据，当前环境前提无外部 CLI 登录）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/tools/sessions-spawn-tool.ts#L470-L530",
+          "locator": "src/agents/tools/sessions-spawn-tool.ts",
+          "lines": "L470-L530",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认网关配置",
+          "note": "主代理通过 sessions_spawn 工具直接发起原生子代理创建。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/swarm.md#L12-L20",
+          "locator": "docs/tools/swarm.md",
+          "lines": "L12-L20",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Code Mode + Swarm（gpt-6-astra 默认启用）",
+          "note": "模型编写的 Code Mode 脚本使用 agents.run 与 Promise.all/while/if 控制流并发派生并收集子代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/automation/cron-jobs/payloads.md#L15-L25",
+          "locator": "docs/automation/cron-jobs/payloads.md",
+          "lines": "L15-L25",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认启用的 automations（cron）",
+          "note": "automations 支持 agentTurn（--message）在 isolated 会话中直接启动独立代理回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/skills/workshop/experience-review-scheduler.ts#L17-L20",
+          "locator": "src/skills/workshop/experience-review-scheduler.ts",
+          "lines": "L17-L20",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认自学习后台审阅",
+          "note": "累计 10 次模型迭代且空闲 30 秒后由框架内部自动调度审阅代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "user 项：检查了 docs/tools/slash-commands.md（/subagents 仅 list|log|info；/loop 创建定时任务而非直接子代理）及 docs/tools/acp-agents.md（/acp spawn 需外部 ACP harness 与对应凭据），默认路径不成立。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) independent_context：非线程的默认 sessions_spawn 使用 context: \"isolated\"，每个子代理在独立的子会话中运行，互不可见对话历史（可选参数 context: \"fork\" 可复制父会话，线程绑定子代理默认 fork）；2) messages：父代理可通过 sessions_send 向已派出的子代理或处于 sessions_yield(waitFor: \"message\") 暂停中的子代理续发消息；3) shared_files：同代理隐式/默认子代理继承同一工作区（~/.openclaw/workspace），直接读写同一工作区文件（可选参数 cwd 或 worktree: true 可隔离目录）。权限：受限发送者的子代理继承发送者工具策略与工作区限制，同代理默认继承父运行时的模型、思考等级与记忆受众血缘。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/subagents/tool-reference.md#L12-L24",
+          "locator": "docs/tools/subagents/tool-reference.md：Context modes",
+          "lines": "L12-L24",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认委派路径（非线程）",
+          "note": "非线程原生子代理默认以 isolated 启动干净的子会话记录；context: \"fork\" 为可选参数。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/subagents/operations.md#L140-L150",
+          "locator": "docs/tools/subagents/operations.md",
+          "lines": "L140-L150",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具（sessions_send）",
+          "note": "父代理可检查保留的子代理记录并用 sessions_send 向该子会话续发消息继续执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/subagents/tool-reference.md#L48-L55",
+          "locator": "docs/tools/subagents/tool-reference.md",
+          "lines": "L48-L55",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认委派路径",
+          "note": "子代理默认继承请求者的工具与工作区（~/.openclaw/workspace），未传 worktree: true 或独立 cwd 时共享工作区文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未发现多个代理在执行中共同读写的框架维护结构化黑板或任务表（subagentRuns 仅由宿主机管理运行状态，Swarm collectors 通过返回值/结果收集返回），故不记 shared_state。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) async_wait：sessions_spawn 接受后立即返回 runId，不阻塞父代理；父代理可继续工作，完成后通过 announce 推送回父会话，或由父代理调用 sessions_yield / subagents(action: \"wait\") / agents_wait（Swarm 收集器在 Code Mode 中由 agents.run 等待）获取结果；2) cancel_propagation：带 runId 的 chat.abort、sessions.abort、对话中的 /stop 与 /reset 会连带取消该运行关联的子代理及整棵后代树（含 Swarm 收集器）；但取消 subagents(action: \"wait\") 等待调用时提示“tasks continue running”不取消子代理，且不带 runId 的 chat.abort 不连带取消，故 cancel_coverage 为 some_ways。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/subagents/slash-command.md#L96-L103",
+          "locator": "docs/tools/subagents/slash-command.md：Non-blocking, push-based completion",
+          "lines": "L96-L103",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认委派路径",
+          "note": "sessions_spawn 启动后即返回 runId 而不等待子任务完成，完成后向请求者推送结果或由 sessions_yield 等待。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/subagents/operations.md#L173-L180",
+          "locator": "docs/tools/subagents/operations.md：Stopping",
+          "lines": "L173-L180",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认网关停止/取消路径",
+          "note": "显式 Stop 目标父运行会连带取消关联的子代理及其所有后代（含 Swarm 收集器）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/subagents/operations.md#L251-L263",
+          "locator": "docs/tools/subagents/operations.md：Stopping",
+          "lines": "L251-L263",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关中止范围",
+          "note": "带 runId 的 chat.abort/sessions.abort 与 /stop 会连带取消后代树；不带 runId 的 chat.abort 不连带取消。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/tools/subagents-tool.ts#L190-L195",
+          "locator": "src/agents/tools/subagents-tool.ts：waitForSelectedRuns",
+          "lines": "L190-L195",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "subagents wait 工具",
+          "note": "取消 subagents(action: \"wait\") 等待时仅中止等待本身，子代理任务继续运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "cancel_coverage 三种方式逐项判定：1) 用户打断当前回合（/stop、带 runId 的 chat.abort）：连带取消（不带 runId 的 chat.abort 不连带）；2) 取消等待中的调用（subagents wait 中止）：不连带，子代理继续运行；3) 取消父运行（sessions.abort、/reset）：连带取消整个后代树。因此记 some_ways，cancel_depth 记 whole_tree。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "whole_tree",
+        "cancel_coverage": "some_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) internal_code：核心内置工具（src/agents/openclaw-tools.ts、tool-catalog.ts）；2) plugin_api：插件经 api.registerTool 注册工具，默认启用的 memory-core（intent、memory_search、memory_get）与 browser 插件已默认在用，且用户可通过 openclaw plugins install 或扩展目录添加插件；3) external_protocol_service：原生 MCP 客户端（mcp.servers 配置或 openclaw mcp add），添加服务器配置即开放，无需另改总开关；4) embedder_declared：Gateway 的 OpenResponses HTTP 端点（POST /v1/responses）支持调用方在请求中传 tools（function tools）并由嵌入方执行后回传 function_call_output，但该端点默认关闭（需设 gateway.http.endpoints.responses.enabled: true），故不进 via_default_entry。未发现将用户脚本自动注册为模型可按名调用独立工具的机制。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/agents/tool-catalog.ts#L130-L190",
+          "locator": "src/agents/tool-catalog.ts",
+          "lines": "L130-L190",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "核心内置工具",
+          "note": "核心代码定义并注册内置工具目录（read、exec、sessions_spawn 等）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/memory-core/index.ts#L344-L360",
+          "locator": "extensions/memory-core/index.ts",
+          "lines": "L344-L360",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认启用的内置插件（memory-core）",
+          "note": "memory-core 通过 api.registerTool 注册 memory_search、memory_get、intent 工具，默认在用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/mcp.md#L11-L32",
+          "locator": "docs/tools/mcp.md",
+          "lines": "L11-L32",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "MCP 客户端",
+          "note": "通过 mcp.servers 配置、openclaw mcp add 或 Control UI 添加 MCP 服务器，将其工具暴露给代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/gateway/openresponses-http-api.md#L110-L119",
+          "locator": "docs/gateway/openresponses-http-api.md：Tools (client-side function tools)",
+          "lines": "L110-L119",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "OpenResponses HTTP API（默认关闭，需配置启用）",
+          "note": "调用方可在 /v1/responses 请求中声明客户端函数工具并自行执行后回传 function_call_output。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "user_script 经查 docs/tools/ 与 src/agents/ 未发现将用户脚本自动注册为独立具名工具的机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "plugin_api"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) project_rules：工作区（默认 ~/.openclaw/workspace）中的 AGENTS.md、SOUL.md、TOOLS.md、USER.md、IDENTITY.md 等在每个会话开始时自动载入；2) skill_directory：从 <workspace>/skills、<workspace>/.agents/skills、~/.agents/skills、<state-dir>/skills 及内置 skills 发现 SKILL.md，按需由模型装载，也可由用户通过斜杠命令按名调用（按总则 R8 只计本项）；3) role_template：用户可通过 agents.entries.<id>（或 openclaw agents add）定义多个具名代理，各自拥有独立工作区 SOUL.md/AGENTS.md、模型与工具范围，并按名用于会话路由或委派。可选：工作流定义（Lobster）需另装 @openclaw/lobster 插件并启用工具，不计入默认开放。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/agent-workspace.md#L68-L78",
+          "locator": "docs/concepts/agent-workspace.md：Workspace file map",
+          "lines": "L68-L78",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工作区（~/.openclaw/workspace）",
+          "note": "AGENTS.md 与 SOUL.md 在每次会话开始时自动载入。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/skills.md#L13-L52",
+          "locator": "docs/tools/skills.md：Loading order",
+          "lines": "L13-L52",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "技能目录装载",
+          "note": "按优先级从工作区、用户目录及内置目录发现 SKILL.md，支持按需装载与用户斜杠命令调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/multi-agent.md#L53-L60",
+          "locator": "docs/concepts/multi-agent.md",
+          "lines": "L53-L60",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "多代理角色配置",
+          "note": "可通过 agents.entries 配置多个具名代理及其各自工作区、模型与工具范围。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "executable_items 核对：project_rules（Markdown 说明）、skill_directory（SKILL.md 指令；附带脚本由模型通过 exec 运行，非框架执行）、role_template（配置与 Markdown 人格）均不由框架执行代码，故填 []。未见独立于技能目录的自定义 prompt_template 文件路径。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "save",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "插件 API（api.on(...)）覆盖全部七个阶段：input（before_agent_run 门控、before_prompt_build 修改、before_dispatch/inbound_claim 认领）、model_call（before_model_resolve 修改模型/回退链、llm_input/llm_output/model_call_started 观察）、tool_before_after（before_tool_call 修改/阻断、after_tool_call 观察、subagent_spawned/ended）、save（tool_result_persist 与 before_message_write 同步修改/阻断落盘）、end（before_agent_finalize 修改并要求继续模型回合、agent_end/session_end 观察；另有内部钩子 command:new/reset）、context_compaction（before_compaction/after_compaction 观察）、session_start（session_start 观察）。默认已在用：memory-core 注册 before_prompt_build（input）与 before_agent_reply（input），browser 注册 session_end（end），Quick start 启用的内部钩子 session-memory 监听 command:new/reset/session:auto-reset（end）。仅观察阶段：context_compaction 与 session_start。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/plugins/hooks/reference.md#L123-L195",
+          "locator": "docs/plugins/hooks/reference.md：Hook catalog",
+          "lines": "L123-L195",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "插件生命周期钩子（api.on）",
+          "note": "完整列出 before_model_resolve、before_prompt_build、before_agent_run、before_tool_call、tool_result_persist、before_message_write、before_agent_finalize、before_compaction/after_compaction、session_start/session_end 等事件点与契约。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/memory-core/index.ts#L369-L371",
+          "locator": "extensions/memory-core/index.ts",
+          "lines": "L369-L371",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认启用的 memory-core 插件",
+          "note": "默认在用的 memory-core 插件注册了 before_prompt_build（input）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/extensions/browser/plugin-registration.ts#L277",
+          "locator": "extensions/browser/plugin-registration.ts",
+          "lines": "L277",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认启用的 browser 插件",
+          "note": "默认在用的 browser 插件注册了 session_end（end）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/hooks/bundled/session-memory/HOOK.md#L10-L30",
+          "locator": "src/hooks/bundled/session-memory/HOOK.md",
+          "lines": "L10-L30",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Quick start 默认启用的内部钩子 session-memory",
+          "note": "session-memory 挂在 command:new、command:reset、session:auto-reset（end）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认启用插件中未逐一检查全部 86 个提供方插件是否各自注册了更多时点，但至少 input（memory-core）与 end（browser、session-memory）已确认在用（子维度总则：in_use_by_default 记至少这些）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "input",
+          "end"
+        ],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "save",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "context_compaction",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "public_protocol",
+        "cli_subprocess",
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) public_protocol：提供 openclaw acp（ACP 服务端，经 stdio 接编辑器/客户端并转发到网关跑完整循环），以及可选启用的网关 HTTP 兼容端点 /v1/chat/completions 与 /v1/responses（均在背后跑完整网关代理回合）；2) cli_subprocess：提供 openclaw agent --json 与 openclaw agent exec --json 非交互子进程入口；3) service_api：网关本身开放有完整文档的 WebSocket 协议（chat.send、agent、agent.wait、sessions.*），Quick start 引导默认生成并写入 gateway.auth.token 到本地配置供外部程序使用，故 service_api 在所选入口直接开放（凭令牌）。@openclaw/gateway-client 仅包装网关 WebSocket 协议且协议本身有公开文档，不单记 library；packages/sdk 为 private 包不公开。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/cli/acp.md#L10-L28",
+          "locator": "docs/cli/acp.md",
+          "lines": "L10-L28",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "ACP 服务端桥接",
+          "note": "openclaw acp 作为 ACP 服务端通过 stdio 接收外部编辑器/客户端请求并转发至网关会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/cli/agent.md#L30-L42",
+          "locator": "docs/cli/agent.md：agent exec",
+          "lines": "L30-L42",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "CLI 非交互子进程入口",
+          "note": "openclaw agent 与 openclaw agent exec 支持 --json 结构化输出，用于脚本与 CI 子进程调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/gateway/external-apps.md#L10-L55",
+          "locator": "docs/gateway/external-apps.md",
+          "lines": "L10-L55",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关 WebSocket 服务 API",
+          "note": "外部应用通过有文档的 Gateway WebSocket 协议调用 agent/agent.wait/sessions.* 等方法。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/start/wizard.md#L279-L285",
+          "locator": "docs/start/wizard.md：Gateway",
+          "lines": "L279-L285",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Quick start 默认令牌",
+          "note": "引导默认在 token 模式下自动生成并写入网关令牌，无需额外改设置。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "needs_official_package 为 []：openclaw acp 与 openclaw agent 随主包提供；Gateway WebSocket 协议有公开文档，@openclaw/gateway-client 为可选客户端封装包而非必须。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "service_api"
+        ],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) user_interaction：Control UI、TUI（openclaw tui）及已配置聊天渠道接收用户输入；2) api：对应 F32 的服务 API（Gateway WebSocket，默认凭安装生成的 gateway.auth.token 直接开放）、CLI 子进程与公共协议服务端；3) schedule：cron.enabled 默认开启，模型默认拥有 automations（cron）工具，用户可用 openclaw automations 或 /loop 创建定时任务，另有默认每 30 分钟的 heartbeat；4) external_event：automations 原生支持 on-exit（监视命令退出）、stream（--stream-command 监管长生命周期命令并按行批处理触发）与 trigger.script（条件监视器），无需额外改设置即可使用；另有可选的 HTTP webhooks（hooks.enabled）与 mcp-events 插件。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/gateway/external-apps.md#L10-L55",
+          "locator": "docs/gateway/external-apps.md",
+          "lines": "L10-L55",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "API 触发（Gateway WebSocket）",
+          "note": "外部程序可通过 Gateway WebSocket 协议发起 agent 回合。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/automation/cron-jobs/schedules.md#L12-L26",
+          "locator": "docs/automation/cron-jobs/schedules.md：Schedule types",
+          "lines": "L12-L26",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "原生定时与事件流触发（cron.enabled=true）",
+          "note": "原生支持 at/every/cron 定时，以及 on-exit 与 stream（--stream-command）外部事件监视触发。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/gateway/heartbeat.md#L15-L23",
+          "locator": "docs/gateway/heartbeat.md",
+          "lines": "L15-L23",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认心跳调度",
+          "note": "未显式配置心跳时主代理默认每 30 分钟由调度器排入心跳回合。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "全部四项在所选 Gateway 入口下均直接开放（api 随 F32.via_default_entry 中的 service_api 计入）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "api",
+          "schedule",
+          "external_event"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "local_service",
+      "unknown_reason": null,
+      "value_note": "按配置记录钉住的状态（Quick start 后运行 openclaw gateway install），Gateway 注册为操作系统服务管理器托管的常驻服务（macOS 为 LaunchAgent，Linux 为 systemd 用户单元），由系统负责启动与保活；退出 Control UI 浏览器页面或 TUI 后，Gateway 服务与正在执行的任务继续运行（continues_after_ui_exit: yes）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/start/getting-started.md#L83-L94",
+          "locator": "docs/start/getting-started.md：Install the Gateway service",
+          "lines": "L83-L94",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "所选入口（openclaw gateway install）",
+          "note": "官方快速开始指导停掉前台网关后运行 openclaw gateway install 安装为系统服务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/queue.md#L68-L71",
+          "locator": "docs/concepts/queue.md",
+          "lines": "L68-L71",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Gateway 回合生命周期",
+          "note": "已接受的回合在请求返回或客户端断开后继续执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "环境前提 host_os 为 macOS 或 Linux（按前面的 macOS 为 LaunchAgent，Linux 为 systemd 用户单元），均属 local_service。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "1) 定时任务（automations）的定义、运行状态与历史持久化在共享 SQLite 数据库中，网关重启后按计划继续调度执行（重启时对过期任务做重排而非阻塞启动）；会话目标（goal）与未完成主会话/子代理恢复状态也持久化并在重启后由恢复流程接续；2) 交互输入队列（interactive_queue）为 in_memory：运行中提交的后续消息默认进入进程内队列（steer/followup/collect）与内存中的 chatQueuedTurns Map，网关关闭或重启时会以重启中止错误结束排队项而不跨重启自动执行。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/automation/cron-jobs/how-it-works.md#L15-L25",
+          "locator": "docs/automation/cron-jobs/how-it-works.md：How automations work",
+          "lines": "L15-L25",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "automations 持久化",
+          "note": "任务定义、运行状态与历史持久化在共享 SQLite 数据库中，重启不丢失调度并在重启后继续触发。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/concepts/queue.md#L12-L42",
+          "locator": "docs/concepts/queue.md：How it works / Defaults",
+          "lines": "L12-L42",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "交互输入排队（默认 steer 模式）",
+          "note": "入站与后续消息通过进程内队列（steer/followup/collect）串行化排队。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/src/gateway/chat-queued-turns.ts#L1-L36",
+          "locator": "src/gateway/chat-queued-turns.ts：QueuedChatTurnMap",
+          "lines": "L1-L36",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关交互排队状态",
+          "note": "待处理的 followup/collect 排队回合保存在进程内存 Map 中。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "交互输入队列虽可能先将消息文本写入会话记录，但待执行队列本身（chatQueuedTurns）在进程内存中，重启后不会自动执行未启动的排队回合，故 interactive_queue 记 in_memory。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) blocking_approval（block_kind: [\"question\"]）：主会话默认注册 ask_user 工具，模型可向用户提出 1-3 个结构化问题并暂停等待回答后继续；默认配置 tools.exec.mode=full（ask=off），普通命令执行不弹权限审批；2) message_notification：Control UI 在首次发送消息时自动请求浏览器/系统通知权限，并在浏览器标签页标题（document.title）前缀显示待处理数量（如 (2) ...），依赖浏览器通知权限与标签页标题显示；3) resumable_todo：默认注册的 create_goal / update_goal 工具创建的会话目标跨进程重启持久化，当目标进入 paused、blocked 或 budget_limited 状态时等待用户通过 /goal resume 或 UI Resume 决定是否恢复（发送普通消息不会自动恢复）。注：suggest_task 工具登记的后续任务卡不跨网关重启保留，不计入 resumable_todo。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/ask-user.md#L10-L35",
+          "locator": "docs/tools/ask-user.md",
+          "lines": "L10-L35",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "主会话默认工具（ask_user）",
+          "note": "ask_user 允许代理向用户提出结构化问题并暂停等待回答后再继续。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/ui/src/app/notifications-auto-prompt.ts#L40-L85",
+          "locator": "ui/src/app/notifications-auto-prompt.ts：autoPromptNotificationsOnSend",
+          "lines": "L40-L85",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Control UI 浏览器通知",
+          "note": "Control UI 在直接发送消息时自动请求浏览器/原生通知权限以推送离线/跨页提醒。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/ui/src/app/app-host.document-title.test.ts#L262-L270",
+          "locator": "ui/src/app/app-host.document-title.test.ts",
+          "lines": "L262-L270",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Control UI 标签页标题",
+          "note": "有待处理审批/注意项时在浏览器标签页标题前缀加上计数（如 (2) ...）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/openclaw/openclaw/blob/b556fdf457b026574bf0f1e7b4914b15f3f179ce/docs/tools/goal.md#L16-L24",
+          "locator": "docs/tools/goal.md",
+          "lines": "L16-L24",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具（create_goal / update_goal）",
+          "note": "会话目标跨进程重启持久化，在 paused/blocked/budget_limited 状态下等待用户决定是否恢复（L108-L125）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认 tools.exec.mode=full（ask=off），因此 block_kind 仅记 question 不记 permission；suggest_task 因不跨重启保留而不计 resumable_todo；未见固定字段交给人按字段读取的 structured_handoff。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "question"
+        ]
+      }
+    }
+  }
+}

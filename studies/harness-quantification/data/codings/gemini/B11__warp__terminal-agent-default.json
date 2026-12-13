@@ -1,0 +1,1424 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "B11__warp__terminal-agent-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。桌面应用内置代理采用 ConversationDriver::Native（owns_turn_lifecycle = true），向云端 MAA 端点发起请求并接收流式 ClientActions，在本地执行工具后由 send_follow_up_for_conversation 将结果交回模型继续循环，直到 StreamFinished 且无待续动作。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/conversation_driver.rs#L5-L30",
+          "locator": "app/src/ai/agent/conversation_driver.rs：ConversationDriver::Native",
+          "lines": "L5-L30",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "Native 驱动由本地客户端持有回合生命周期（owns_turn_lifecycle=true）并执行工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller.rs#L2155-L2214",
+          "locator": "app/src/ai/blocklist/controller.rs：send_follow_up_for_conversation",
+          "lines": "L2155-L2214",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "工具执行完成后将 finished_results 打包为 ActionResult 续发回 MAA 服务端，推进模型循环。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "核对 secondary_modes 清单：已对照官方文档 Slash Commands 表（docs-llms-full.txt L2830-2882）与 Warp quickstart（L55514-55660）。终端普通命令不经模型；/plan、/orchestrate、/new、/agent、/compact、/fork、/rewind 等均留在 model_loop；/cloud-agent 与 /handoff 切换到云端代理入口（属另一入口）。未发现 user_stepwise、explicit_workflow 或 event_scheduling 路径，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。默认自动启用 Agent Task Lists：复杂请求下代理自动生成结构化任务表并实时更新状态，客户端通过 UpdatePendingTodos / MarkTodosCompleted 接收并在 AIAgentTodoList 中保存展示，但不强制按表顺序拦截执行；另并存富文本计划文档（/plan 与 CreateDocuments）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/task-lists/",
+          "locator": "docs-llms-full.txt L2921-L2974：Agent Task Lists",
+          "lines": "L2921-L2974",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "无需配置，代理自动为复杂请求生成结构化任务列表并更新各步骤状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/todos/mod.rs#L6-L89",
+          "locator": "app/src/ai/agent/todos/mod.rs：AIAgentTodoList",
+          "lines": "L6-L89",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "客户端维护 pending_items 与 completed_items 状态表供界面展示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/convert_from.rs#L343-L395",
+          "locator": "app/src/ai/agent/api/convert_from.rs：UpdatePendingTodos / MarkTodosCompleted",
+          "lines": "L343-L395",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "服务端流式下发待办更新与完成操作到客户端任务表。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。model_end_signal：服务端发送 StreamFinished(Done) 且无待执行动作时回合成功结束；user_interrupt：用户可通过 Ctrl+C 或界面取消按钮调用 cancel_conversation_progress 中止当前回合。文档未涉及：闭源 MAA 服务端是否存在默认预算截止（budget）；客户端无默认验证门控（verification_condition）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller.rs#L4089-L4097",
+          "locator": "app/src/ai/blocklist/controller.rs：StreamFinished::Reason::Done",
+          "lines": "L4089-L4097",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "收到 StreamFinished(Done) 后标记响应流成功完成。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller.rs#L3384-L3397",
+          "locator": "app/src/ai/blocklist/controller.rs：cancel_conversation_progress",
+          "lines": "L3384-L3397",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "支持用户主动取消正在进行的对话回合。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/agent-profiles-permissions/",
+          "locator": "docs-llms-full.txt L590：Agent Profiles & Permissions",
+          "lines": "L590",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "文档说明交互过程中可用 Ctrl+C 停止当前任务。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。call_retry：ResponseStream::begin_recovery 对可恢复错误按退避自动重试或联网后重试，最多 MAX_RECOVERY_ATTEMPTS=3 次（已收 ClientActions 后改发 ResumeConversation）；model_self_repair：工具失败结果通过 ActionResult 序列化并经 send_follow_up_for_conversation 交回模型自修；escalate_to_human：回合处于 Error/Cancelled 状态时，agent_message_bar 显示可点击的恢复入口（Cmd+Shift+R / Ctrl+Alt+R to resume conversation），派发 ResumeConversation 从原任务继续。文档未涉及：闭源服务端是否有输入修正或循环检测。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller/response_stream.rs#L35-L35",
+          "locator": "app/src/ai/blocklist/controller/response_stream.rs：MAX_RECOVERY_ATTEMPTS & begin_recovery",
+          "lines": "L35",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "共享恢复预算上限为 3 次（含重试与自动恢复）；具体分支见 L493-L534。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/convert_to.rs#L668-L720",
+          "locator": "app/src/ai/agent/api/convert_to.rs：TryFrom<AIAgentActionResult>",
+          "lines": "L668-L720",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "各类工具执行结果（含错误）转换为 ActionResult 请求发回模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/agent_view/agent_message_bar.rs#L603-L621",
+          "locator": "app/src/ai/blocklist/agent_view/agent_message_bar.rs：show_resume",
+          "lines": "L603-L621",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "状态为 Error 或 Cancelled 时显示可点击的 ResumeConversation 入口继续原任务。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。桌面应用进程内的 BlocklistAIController 与前端同进程（owns_turn_lifecycle = true），负责本地执行工具并决定向云端 MAA 服务（https://app.warp.dev/ai/multi-agent）续发工具结果；云端服务负责模型调用、提示组装与流式事件下发。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/conversation_driver.rs#L22-L30",
+          "locator": "app/src/ai/agent/conversation_driver.rs：owns_turn_lifecycle",
+          "lines": "L22-L30",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "Native 驱动在同一应用进程内管理回合生命周期与工具执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/warp_multi_agent_client/src/lib.rs#L135-L150",
+          "locator": "crates/warp_multi_agent_client/src/lib.rs：endpoint_url",
+          "lines": "L135-L150",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "客户端经 HTTPS SSE/protobuf 连接云端 /ai/multi-agent 端点。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。main_process：ReadFiles 等本地文件读写工具直接在 Warp 应用主进程执行；subprocess：ShellCommandExecutor 在本地用户登录 shell PTY 子进程执行命令，CLI 型 MCP 服务器亦作为本地子进程拉起。内置 warp-factory MCP 为远端 Streamable HTTP 服务。可选：云端代理运行在云端沙箱，不混入本机基线。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/action_model/execute/read_files.rs#L237-L268",
+          "locator": "app/src/ai/blocklist/action_model/execute/read_files.rs：ReadFilesExecutor",
+          "lines": "L237-L268",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "本地路径直接调用 read_local_file_context 在主进程异步读取文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/action_model/execute/shell_command.rs#L45-L89",
+          "locator": "app/src/ai/blocklist/action_model/execute/shell_command.rs：ShellCommandExecutor",
+          "lines": "L45-L89",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "shell 命令通过本地终端 PTY 子进程执行并监控输出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/mcp/src/runtime.rs#L236-L236",
+          "locator": "crates/mcp/src/runtime.rs：CLI MCP 子进程",
+          "lines": "L236",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "stdio/CLI 型 MCP 服务器通过 tokio::process::Command::new 作为子进程启动。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。本地执行核心层（BlocklistAIHistoryModel 与 AIConversation）持有并持久化会话状态到本地存储，并在每次向 MAA 发起请求时通过 task_context.tasks 交出任务历史。云端会话存储（is_cloud_conversation_storage_enabled 默认 true）为云端镜像，关闭后本地会话仍可独立工作。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/impl.rs#L65-L68",
+          "locator": "app/src/ai/agent/api/impl.rs：generate_multi_agent_output",
+          "lines": "L65-L68",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "每次请求由客户端核心层通过 task_context: params.tasks 传入会话任务状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/persistence.rs#L28-L40",
+          "locator": "app/src/ai/blocklist/persistence.rs：PersistedAIInput",
+          "lines": "L28-L40",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "Blocklist AI 会话与输入状态持久化到本地数据库。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。各会话通过 AIConversationId 逻辑标识区分并在本地/云端按编号存储；多个会话在同一 Warp 进程内运行并共享所在终端会话的工作目录，默认不为每个会话分配独立进程、专用工作目录、文件系统覆盖层或容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/impl.rs#L122-L132",
+          "locator": "app/src/ai/agent/api/impl.rs：api::request::Metadata",
+          "lines": "L122-L132",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "请求携带 conversation_id（AIConversationId）以逻辑标识区分不同会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/local-agents/interacting-with-agents/",
+          "locator": "docs-llms-full.txt L8993-L9000：Interacting with agents",
+          "lines": "L8993-L9000",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口",
+          "note": "多个代理会话可在同一应用的不同窗口、标签或分屏中并存，绑定到各自终端会话。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "protocol_gateway",
+      "unknown_reason": null,
+      "value_note": "厂商云端：快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。客户端仅通过 protobuf/SSE 与 Warp 托管云端服务 https://app.warp.dev/ai/multi-agent 通信，由云端统一网关转发至 OpenAI、Anthropic、Google、xAI、Fireworks AI 等多家模型提供方。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/warp_multi_agent_client/src/lib.rs#L48-L68",
+          "locator": "crates/warp_multi_agent_client/src/lib.rs：generate_multi_agent_output",
+          "lines": "L48-L68",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "客户端统一通过 protobuf/SSE 向 Warp 服务端 /ai/multi-agent 发请求。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/inference/model-choice/",
+          "locator": "docs-llms-full.txt L7998-L8127：Agent model choice",
+          "lines": "L7998-L8127",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "Warp 服务端路由并支持 OpenAI、Anthropic、Google、xAI 及 Fireworks AI 等多家提供方模型。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。native_structured：客户端在请求中声明 supported_tools 与 supports_parallel_tool_calls=true，服务端将模型结构化工具调用流式下发为 ResponseEvent::ClientActions；protocol_translation：默认挂载内置 warp-factory MCP 服务器且支持 .warp/.mcp.json，经 CallMcpTool 将模型调用转换为 MCP 协议请求。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/impl.rs#L81-L86",
+          "locator": "app/src/ai/agent/api/impl.rs：settings.supported_tools",
+          "lines": "L81-L86",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "请求声明支持的结构化工具列表及并行工具调用能力。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller.rs#L3675-L3689",
+          "locator": "app/src/ai/blocklist/controller.rs：ResponseEvent::ClientActions",
+          "lines": "L3675-L3689",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "客户端接收服务端下发的结构化 ClientActions 并交由 action_model 执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/action_model/execute/call_mcp_tool.rs#L135-L150",
+          "locator": "app/src/ai/blocklist/action_model/execute/call_mcp_tool.rs：CallMcpTool",
+          "lines": "L135-L150",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "将模型的 CallMcpTool 调用转换并路由到对应的 MCP 服务器工具。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "per_request_routing",
+        "failover",
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": null
+      },
+      "unknown_reason": null,
+      "value_note": "推断：快照提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。型号由服务端决定：客户端默认 profile base_model=None，内置兜底 id='auto'；docs 说明 Auto 系列（如 auto、auto-genius）按任务特征动态路由模型（per_request_routing），所选型号不可用时自动按预定义链回退（failover）。model_selected_delegation：RunAgentsRequest 支持模型为子代理指定 model_id。子维度未确认：辅助调用（共享 block 标题、Active AI 被动建议等）在闭源服务端选择型号，auxiliary_models 记 null。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/inference/model-choice/",
+          "locator": "docs-llms-full.txt L8012-L8023：Auto models",
+          "lines": "L8012-L8023",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "Auto 模型路由根据任务复杂度和速度/成本目标动态选择底层模型。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/inference/model-choice/",
+          "locator": "docs-llms-full.txt L8148-L8159：Model fallback",
+          "lines": "L8148-L8159",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "所选型号因故障或容量不可用时，Warp 自动沿预定义链回退至备用型号继续对话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/action_model/execute/run_agents.rs#L778-L818",
+          "locator": "app/src/ai/blocklist/action_model/execute/run_agents.rs：effective_model_id",
+          "lines": "L778-L818",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "RunAgents 支持主代理为整批或单个子代理指定 model_id。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "逐项核对 auxiliary_models 清单：1) 标题生成：shared_block_title_generation 默认开，调用服务端 generate_shared_block_title（app/src/server/server_api/block.rs L43），实际型号由闭源服务端决定；会话标题本地生成无模型调用。2) 上下文压缩/摘要：/compact 为手动斜杠命令（可选），稳态自动压缩未核实。3) 动作审核分类：权限判断为本地规则/启发式，无模型调用（bert_tiny ONNX 用于输入自然语言检测且默认关）。4) 联网搜索：走提供方第一方原生搜索工具，属托管服务内部选择。5) 媒体理解：无独立辅助模型。6) 生成类工具：Active AI（GeneratePassiveSuggestions 走 /ai/passive-suggestions）在闭源服务端执行，无法确认是否与主循环同型号，故 auxiliary_models 置 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "unknown",
+      "value": null,
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": "closed_source",
+      "value_note": "客户端请求构造（app/src/ai/agent/api/impl.rs）与默认 profile（ai_execution_profile.rs）未设置 output_limit、total_tokens、call_count、time 或 money 默认上限（仅含可选的 context_window_limit，属窗口限制不计入；QuotaLimit 属订阅额度不计入）。代理循环与模型调用运行在闭源 MAA 服务端（https://app.warp.dev/ai/multi-agent），docs-llms-full.txt 未说明本地 Agent Mode 是否存在服务端施加的单次输出限制、步数或时长上限，故记 unknown（closed_source）。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "已查 app/src/ai/agent/api/impl.rs L65-121、crates/cloud_object_models/src/ai_execution_profile.rs L394-421 及 docs-llms-full.txt（搜索 max_tokens/max_turns/max_steps/timeout/truncat），客户端无默认预算阈值，服务端闭源且文档未涉及。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "客户端每次向 /ai/multi-agent 发请求时，通过 conversation.compute_active_tasks() 收集当前活动任务树中的 api::Task.messages（顺序消息列表）连同本次 input 一并发送，不作客户端控制条目过滤。实际向模型拼装请求与服务端历史管理在闭源服务端进行；本快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17（SOURCE.txt），故置信度定为 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/impl.rs#L63-L68",
+          "locator": "app/src/ai/agent/api/impl.rs：generate_multi_agent_output",
+          "lines": "L63-L68",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "每次构造服务端请求时将 params.tasks 放入 TaskContext，连同 convert_input(params.input) 发往 /ai/multi-agent。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller.rs#L3135-L3148",
+          "locator": "app/src/ai/blocklist/controller.rs：send_request_input",
+          "lines": "L3135-L3148",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "发送代理请求时以 active_tasks（由 conversation.compute_active_tasks() 生成）作为 ConversationData.tasks。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/conversation.rs#L1568-L1586",
+          "locator": "app/src/ai/agent/conversation.rs：compute_active_tasks",
+          "lines": "L1568-L1586",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "收集活动任务及其消息列表，不在客户端按控制条目删跳历史。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "代理编排与最终 LLM 请求构造位于 Warp 闭源服务端，客户端仅发送 active_tasks 与最新 input；按 F13 scope_rule 依客户端可见代码判为 sequential_messages，服务端层记入 value_note。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "客户端 read_local_file_context 对文本文件按 MAX_FILE_READ_BYTES（1,000,000 字节）逐行截断；官方文档明确说明超出上下文窗口限制时 Warp 会自动摘要对话以释放空间。可选：/compact、/compact-and、/fork-and-compact 为手动摘要命令；SummarizationViaMessageReplacement 标志在 DOGFOOD_FLAGS，稳定版不启用。文档未涉及：tool_result_replacement、segment_selection（服务端上下文管理闭源）。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/action_model/execute.rs#L1108-L1190",
+          "locator": "app/src/ai/blocklist/action_model/execute.rs：MAX_FILE_READ_BYTES 与 read_local_file_context",
+          "lines": "L1108-L1190",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "ReadFiles 等工具读取本地文本文件时按 MAX_FILE_READ_BYTES（1 MB）截断。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/local-agents/interacting-with-agents/",
+          "locator": "Context window management",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "官方文档说明当对话超出模型上下文窗口时，Warp 会自动摘要对话以释放空间。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "自动摘要触发于服务端（客户端未见自动摘要逻辑，由官方文档确认）；客户端工具结果除文件读取 1 MB 截断外未见其他整条替换或语义分段选择逻辑。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword",
+        "semantic_retrieval",
+        "structural_index"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_specified：输入中用 @ 引用文件、目录、代码符号、Warp Drive 对象与块，以及图片/拖放附件；keyword：默认注册 Grep、FileGlob、FileGlobV2 工具；semantic_retrieval：默认注册 SearchCodebase 工具且默认构建启用 FullSourceCodeEmbedding（远端全量源码嵌入检索）；structural_index：SearchCodebase 在嵌入未就绪或失败时回退到 RepoOutlines（基于代码符号大纲的检索）。网页搜索（web_search_enabled=true）与 URL 抓取不计入；技能（ReadSkill）按需读取不计入。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/local-agents/agent-context/using-to-add-context/",
+          "locator": "How the @ context menu works",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "用户可在提示中用 @ 指定文件、目录、代码符号、Warp Drive 对象与终端块作为上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/impl.rs#L225-L303",
+          "locator": "app/src/ai/agent/api/impl.rs：get_supported_tools",
+          "lines": "L225-L303",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "本地会话默认声明 Grep、FileGlob、FileGlobV2（关键词）及 SearchCodebase 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/get_relevant_files/controller.rs#L253-L307",
+          "locator": "app/src/ai/get_relevant_files/controller.rs：GetRelevantFilesController::get_relevant_files",
+          "lines": "L253-L307",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "SearchCodebase 优先使用 FullSourceCodeEmbedding（语义嵌入检索），未就绪或失败时回退到 RepoOutlines（符号大纲结构检索）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "FullSourceCodeEmbedding 在 app/Cargo.toml 默认 features 与 app/src/features.rs 中启用；RepoOutlines 作为内置回退路径在索引未完成时生效。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认启用 rules_enabled（memory_enabled=true），自动发现项目 AGENTS.md / WARP.md 及全局 ~/.agents/AGENTS.md 并在新会话带入上下文。服务端可改：官方文档 Agent Memory（Research Preview）称持久记忆存储与自动提取处于研究预览阶段，需加入 waitlist 为团队开启，默认未对普通 Free 账户开启，故不计入 auto_summary、structured_records、retrieval_store。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/ai/src/project_context/model.rs#L582-L585",
+          "locator": "crates/ai/src/project_context/model.rs：规则优先级",
+          "lines": "L582-L585",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "自动发现并加载全局 ~/.agents/AGENTS.md 与项目目录 AGENTS.md / WARP.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/settings/ai.rs#L1694-L1714",
+          "locator": "app/src/settings/ai.rs：memory_enabled",
+          "lines": "L1694-L1714",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "rules_enabled（toml: agents.knowledge.rules_enabled）默认 true。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/agent-memory/",
+          "locator": "Agent Memory (Research Preview)",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "账户档位",
+          "note": "Agent Memory 为研究预览功能，需通过 waitlist 为团队开启，非默认开放。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "规则文件同时计入 F30（总则 R8 例外）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages"
+      ],
+      "unknown_reason": null,
+      "value_note": "本地 SQLite（warp.sqlite 的 agent_conversations 与 agent_tasks 表，最多保留 200 个会话）及默认开启的云端会话存储（is_cloud_conversation_storage_enabled=true）持久化 api::Task 及其消息（UserQuery、AgentOutput、AgentReasoning、ToolCall、ToolCallResult 等）。UpdateTodos 仅记录任务清单子对象变更、ModelUsed/RequestMetadata 为回合元数据，不构成控制条目；Rewind 使用的文件基准版本仅存内存（恢复后的会话禁用 Rewind 按钮）；云端 handoff 周期检查点仅在用户发起云端交接时运行，纯本地会话为 no-op。服务端是否另存压缩边界控制条目未核实。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/persistence/agent.rs#L19-L115",
+          "locator": "app/src/persistence/agent.rs：upsert_agent_conversation",
+          "lines": "L19-L115",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "将 AgentConversationData 与 api::Task（protobuf 编码）持久化到本地 SQLite 的 agent_conversations 与 agent_tasks 表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/settings/privacy.rs#L109-L119",
+          "locator": "app/src/settings/privacy.rs：is_cloud_conversation_storage_enabled",
+          "lines": "L109-L119",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "云端会话存储默认开启。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/block/view_impl/header.rs#L109-L115",
+          "locator": "app/src/ai/blocklist/block/view_impl/header.rs：rewind_button 显示条件",
+          "lines": "L109-L115",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "props.is_restored 为 true 时不显示 Rewind 按钮，说明 diff 回退基准仅限当前进程内未恢复块，不作为持久 state_snapshot。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "warp-proto-apis 仓库不在本快照内，服务端云存储是否包含额外的压缩边界控制条目无法直接核对。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "重启后从本地 SQLite 或云端拉取已保存的 api::Task 列表重建 AIConversation；用户发送后续消息或触发 ResumeConversation 时，将重建的 active_tasks 与输入发往 /ai/multi-agent 由模型继续生成，不在中断的工具调用处跳过模型直接续跑。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/history_model/conversation_loader.rs#L64-L100",
+          "locator": "app/src/ai/blocklist/history_model/conversation_loader.rs：convert_persisted_conversation_to_ai_conversation_with_metadata",
+          "lines": "L64-L100",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "从本地数据库读回 AgentConversation 与 tasks 重建 AIConversation。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/convert_conversation.rs#L62-L115",
+          "locator": "app/src/ai/agent/api/convert_conversation.rs：convert_conversation_data_to_ai_conversation",
+          "lines": "L62-L115",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "从云端 ConversationData 重建 AIConversation 以继续原会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller.rs#L2688-L2708",
+          "locator": "app/src/ai/blocklist/controller.rs：ResumeConversation 请求发送",
+          "lines": "L2688-L2708",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "通过 AIAgentInput::ResumeConversation 连同 active_tasks 发往服务端继续对话。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "本地恢复仅重建对话与任务记录，再由服务端模型继续决定下一步。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时从 api::Task.messages 还原对话历史（UserQuery/AgentOutput/AgentReasoning，对应 conversation）、重放 UpdateTodos 消息还原待办清单（task_plan），以及还原已保存的 ToolCall 与 ToolCallResult（tool_results）。工作区文件不随恢复自动回滚；子代理子任务消息虽在任务树中还原以供展示，但重启后能否以原上下文向已结束/中断的本地子代理继续发消息（SendMessageToAgent）属服务端逻辑且未见本地恢复支持，故不计入 subagent_links。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/convert_conversation.rs#L460-L470",
+          "locator": "app/src/ai/agent/api/convert_conversation.rs：update_todo_list_from_todo_op",
+          "lines": "L460-L470",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "恢复对话时重放 UpdateTodos 消息以重建待办清单（task_plan）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/convert_from.rs#L859-L945",
+          "locator": "app/src/ai/agent/api/convert_from.rs：UserQuery 与 ToolCallResult 还原",
+          "lines": "L859-L945",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "从持久化任务消息还原用户输入、代理回复与工具调用结果（conversation、tool_results）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "未计入 workspace（本地无工作区自动还原）和 subagent_links（云端恢复路径 convert_conversation.rs 将 parent_agent_id/parent_conversation_id 置空，本地跨重启续接子代理未证实）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "session_branch：支持从任意响应块或通过 /fork、/fork-from、命令面板分叉出新会话，原会话保留在会话列表中可继续；workspace_snapshot：默认构建启用 RevertToCheckpoints（app/Cargo.toml 与 app/src/features.rs），提供 Rewind 按钮回退会话并调用 revert_all_diffs / CodeDiffView::revert_changes 将被修改文件恢复为基准版本（新文件删除），生命周期限于当前会话内未恢复的块（props.is_restored 为 true 时禁用）。未见外部副作用补偿操作；重试/恢复时客户端仅校验 tool_call_id 匹配并记警告，未见持久化幂等去重机制（服务端未核实）。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/local-agents/interacting-with-agents/conversation-forking/",
+          "locator": "How conversation forking works",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "支持从当前或历史任意节点分叉新会话，原会话保持独立并可继续。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/terminal/view.rs#L26361-L26408",
+          "locator": "app/src/terminal/view.rs：rewind_ai_conversation",
+          "lines": "L26361-L26408",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "Rewind 从末尾反向遍历该会话的 AIBlock，调用 revert_all_diffs 回退文件改动并截断对话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/inline_action/code_diff_view.rs#L1038-L1055",
+          "locator": "app/src/ai/blocklist/inline_action/code_diff_view.rs：revert_changes",
+          "lines": "L1038-L1055",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "将文件内容恢复为保存的基准版本（新建文件则删除）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "RevertToCheckpoints 在 app/Cargo.toml 默认 features 内且在 app/src/features.rs 中映射启用，确认默认构建开放。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path"
+      ],
+      "facets": {
+        "default_edit": "review",
+        "default_command": "review",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "AIExecutionProfile 支持按动作类别（apply_code_diffs、read_files、execute_commands、write_to_pty、mcp_permissions、run_agents、ask_user_question、computer_use、web_search_enabled 与 mcp_allowlist/denylist）设权限（tool_category），按正则配置 command_allowlist / command_denylist（command_rule），以及在设置界面配置读文件允许目录 directory_allowlist（file_path，在 read_files=AlwaysAsk 时生效）。无按主机/域名过滤网络目标的规则。默认 Default profile 下：apply_code_diffs=AgentDecides 实现为逐次审 diff（review）；execute_commands=AlwaysAsk 且 allowlist 为空、denylist 含 18 条正则，普通命令与联网命令（curl/wget/ssh 等）均需审批（review）；工作区外写文件未设硬拒绝，由审 diff 与命令审批放行（review）。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/cloud_object_models/src/ai_execution_profile.rs#L394-L421",
+          "locator": "crates/cloud_object_models/src/ai_execution_profile.rs：impl Default for AIExecutionProfile",
+          "lines": "L394-L421",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限 profile",
+          "note": "默认 profile 设 apply_code_diffs=AgentDecides、read_files=AgentDecides、execute_commands=AlwaysAsk、write_to_pty=AlwaysAsk、mcp_permissions=AgentDecides、run_agents=AlwaysAsk、command_denylist=18 条、allowlist 全空。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/permissions.rs#L891-L1030",
+          "locator": "app/src/ai/blocklist/permissions.rs：determine_write_permissions_from_active_profile 与 can_autoexecute_command",
+          "lines": "L891-L1030",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限 profile",
+          "note": "apply_code_diffs=AgentDecides 返回 Denied(AgentDecided) 需审 diff；execute_commands=AlwaysAsk 仅 allowlist 命中免审，denylist 命中强制审批。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/settings_view/execution_profile_view.rs#L797-L808",
+          "locator": "app/src/settings_view/execution_profile_view.rs：render_directory_allowlist",
+          "lines": "L797-L808",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "设置界面",
+          "note": "Profile 设置界面公开暴露 Directory allowlist（directory_allowlist）路径规则配置。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "web_search_enabled 为原生网页搜索工具开关，按 tool_category 判；command_denylist 中的 curl/wget/ssh 属 command_rule，不记 network_target。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下，改文件（apply_code_diffs=AgentDecides）、执行命令（execute_commands=AlwaysAsk）、向 PTY 写入（write_to_pty=AlwaysAsk）、调用 MCP 工具（mcp_permissions=AgentDecides 且 allowlist 空）与派发子代理（run_agents=AlwaysAsk）均在单次工具调用执行前暂停并呈现在界面上，由用户逐次批准或拒绝（tool_call 层）。无任务启动前一次性改变后续放行方式的整任务审批（whole_task），也无单次调用内部按具体子效果分步拦停的操作层审批（specific_operation）。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/permissions.rs#L862-L1030",
+          "locator": "app/src/ai/blocklist/permissions.rs：can_use_mcp_server / determine_write_permissions_from_active_profile / can_autoexecute_command",
+          "lines": "L862-L1030",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限 profile",
+          "note": "各类工具调用在执行前经过权限检查并在需要时暂停等待用户确认，一次批准放行该次调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/agent-profiles-permissions/",
+          "locator": "Agent Permissions",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限 profile",
+          "note": "Apply code diffs、Execute commands、Interact with running commands 等均在每次动作前请求用户显式批准。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "默认模式下无自动审核器（auto_reviewer）逐次替用户放行；AgentDecidesCommandExecution 仅在用户把 execute_commands 改为 AgentDecides 时生效。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "默认本地会话无操作系统隔离、容器策略或受限语言运行时沙箱（LocalDockerSandbox 为 dogfood 标志、默认不启用），限制全部由应用层权限引擎 BlocklistAIPermissions 及工具声明门控（get_supported_tools，如 computer_use=Never 不注册工具、check_protected_write_paths 保护 MCP 配置）在执行前检查并强制执行（application_check）。文档交代的各类权限限制均有对应代码检查（prompt_only=absent）。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/permissions.rs#L862-L1256",
+          "locator": "app/src/ai/blocklist/permissions.rs：BlocklistAIPermissions 与 check_protected_write_paths",
+          "lines": "L862-L1256",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "应用代码在工具执行前检查权限 profile、allowlist/denylist 与受保护写路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/warp_features/src/lib.rs#L1075-L1076",
+          "locator": "crates/warp_features/src/lib.rs：DOGFOOD_FLAGS 中的 LocalDockerSandbox",
+          "lines": "L1075-L1076",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "LocalDockerSandbox 仅在 DOGFOOD_FLAGS 启用，稳定默认本地会话不使用容器或 OS 沙箱。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "prompt_only 核对清单：(1) 默认模式 Default profile 的限制由 BlocklistAIPermissions 代码强制执行；(2) 可在会话中不改设置切换的内置模式为 /plan（UserQueryMode::Plan）与 /orchestrate（UserQueryMode::Orchestrate），官方文档未将 /plan 宣称为只读/禁写限制模式（其服务端提示/工具集闭源未查，但未交代为动作限制）；(3) 默认子代理 run_agents 沿用权限检查，无声明为只读的内置子代理角色；(4) 文档列出的限制设置（Apply code diffs、Execute commands、Write to PTY、MCP permissions、Command denylist、Computer Use）均有对应代码检查。因 /plan 服务端处理不可见且快照为替代提交，confidence 定为 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "facets": {
+        "unresolved": [
+          "identity"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "本地 SQLite（agent_tasks）与云端会话存储持久保存按顺序排列的 api::Task.messages，包含触发动作的 UserQuery / AgentReasoning（intent）、带调用编号 tool_call_id 与参数/命令的 ToolCall（actual_operation），以及按 tool_call_id 对应的 ToolCallResult（result）；无单独本地审计账本。不计 approval：记录中仅在被拒/取消时留下错误或状态结果，未持久区分人工批准与自动放行（AgentConversationData 仅记会话级 autoexecute_override）。疑似 identity：convert_to.rs 注释说明客户端携带 WarpClient origin 时 warp-server 会将输入归属到已认证调用者（author 字段），且产品支持多账户登录与会话共享，但本地 SQLite 恢复逻辑未读取 author 字段、服务端持久化格式在 warp-proto-apis（不在快照内）未核实。快照以提交 2b2ed236 代替稳定版 v0.2026.11.11.08.17。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/persistence/agent.rs#L19-L105",
+          "locator": "app/src/persistence/agent.rs：upsert_agent_conversation",
+          "lines": "L19-L105",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "持久化 api::Task（protobuf 二进制）到 SQLite agent_tasks 表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/linearization.rs#L48-L67",
+          "locator": "app/src/ai/agent/linearization.rs：compute_active_task_ids",
+          "lines": "L48-L67",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "api::Task.messages 中的 ToolCall 与 ToolCallResult 通过 tool_call_id 一一对应。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/convert_to.rs#L318-L338",
+          "locator": "app/src/ai/agent/api/convert_to.rs：mark_fresh_local 与 attribution_fields",
+          "lines": "L318-L338",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地桌面代理",
+          "note": "注释说明携带 WarpClient origin 时 warp-server 将输入归属到已认证调用者（author 字段），提供 identity 迹象但未在本地客户端核实持久化。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "identity 列入 unresolved，因客户端明确标记 origin 供服务端写入 author 归属，但本地 SQLite 与服务端持久化是否对单人本地会话落盘可区分账户的身份编号无法在快照内直接确认。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认已登录桌面应用入口（is_any_ai_enabled 默认 true）在 get_supported_tools 默认声明 RunAgents、SendMessageToAgent、WaitForEvents（orchestration_enabled=true），默认 profile 的 run_agents=AlwaysAsk（工具默认开放、模型可自主提议调用，每次派发需用户在对话框批准，属总则 R3 第一档）；另有 /orchestrate 与 /plan 斜杠命令（总则 R3 第二档）。云端自动化/定时代理（ScheduledAgentManager 仅管理云端 schedule）属另一入口，不在本配置内。注：源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17（未核实一致），置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/impl.rs#L254-L260",
+          "locator": "app/src/ai/agent/api/impl.rs：get_supported_tools",
+          "lines": "L254-L260",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口、已登录 AI 开启",
+          "note": "orchestration_enabled 为 true 时默认向服务端声明 RunAgents、SendMessageToAgent、WaitForEvents 三个编排工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/cloud_object_models/src/ai_execution_profile.rs#L405",
+          "locator": "crates/cloud_object_models/src/ai_execution_profile.rs：AIExecutionProfile::default",
+          "lines": "L405",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限 profile",
+          "note": "默认 profile 设置 run_agents: RunAgentsPermission::AlwaysAsk，工具默认注册且模型可提议派发，用户每次审批。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "主代理模型在运行中调用 RunAgents 工具请求创建子代理（需用户审批），由 RunAgentsExecutor / StartAgentExecutor 创建子会话并跟踪运行；/orchestrate 与 /plan 斜杠命令也是提示主代理提出编排方案后再由主代理调用 RunAgents，不绕过主代理。ScheduledAgentManager 仅管理云端 schedule，不在本地触发。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/action_model/execute/run_agents.rs#L290-L304",
+          "locator": "app/src/ai/blocklist/action_model/execute/run_agents.rs：dispatch_children_for_prepared_request",
+          "lines": "L290-L304",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地入口多代理编排",
+          "note": "主代理调用 RunAgents 工具后，RunAgentsExecutor 遍历 agent_run_configs 并通过 StartAgentExecutor::dispatch 创建各个子代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/platform/orchestration/",
+          "locator": "docs-llms-full.txt L53394-L53399：Approval mode",
+          "lines": "L53394-L53399",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Warp 应用编排入口",
+          "note": "/orchestrate 与 /plan 均由主代理提出拆分方案并经用户批准后才派生子代理，属于主代理创建。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "逐项核对：user（无直接绕过主代理创建本地子代理的命令）、main_agent（RunAgents 工具）、workflow（无本地工作流运行时直接批量派生）、event_scheduling（ScheduledAgentManager 仅管理云端 schedule，本地无）、framework_internal（客户端未见本地自动派生多步辅助代理；服务端 Tool::Subagent 的 Research/Advice 等为服务端闭源工具，未在客户端可见创建路径）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个子代理拥有独立的 AIConversationId 与隐藏终端窗格（independent_context）；父子代理可通过 SendMessageToAgent 经服务端消息总线按 agent ID 互发消息，已结束的子代理也可被消息唤醒续跑（messages）；本地子代理默认在父会话同一工作目录启动，共享本地文件系统（shared_files）。权限与基础模型通过 inherit_child_agent_settings 从父表面继承（可被 RunAgents 的 model_id 覆盖）。未见跨代理可读写的共享结构化状态表。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/pane_group/mod.rs#L4011-L4043",
+          "locator": "app/src/pane_group/mod.rs：insert_terminal_pane_hidden_for_child_agent",
+          "lines": "L4011-L4043",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "本地子代理窗格与工作目录",
+          "note": "本地子代理在独立隐藏终端窗格中启动，工作目录取自父会话 startup_path_for_new_session（同一工作目录）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/child_agent_launch.rs#L34-L67",
+          "locator": "app/src/ai/blocklist/child_agent_launch.rs：prepare_local_oz_child_launch & inherit_child_agent_settings",
+          "lines": "L34-L124",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "本地子代理启动上下文与权限继承",
+          "note": "子代理仅以组合后的任务 prompt 创建独立任务（task_brief），并从父表面继承 execution profile 与基础模型。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/platform/orchestration/",
+          "locator": "docs-llms-full.txt L53322-L53338：Messaging between agents",
+          "lines": "L53322-L53338",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "多代理消息通信",
+          "note": "每个代理拥有独立对话与按 agent ID 寻址的持久收件箱，可互发消息且终态子代理收到新消息可唤醒继续执行。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "逐项核对：independent_context（独立对话与窗格）、messages（SendMessageToAgent + 文档所述持久收件箱）、shared_files（同机同工作目录）、shared_state（无跨代理读写的共享黑板/任务表）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "RunAgents 启动子代理后即返回 Launched（含各子代理 agent_id），父代理可继续工作或通过 WaitForEvents 监听 OrchestrationEventStreamer 推送的状态变更（async_wait）。取消传播仅在部分方式上成立：关闭父窗格（close_pane/discard_pane 调用 remove_child_agent_panes）会清理并终止本地隐藏子代理窗格；但用户打断父回合（cancel_conversation_progress_routed）或取消 WaitForEvents 等待不会自动取消已启动的子代理（文档亦说明取消父 run 不自动取消子 run）。编排固定为单层（父与直接子代理，MultiLevelOrchestration 仅 dogfood 开启）。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/action_model/execute/wait_for_events.rs#L90-L150",
+          "locator": "app/src/ai/blocklist/action_model/execute/wait_for_events.rs：WaitForEventsExecutor::execute",
+          "lines": "L90-L150",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认本地入口等待子代理事件",
+          "note": "父代理通过独立的 WaitForEvents 工具配合 OrchestrationEventStreamer 与看门狗定时器异步等待子代理生命周期事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/pane_group/mod.rs#L4680-L4697",
+          "locator": "app/src/pane_group/mod.rs：remove_child_agent_panes",
+          "lines": "L4680-L4697",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "关闭父窗格时的子代理清理",
+          "note": "close_pane 与 discard_pane 会调用 remove_child_agent_panes 卸载并丢弃所属本地隐藏子代理窗格。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/controller.rs#L3397-L3469",
+          "locator": "app/src/ai/blocklist/controller.rs：cancel_conversation_progress_routed",
+          "lines": "L3397-L3469",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "打断父回合时的取消范围",
+          "note": "打断父对话仅中止父会话自身的流与挂起动作，不遍历取消已启动的子代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/platform/orchestration/",
+          "locator": "docs-llms-full.txt L53275：The parent/child model",
+          "lines": "L53275",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "编排层级",
+          "note": "文档明确当前编排严格为单层（父代理与其直接子代理）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "cancel_coverage 三种方式逐项判定：(1) 用户打断当前回合（Ctrl-C/Stop 调用 cancel_conversation_progress_routed）：不连带取消已启动子代理；(2) 取消等待中的调用（WaitForEventsExecutor::cancel_execution / RunAgentsExecutor::cancel_execution 仅在 Publishing 阶段取消）：不连带取消已启动子代理；(3) 取消父运行（在不退出程序前提下关闭父窗格/标签页，close_pane/discard_pane 触发 remove_child_agent_panes）：连带清理并终止本地隐藏子代理窗格。故为 some_ways。cancel_depth：单层编排（且 MultiLevelOrchestration 仅 dogfood），故为 direct_children。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "some_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "内置工具在核心代码注册并经 get_supported_tools 向服务端声明（internal_code）；用户可在 Settings > Agents > MCP servers 或 .warp/.mcp.json 添加 MCP 服务器（external_protocol_service，第三方文件配置如 .mcp.json 需另开 file_based_mcp_enabled 开关）。子维度未确认：external_protocol_service（默认构建在已登录桌面端经 sync_builtin_servers 自动挂载 Warp 托管的内置 warp-factory MCP 服务器，但 Free 账户是否有访问权及服务端工具集在快照外未核实）。未见进程内插件 API、用户脚本工具注册或嵌入方声明工具接口。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/agent/api/impl.rs#L225-L303",
+          "locator": "app/src/ai/agent/api/impl.rs：get_supported_tools",
+          "lines": "L225-L303",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口工具声明",
+          "note": "核心代码实现并默认向服务端声明 ReadFiles、ApplyFileDiffs、RunShellCommand、Grep、FileGlob、CallMcpTool 等内置工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/mcp/templatable_manager/native.rs#L809-L868",
+          "locator": "app/src/ai/mcp/templatable_manager/native.rs：sync_builtin_servers",
+          "lines": "L809-L868",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口内置 MCP 挂载",
+          "note": "已登录交互桌面端默认自动挂载内置 warp-factory MCP 服务器，无需用户配置。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/mcp/",
+          "locator": "docs-llms-full.txt L1530-L1634：Model Context Protocol (MCP)",
+          "lines": "L1530-L1634",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "MCP 扩展",
+          "note": "用户可通过 Settings > Agents > MCP servers 添加 CLI/Streamable HTTP/SSE 外部 MCP 服务器扩展工具。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "in_use_by_default 仅确认 internal_code；external_protocol_service 因内置 warp-factory 服务端工具集与 Free 账户访问权在快照外未核实，按子维度总则记入 value_note“子维度未确认：”。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "项目规则 AGENTS.md/WARP.md 与全局规则（~/.agents/AGENTS.md 及 Warp Drive 规则）在会话自动装载（project_rules）；技能目录（.agents/skills、.warp/skills 等，含 SKILL.md）由框架发现并在提示中列出名称与描述，模型按需经 ReadSkill 装载全文，用户也可通过 /{skill-name} 斜杠命令调用（skill_directory，不重复计 prompt_template）；Warp Drive Prompts 为保存在产品存储中的参数化（{{argument}}）自然语言提示模板，可在斜杠菜单/命令面板按名调用展开为提示（prompt_template）。Warp Drive Workflows/YAML Workflows 为终端命令模板而非多步代理工作流；未见用户可自定义的本地角色模板。均以文本提示形式装载，不包含框架执行的代码（executable_items 为 []）。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/rules/",
+          "locator": "docs-llms-full.txt L2189-L2272：Rules for agents",
+          "lines": "L2189-L2272",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "项目与全局规则",
+          "note": "项目 AGENTS.md/WARP.md 与全局规则自动应用于代理会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/skills/",
+          "locator": "docs-llms-full.txt L2343-L2390：Skills for agents",
+          "lines": "L2343-L2390",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "技能目录",
+          "note": "技能包（SKILL.md）由框架自动发现简介，模型按需加载全文，亦可用 /{skill-name} 斜杠命令调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/knowledge-and-collaboration/warp-drive/prompts/",
+          "locator": "docs-llms-full.txt L49365-L49430：Warp Drive prompts",
+          "lines": "L49365-L49430",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "提示模板",
+          "note": "Warp Drive Prompts 允许保存带 {{argument}} 参数的自然语言提示并通过命令面板或斜杠菜单按名调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/ai/src/skills/skill_provider.rs#L106-L152",
+          "locator": "crates/ai/src/skills/skill_provider.rs：SKILL_PROVIDER_DEFINITIONS",
+          "lines": "L106-L152",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "技能目录发现路径",
+          "note": "列出 11 个技能提供方目录（.agents/skills、.warp/skills 等），home 与项目两级。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "逐项核对：project_rules（AGENTS.md/WARP.md/全局规则）、skill_directory（SKILL.md 发现与 ReadSkill）、role_template（本地无用户自定义角色模板，Factory 命名代理仅云端）、workflow_definition（Warp Drive Workflows 是终端命令片段而非框架推进的多步代理工作流）、prompt_template（Warp Drive Prompts 参数化自然语言提示，存在产品存储中）。executable_items 逐项核对均无框架直接执行的代码，故为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "查阅官方文档（Agents、MCP、Slash Commands、Oz CLI）及源码，Warp Agent 本身不向用户或外部扩展开放生命周期钩子、回调接口或有文档的类型化事件流（文档中的 hooks/plugins 均指第三方 CLI 代理如 Claude Code/OpenCode 的通知集成，或自托管 worker 的工作树 setup/teardown 脚本；oz agent run 文档未提供事件流输出格式说明）。因快照代替稳定版，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/cli/oz-cli/",
+          "locator": "docs-llms-full.txt L4636-L4661：Running locally: oz agent run",
+          "lines": "L4636-L4661",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "同一发行版 CLI 入口",
+          "note": "oz agent run 文档仅描述运行参数，未公开任何类型化事件流输出格式或生命周期回调接口。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/mcp/",
+          "locator": "docs-llms-full.txt L1530-L1600：Model Context Protocol (MCP)",
+          "lines": "L1530-L1600",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "扩展机制",
+          "note": "Warp 仅通过 MCP 服务器扩展工具，未提供进程内生命周期钩子或事件订阅 API。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "逐项核对 7 个事件点：均无面向 Warp Agent 的官方有文档钩子、回调或类型化事件流；subset_of_value 子维度按规则在 known_absent 时写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": null,
+        "via_default_entry": null,
+        "observe_only": null
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "随 Warp 桌面应用一同分发的 Oz CLI（oz 二进制）提供非交互子命令 oz agent run，可作为 CLI 子进程在本地目录执行代理任务（不进 via_default_entry，也不需另装官方包）。Warp Platform API（https://app.warp.dev/api/v1）及 Python/TypeScript SDK（warp-platform-sdk）驱动的是云端托管代理（cloud agents），按总则 R5 不计入本地发行版嵌入接口；WarpControlCli（local_control）处于 DOGFOOD_FLAGS 标志下，稳定构建未开放。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/cli/oz-cli/",
+          "locator": "docs-llms-full.txt L4436-L4448、L4636-L4661：Bundled with Warp & Running locally: oz agent run",
+          "lines": "L4436-L4661",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "同一发行版随附 CLI",
+          "note": "oz CLI 随 Warp 桌面应用自动分发，oz agent run --prompt 可在本地以非交互 CLI 子进程方式运行代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/warp_features/src/lib.rs#L1078",
+          "locator": "crates/warp_features/src/lib.rs：DOGFOOD_FLAGS (WarpControlCli)",
+          "lines": "L1078",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "本地控制接口开关",
+          "note": "WarpControlCli（local_control）仅在 DOGFOOD_FLAGS 启用，稳定发布版未开放。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "逐项核对：public_protocol（无 MCP/ACP 服务端）、host_extension_api（无）、cli_subprocess（随包 oz agent run）、library（warp-platform-sdk 仅调云端 Platform API）、service_api（Platform API 为云端托管服务，local_control 仅 dogfood）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户在 Warp 桌面应用终端会话按 ⌘↩ / Ctrl+Shift+Enter 或输入 /agent 发起本地代理任务（user_interaction，经由所选入口直接开放）；随应用分发的 Oz CLI（oz agent run --prompt）支持脚本或 CI 外部程序以非交互 CLI 子进程方式提交新任务（api，不进 via_default_entry）。云端定时（oz schedule / ScheduledAgentManager）与 Slack/Linear/GitHub 外部事件触发均托管于 Warp 云端平台，按总则 R5 不计入本地发行版。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/quickstart/",
+          "locator": "docs-llms-full.txt L55514-L55660：Warp quickstart",
+          "lines": "L55514-L55660",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "所选默认入口",
+          "note": "用户在 Warp 桌面应用内按 ⌘↩ 或 Ctrl+Shift+Enter 直接向内置代理发起任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/cli/oz-cli/",
+          "locator": "docs-llms-full.txt L4636-L4661：Running locally: oz agent run",
+          "lines": "L4636-L4661",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "同一发行版随附 CLI",
+          "note": "随包分发的 oz CLI 可在脚本或 CI 中通过 oz agent run --prompt 提交本地代理任务。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "逐项核对：user_interaction（桌面端交互发起，via_default_entry）、api（oz agent run，照 F32 不进 via_default_entry）、schedule（ScheduledAgentManager 仅管理云端 schedule，本地无原生定时器）、external_event（Slack/Linear 等集成触发云端代理，本地无事件接收端或文件监视触发器）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "所选入口为本机运行的 Warp 桌面终端应用（GUI 前台进程），本地工具执行与会话 PTY 均驻留在应用进程内；退出应用整体界面即终止本地代理 SSE 流与 PTY，且默认不自动向云端交接（auto_handoff_on_sleep_enabled 默认 false，& 前缀/handoff 为可选用户操作），故退出界面后任务停止（continues_after_ui_exit=no）。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/getting-started/quickstart/installation-and-setup/",
+          "locator": "docs-llms-full.txt L39580-L39809：Installation and setup",
+          "lines": "L39580-L39809",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认桌面应用入口",
+          "note": "Warp 为本机桌面终端应用进程，非后台守护进程或系统服务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/settings/ai.rs#L2203-L2213",
+          "locator": "app/src/settings/ai.rs：auto_handoff_on_sleep_enabled",
+          "lines": "L2203-L2213",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "退出/休眠交接默认设置",
+          "note": "auto_handoff_on_sleep_enabled 默认 false，本地会话不会在退出或休眠时自动交由云端继续。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "主循环编排虽在 Warp 服务端，但本配置所选本地入口的宿主进程为桌面应用前台进程，工具执行与 PTY 依赖该进程存活；关闭单个窗格/标签页但应用仍在运行时不算退出界面。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "value_note": "默认模式（default_prompt_submission_mode=Interrupt）下，代理驱动长命令期间提交的提示会自动排队，且用户可使用 /queue 命令或自动排队快捷键（⌘+Shift+J）在运行中排队后续提示；QueuedQueryModel 将队列保存在进程内存 HashMap 中，官方文档明确说明队列在应用重启后不持久保留。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/ai/blocklist/queued_query.rs#L321-L329",
+          "locator": "app/src/ai/blocklist/queued_query.rs：QueuedQueryModel",
+          "lines": "L321-L329",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "交互输入排队存储",
+          "note": "QueuedQueryModel 使用内存 HashMap<AIConversationId, ConversationQueueState> 保存各会话排队提示。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/local-agents/interacting-with-agents/prompt-queueing/",
+          "locator": "docs-llms-full.txt L9478-L9494：Prompt queueing（Key features & How it works）",
+          "lines": "L9478-L9494",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认入口排队语义",
+          "note": "默认在代理驱动长命令期间自动排队输入，也可用 /queue 排队；文档明确队列在应用重启后不保留。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已查 QueuedQueryModel 与 Prompt queueing 文档：无磁盘持久化队列，重启后不恢复执行，value 与 interactive_queue 均为 in_memory。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 profile 对执行命令、写 PTY、应用 diff、MCP 调用与派子代理逐次暂停等待用户审批（permission），且默认注册 AskUserQuestion 工具（ask_user_question=AlwaysAsk）供模型向用户提问（question），故记 blocking_approval 与 block_kind=[permission, question]。show_agent_notifications 默认 true，Warp Agent 开箱即用提供跨标签页应用内 toast、注意力角标及后台桌面系统通知（需系统通知权限），故记 message_notification。Agent Task Lists 属代理自用进度清单，代码审阅 diff 属代理产出，均不记 resumable_todo 或 structured_handoff。源码快照 2b2ed236 代替稳定版 v0.2026.11.11.08.17，置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/crates/cloud_object_models/src/ai_execution_profile.rs#L399-L405",
+          "locator": "crates/cloud_object_models/src/ai_execution_profile.rs：AIExecutionProfile::default",
+          "lines": "L399-L405",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限审批与提问",
+          "note": "默认 profile 设置 execute_commands=AlwaysAsk、write_to_pty=AlwaysAsk、ask_user_question=AlwaysAsk、run_agents=AlwaysAsk，且 apply_code_diffs/mcp_permissions 默认也需用户审批。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/warpdotdev/warp/blob/2b2ed236f087b47b463f1cd55598485dd7965338/app/src/settings/ai.rs#L2129-L2138",
+          "locator": "app/src/settings/ai.rs：show_agent_notifications",
+          "lines": "L2129-L2138",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认通知开关",
+          "note": "show_agent_notifications 默认 true，启用代理完成/阻塞/出错通知。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.warp.dev/agents/capabilities/agent-notifications/",
+          "locator": "docs-llms-full.txt L324-L417：Agent Notifications",
+          "lines": "L324-L417",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认通知方式",
+          "note": "Warp Agent 无需额外配置即提供应用内跨标签 toast/邮箱通知，以及应用在后台时的桌面系统通知（需系统权限）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "逐项核对：blocking_approval（permission + question 均有）、message_notification（跨标签应用内 toast + 桌面通知，默认开启）、resumable_todo（Task Lists 为代理自用进度清单，不计）、structured_handoff（无固定字段结构化交接对象）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

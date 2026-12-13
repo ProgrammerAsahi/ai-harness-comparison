@@ -1,0 +1,1320 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A13__crush__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认运行 crush 启动交互式 TUI，主代理 coder 调用 sessionAgent.Run 经 fantasy.Agent.Stream 循环执行：模型输出工具调用，框架执行后回传结果直至模型不再请求工具或用户中断。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/root.go#L116-L157",
+          "locator": "internal/cmd/root.go: rootCmd.RunE",
+          "lines": "L116-L157",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 TUI 入口",
+          "note": "不带子命令运行 crush 时初始化工作区并启动 Bubble Tea TUI。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L908-L975",
+          "locator": "internal/agent/agent.go: sessionAgent.Run",
+          "lines": "L908-L975",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主执行循环",
+          "note": "构造 fantasy.Agent 并调用 agent.Stream 驱动多步工具调用循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单：已查 internal/cmd/root.go:70-81 全部子命令（run 为非交互单次 model_loop，其余 dirs/projects/update-providers/logs/logout/schema/login/stats/session/server 为辅助命令或服务端，不改变任务推进方式）、internal/ui/dialog/commands.go:454-581 全部系统命令及 shift+tab 计划模式（仍为 model_loop）以及 internal/skills/builtin/（crush-config、crush-hooks、jq 均为提示技能，无其他运行时），均不产生其他控制方式，故填 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "主代理 coder 默认注册 todos 工具，模型可自主维护带 pending/in_progress/completed 状态的待办表并持久化在会话中，框架不强制按表顺序推进。可选：按 shift+tab 切到 plan 模式可先输出文本计划（<!-- CRUSH_PLAN_READY -->），属 prompt_text_only。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/todos.go#L36-L100",
+          "locator": "internal/agent/tools/todos.go: NewTodosTool",
+          "lines": "L36-L100",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册工具",
+          "note": "todos 工具校验并保存 pending/in_progress/completed 状态列表到 currentSession.Todos。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/config/config.go#L1060-L1096",
+          "locator": "internal/config/config.go: allToolNames",
+          "lines": "L1060-L1096",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认工具清单",
+          "note": "todos 列在默认启用的内置工具清单中。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "model_end_signal：模型返回 FinishReasonStop（无工具调用）时结束本轮（agent.go L668-L669）。user_interrupt：用户可随时取消当前请求，ui.go 调用 AgentCancel 触发 sessionAgent.Cancel 取消上下文并记录 FinishReasonCanceled。StopWhen 中的 hasRepeatedToolCalls 属 F04 循环检测，shouldSummarize 触发压缩后若有未完成工具调用会继续。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L666-L671",
+          "locator": "internal/agent/agent.go: turnFinish",
+          "lines": "L666-L671",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主循环结束判定",
+          "note": "FinishReasonStop 映射为 FinishReasonEndTurn 结束本轮。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L1288-L1290",
+          "locator": "internal/agent/agent.go: sessionAgent.Run 取消处理",
+          "lines": "L1288-L1290",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "用户中断",
+          "note": "context.Canceled 时记录 FinishReasonCanceled；Cancel 见 L2211-L2235。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：agent.Stream 配置 OnRetry 重置流式内容并自动重试，且 401 时 OnAuthRefresh 自动刷新凭据重试。model_self_repair：工具错误、JSON 参数畸形（sanitizeToolInput 置空存档并在 OnToolResult 返回错误提示）及子代理截断/拒答错误均作为工具结果交回模型修正。escalate_to_human：OAuth 刷新令牌被吊销时发布 TypeReAuthenticate 并阻塞等待用户重新登录（最长 5 分钟），完成后自动重试原请求。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L1116-L1159",
+          "locator": "internal/agent/agent.go: OnRetry 与 OnToolResult",
+          "lines": "L1116-L1159",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "失败重试与工具错误回传",
+          "note": "OnRetry 处理模型请求重试；OnToolResult 将工具报错与畸形 JSON 错误交回模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go#L1683-L1747",
+          "locator": "internal/agent/coordinator.go: retryAfterUnauthorized 与 waitForInteractiveReauth",
+          "lines": "L1683-L1747",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "OAuth 失效升级人工",
+          "note": "刷新失败且令牌被吊销时发 TypeReAuthenticate 并阻塞等待用户重登后返回 nil 触发重试。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "sanitizeToolInput（agent.go L2551-2562）仅将畸形 JSON 替换为 {} 供记录并强制在 OnToolResult 返回 IsError=true 提示模型重试，故记 model_self_repair 而非 framework_input_repair。loop_detection（loop_detection.go）在 StopWhen 中直接停止而不注入提示。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "默认不设 CRUSH_CLIENT_SERVER=1 时，setupWorkspace 调用 setupLocalWorkspace 在同一进程内创建 app.App 并以 AppWorkspace 供 TUI 直接调用。可选：设 CRUSH_CLIENT_SERVER=1 或运行 crush server 时走本地服务 API。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/root.go#L289-L378",
+          "locator": "internal/cmd/root.go: setupWorkspace 与 setupLocalWorkspace",
+          "lines": "L289-L378",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认本地进程架构",
+          "note": "CRUSH_CLIENT_SERVER 未开启时走 setupLocalWorkspace，进程内初始化 app.New 并返回 AppWorkspace。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "文件读写与检索工具（view/write/edit/multiedit/ls/glob/grep）及 HTTP 工具在主进程执行；bash 通过 shell 管理器另起子进程执行，默认开启的 auto_lsp 也会拉起语言服务器子进程。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/write.go#L132-L134",
+          "locator": "internal/agent/tools/write.go: NewWriteTool",
+          "lines": "L132-L134",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "文件工具执行位置",
+          "note": "文件工具直接在 Crush 主进程内调用文件系统写入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/bash.go#L396-L398",
+          "locator": "internal/agent/tools/bash.go: NewBashTool",
+          "lines": "L396-L398",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "命令工具执行位置",
+          "note": "bash 工具通过 BackgroundShellManager.Start 启动独立 shell 子进程执行命令。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "执行核心（sessionAgent 与 session/message 服务）将权威会话记录、消息历史和待办事项持久化在本地 SQLite 数据库（.crush/crush.db）中，构造请求与恢复会话均从核心读写。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/db/connect.go#L78-L85",
+          "locator": "internal/db/connect.go: Connect",
+          "lines": "L78-L85",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "本地状态存储",
+          "note": "执行核心打开数据目录下的 SQLite 库存储会话状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L916-L924",
+          "locator": "internal/agent/agent.go: sessionAgent.Run",
+          "lines": "L916-L924",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话历史读取",
+          "note": "代理循环每次运行从 sessions.Get 与 getSessionMessages 读取权威历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "多个会话在同一进程与同一工作目录中共存，仅按框架分配的 Session.ID（及子任务的 ParentSessionID）在 SQLite 中逻辑隔离。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/session/session.go#L51-L75",
+          "locator": "internal/session/session.go: Session 与 Service",
+          "lines": "L51-L75",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话隔离",
+          "note": "每个会话由唯一 ID（及子任务 ParentSessionID）区分并按 ID 存取。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "核心内建适配器层（buildProvider），在进程内将统一的 fantasy 请求转换成多种协议：Anthropic Messages、OpenAI Responses、OpenAI Chat Completions（Hyper 走此兼容格式）以及 Gemini/Vertex/Bedrock 等。钉住环境实际使用 hyper（Chat Completions 协议）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go#L1442-L1525",
+          "locator": "internal/agent/coordinator.go: buildProvider",
+          "lines": "L1442-L1525",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "模型协议适配",
+          "note": "根据 provider 与 wireType 分别构造 Anthropic Messages、OpenAI Responses、OpenAI Completions/Hyper、Gemini、Bedrock 等适配器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：通过 fantasy.WithTools 将工具定义传入模型原生工具调用字段并解析结构化调用。protocol_translation：MCP 扩展点默认开放，用户添加 MCP 配置后由框架将 MCP 工具协议包装成模型可调用的原生函数。畸形 JSON 参数按 sanitizeToolInput 记入日志并向模型返回错误。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L908-L913",
+          "locator": "internal/agent/agent.go: sessionAgent.Run",
+          "lines": "L908-L913",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "原生工具调用",
+          "note": "通过 fantasy.WithTools 注入工具定义，由 OnToolCall 接收结构化调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go#L1078-L1085",
+          "locator": "internal/agent/coordinator.go: buildTools 中的 MCP 工具",
+          "lines": "L1078-L1085",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "MCP 协议转换",
+          "note": "配置 MCP 服务后自动将 MCP 工具转换为 fantasy.AgentTool 注册给模型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "per_role",
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role",
+          "failover"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "per_role：主代理 coder 使用大模型（hyper/prism），默认注册的多步联网子代理工具 agentic_fetch 固定使用小模型（hyper/prism-flash）。model_selected_delegation：默认开放的 agent_dispatch 与 agent_send 工具允许主模型为子代理指定 model、provider 与 reasoning 强度。auxiliary_models：标题生成先试小模型、失败或截断再回退大模型（per_role、failover）；摘要压缩使用与主链相同的大模型。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agentic_fetch_tool.go#L150-L187",
+          "locator": "internal/agent/agentic_fetch_tool.go: agenticFetchTool",
+          "lines": "L150-L187",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "按角色分配模型",
+          "note": "agentic_fetch 多步子代理使用 smallOnlyModels（小模型槽）执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_dispatch.go#L49-L54",
+          "locator": "internal/agent/agent_dispatch.go: AgentDispatchParams",
+          "lines": "L49-L54",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "模型自选型号",
+          "note": "agent_dispatch（及 agent_send L88-L90）允许模型覆盖子代理的 model、provider 与 reasoning。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L1959-L1990",
+          "locator": "internal/agent/agent.go: generateTitle",
+          "lines": "L1959-L1990",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "辅助调用模型分配",
+          "note": "标题生成先用 smallModel，出错或达长度上限时回退到 largeModel。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 核对清单：标题生成=per_role+failover（smallModel->largeModel）；上下文压缩或摘要=与主链同用 largeModel（agent.go:1495）；动作审核分类=无（静态规则检查）；联网搜索与网页抓取=agentic_fetch 为多步工具代理，按 R4 计入主取值 value（per_role）而不计入 auxiliary_models，fetch/download/sourcegraph 不调模型；媒体理解=无独立辅助模型，由主模型直接处理附件；生成类工具=无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": null,
+      "value_note": "单次输出上限 MaxOutputTokens 来自线上获取的 Hyper 服务端目录（DefaultMaxTokens；内嵌兜底表 prism 为 131072），且主循环在 FinishReasonLength 截断后仅结束本轮并显示提示、无专门续写或重试处理，按 F12 规则不计入 output_limit。完整配置项与主循环中均无总 Token、调用次数（无 MaxSteps；循环检测归 F04）、任务总时长（DefaultRequestTimeout 为单次请求超时）或金额上限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go#L388-L393",
+          "locator": "internal/agent/coordinator.go: Run",
+          "lines": "L388-L393",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "单次输出上限来源",
+          "note": "默认直接照填目录里的 DefaultMaxTokens（未配置 overrides 时），主循环（agent.go L672-L683）截断后无续写。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/config/config.go#L475-L520",
+          "locator": "internal/config/config.go: Options",
+          "lines": "L475-L520",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "配置项预算检查",
+          "note": "Options 仅含单次请求超时（DefaultRequestTimeout=2m）与后台任务数上限，无 Token、步数、任务时长或金额预算。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每轮 Run 开始时 getSessionMessages 从 SQLite 读取消息（若 session.SummaryMessageID 非空则由 ListFromSummary 从该摘要消息起切分，并把摘要消息角色转为 User，is_summary_message 与 SummaryMessageID 仅作起点定位与消息元数据），再经 preparePrompt 与 PrepareStep 维护内存消息列表并追加新消息。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L921-L1045",
+          "locator": "internal/agent/agent.go：Run 与 PrepareStep",
+          "lines": "L921-L1045",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认主循环",
+          "note": "每轮读取消息并经 preparePrompt 与 PrepareStep 维护和追加内存消息列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L1862-L1885",
+          "locator": "internal/agent/agent.go：getSessionMessages",
+          "lines": "L1862-L1885",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认主循环",
+          "note": "调用 ListFromSummary 按 SummaryMessageID 定位起点切片，无逐类控制条目解释。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "truncation：bash 与 job_output 在输出超过 MaxOutputLength（30000）时保留首尾并将完整输出写入 spillDir，原处留路径提示（view、grep、ls、fetch 亦有各自长度/条数截断）。summarization：默认未关闭 disable_auto_summarize，剩余上下文达到阈值时在回合结束自动调用大模型生成摘要消息并更新 SummaryMessageID。可选：界面中也可手动触发 /compact。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/bash.go#L502-L520",
+          "locator": "internal/agent/tools/bash.go：TruncateOutput",
+          "lines": "L502-L520",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认内置工具",
+          "note": "超长命令输出截留首尾，完整内容写入 spillDir 并在消息中留路径标记。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L1210-L1229",
+          "locator": "internal/agent/agent.go：StopWhen 自动摘要触发",
+          "lines": "L1210-L1229",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认主循环",
+          "note": "剩余窗口低于阈值且未设 disable_auto_summarize 时触发 shouldSummarize。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go#L1490-L1630",
+          "locator": "internal/agent/agent.go：summarize",
+          "lines": "L1490-L1630",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认主循环",
+          "note": "调用大模型生成 IsSummaryMessage 并更新 session.SummaryMessageID。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword",
+        "structural_index"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_specified：TUI 支持 @ 文件补全与附件附入用户消息。keyword：默认注册 grep、glob 内置检索工具（另有 sourcegraph 搜索公开 GitHub 仓库）。structural_index：auto_lsp 默认开启，默认注册 lsp_diagnostics、lsp_references、lsp_symbols、lsp_definition、lsp_call_hierarchy 等结构查询工具。fetch/download/agentic_fetch 为网页访问，不计入；内置技能说明常驻系统提示并按需用 view 读取。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/ui/model/ui.go#L3551-L3558",
+          "locator": "internal/ui/model/ui.go：@ 文件补全触发",
+          "lines": "L3551-L3558",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 TUI 入口",
+          "note": "输入 @ 触发文件选择器并将选中文件作为附件加入提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go#L1033-L1061",
+          "locator": "internal/agent/coordinator.go：buildTools",
+          "lines": "L1033-L1061",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认内置工具与 LSP",
+          "note": "默认注册 grep、glob 及 auto_lsp 下的 lsp_symbols/definition/references/call_hierarchy 等工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次构造系统提示时通过 loadContextFiles 自动读取默认项目上下文文件（AGENTS.md、CRUSH.md、CLAUDE.md 等）与全局上下文文件（~/.config/crush/CRUSH.md、~/.config/AGENTS.md）。无跨会话自动摘要、结构化记忆条目或记忆检索库。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/config/config.go#L30-L45",
+          "locator": "internal/config/config.go：defaultContextPaths",
+          "lines": "L30-L45",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认上下文路径",
+          "note": "默认包含 CLAUDE.md、CRUSH.md、AGENTS.md 等上下文文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/prompt/prompt.go#L173-L194",
+          "locator": "internal/agent/prompt/prompt.go：loadContextFiles 与 promptData",
+          "lines": "L173-L194",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认系统提示构造",
+          "note": "每次新会话构造提示时自动加载 ContextPaths 与 GlobalContextPaths。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "messages：会话与消息（含文本、推理、ToolCall、ToolResult 及 is_summary_message 标志）持久化在数据目录 SQLite 库 crush.db 的 sessions 与 messages 表；is_summary_message 与 SummaryMessageID 属于消息/会话元数据。external_reference：bash/job_output 输出超限时把完整输出写入 spillDir 文件并在工具结果中记录文件路径，spillDir 跨进程保留并按 256 MiB 容量清理。files 表虽保存改前/改后文件内容，但仅用于界面展示改动对比（loadSessionFiles），恢复与回退流程不读取它，故不计 state_snapshot。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/db/migrations/20250424200609_initial.sql#L4-L56",
+          "locator": "internal/db/migrations/20250424200609_initial.sql：sessions/files/messages 表",
+          "lines": "L4-L56",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 SQLite 存储",
+          "note": "会话、文件版本与消息按行持久化在 SQLite。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/shell/truncate.go#L43-L82",
+          "locator": "internal/shell/truncate.go：spillDirLimit 与 TruncateForPersist",
+          "lines": "L43-L82",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "超限输出外存",
+          "note": "超限输出写入 spillDir 文件并留路径引用，按 256 MiB 上限跨进程清理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "支持通过 crush -s/--session、-C/--continue 或 TUI 会话列表恢复历史会话；恢复时从 SQLite 读回会话与消息列表重建上下文，等待用户输入或由模型发起新一步，不接续中断时正在执行的工具调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/root.go#L66-L67",
+          "locator": "internal/cmd/root.go：--session 与 --continue 标志",
+          "lines": "L66-L67",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 CLI 入口",
+          "note": "提供 -s/--session 与 -C/--continue 恢复会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/ui/model/session.go#L74-L103",
+          "locator": "internal/ui/model/session.go：loadSession",
+          "lines": "L74-L103",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "TUI 会话恢复",
+          "note": "从存储读回会话、文件历史、已读文件记录与全部消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时从 SQLite 带回对话消息（conversation）、工具调用与结果（tool_results）、会话 todos 清单（task_plan），且默认注册的 agent_send 工具在进程重启后可通过 rehydrateDispatch 从父会话记录与子会话重建委派项并 reopen 原 task 子代理带着原上下文继续（subagent_links；agentic_fetch 后台搜索重启后不可重开）。同时带回的会话标题、用量与 SummaryMessageID 不单列；不自动还原工作区文件。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/todos.go#L45-L60",
+          "locator": "internal/agent/tools/todos.go：NewTodosTool",
+          "lines": "L45-L60",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话待办持久化",
+          "note": "todos 随 session 持久化在 sessions.todos 列，恢复会话时带回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_dispatch.go#L698-L755",
+          "locator": "internal/agent/agent_dispatch.go：agentSendTool 重建与重开子代理",
+          "lines": "L698-L755",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认子代理委派",
+          "note": "重启后 agent_send 调用 rehydrateDispatch 重建子代理入口并 reopen 原会话继续。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "会话列表对话框仅支持选择、重命名与删除，无会话分支或复制分叉入口；history.Service 写入 files 表仅用于界面展示改动对比，无内置恢复/回退工作区文件的入口；重启恢复时直接以重建对话方式继续，无针对已记录工具调用的幂等去重键。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/ui/dialog/sessions.go#L99-L136",
+          "locator": "internal/ui/dialog/sessions.go：会话对话框按键",
+          "lines": "L99-L136",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "TUI 会话管理",
+          "note": "仅支持选择、删除与重命名会话，无分支或回退操作。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/history/file.go#L50-L207",
+          "locator": "internal/history/file.go：history.Service",
+          "lines": "L50-L207",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "文件版本历史",
+          "note": "仅提供创建、查询与删除文件版本记录，无写回工作区的恢复方法。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule"
+      ],
+      "facets": {
+        "default_edit": "review",
+        "default_command": "review",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "tool_category：permissions.allowed_tools（工具名或 tool:action）与 options.disabled_tools。command_rule：permissions.blocked_commands、allowed_commands、safe_commands。默认普通模式下：改工作区内文件（write/edit/multiedit/LSP 改写）、非安全只读命令（bash）、写工作区外文件（write/edit/multiedit 或 bash）以及命令联网/fetch/download/agentic_fetch 均走 permissions.Request 询问用户批准（sourcegraph 公共代码搜索不询问；bash 命中内置危险命令表时标出危险原因，用户批准后仍可执行）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/config/config.go#L411-L433",
+          "locator": "internal/config/config.go：Permissions 配置结构",
+          "lines": "L411-L433",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "权限配置",
+          "note": "定义 allowed_tools、blocked_commands、allowed_commands 与 safe_commands。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/permission/permission.go#L279-L297",
+          "locator": "internal/permission/permission.go：Request",
+          "lines": "L279-L297",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认普通权限模式",
+          "note": "普通模式下未在 allowed_tools 且未由钩子预批的调用均请求用户审批。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认普通模式下，写文件、编辑、非安全 bash 命令、越出工作区的 view/ls、fetch/download/agentic_fetch 等均在执行前按单次调用停下等用户在权限对话框中批准或拒绝（弹窗可选“本会话允许”生成会话级放行规则；agentic_fetch 顶层询问一次后其内部子会话自动放行）。可选：用户按键切换到 plan 模式后，计划完成时界面会弹出 PlanHandoffInline 确认切换回代码模式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/permission/permission.go#L279-L315",
+          "locator": "internal/permission/permission.go：Request",
+          "lines": "L279-L315",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认普通权限模式",
+          "note": "单次工具调用经 permissions.Request 阻塞等待用户 Grant/GrantPersistent/Deny。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/bash.go#L270-L300",
+          "locator": "internal/agent/tools/bash.go：NewBashTool 权限检查",
+          "lines": "L270-L300",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认内置工具",
+          "note": "非静态只读命令在执行前发起单次调用权限请求。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": "present"
+      },
+      "unknown_reason": null,
+      "value_note": "application_check：默认普通模式下由 Crush 自身代码执行权限检查（permissions.Request）、bash 静态只读分析与执行期危险命令阻断表；无操作系统隔离、容器策略或受限语言运行时沙箱（internal/shell/run.go 亦注明非沙箱）。prompt_only 记 present（部分兜底）：plan 模式与 read 访问级别子代理声明为只读、不能修改文件（agent_tool.go L52-L67），但 resolveTaskTools 为 task（access=read）子代理保留了 bash 工具，且 bash 不受只读命令限制。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/bash.go#L77-L99",
+          "locator": "internal/agent/tools/bash.go：defaultBlockedCommands",
+          "lines": "L77-L99",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认命令检查",
+          "note": "应用层内置危险命令表与执行期阻断。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_tool.go#L52-L67",
+          "locator": "internal/agent/agent_tool.go：readOnlyParent 与 resolveSubAgent",
+          "lines": "L52-L67",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "plan 模式与 read 子代理",
+          "note": "声明 plan 模式及其子代理为只读且限制为 read 变体。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/config/config.go#L1137-L1139",
+          "locator": "internal/config/config.go：resolveTaskTools",
+          "lines": "L1137-L1139",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "task 子代理工具集",
+          "note": "task（read）子代理仍包含 bash 工具，只读约束在命令行路径上部分兜底。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对清单：1) 默认模式 PermissionModeNormal 有代码检查（permissions.Request 与 bash 阻断表）；2) 可切换内置模式 plan 本身通过 resolvePlanTools 移除写与 bash 工具，并限制只能派发 read 子代理；3) 默认内置子代理 task（access=read）与 plan 模式共用的 read 子代理均声明为只读、不能改文件，但 resolveTaskTools 赋予了 bash，未对命令行做只读强制检查，因此判 present；agentic_fetch 内部子代理只有只读工具与 web_fetch/web_search；4) 权限配置项有代码检查。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "无专门审计账本，持久化记录在 SQLite 的 messages 表：用户请求、模型推理与文字说明（intent）、ToolCall 工具名与完整参数（actual_operation）及按 ToolCallID 对应的 ToolResult 输出与错误（result）均按顺序持久写入。permissionHooks 仅触发用户自定义钩子（默认无钩子），权限服务不持久化批准/拒绝决定（被拒仅在 ToolResult 留错误文本，不计 approval）；本机单用户无多账户身份记录（不计 identity）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/db/migrations/20250424200609_initial.sql#L47-L56",
+          "locator": "internal/db/migrations/20250424200609_initial.sql：messages 表",
+          "lines": "L47-L56",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 SQLite 存储",
+          "note": "按会话顺序持久化消息及其 parts（含文本、推理、ToolCall 与 ToolResult）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/app/hooks.go#L80-L92",
+          "locator": "internal/app/hooks.go：permissionHooks",
+          "lines": "L80-L92",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "权限事件回调",
+          "note": "PromptShown/PromptResolved 仅通知钩子运行器，不向数据库或审计日志持久化审批决定。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "交互 TUI 入口默认给主代理（coder）保留 agent_dispatch、agent_send、agent_status、agent_stop 四个后台子代理工具（仅非交互 crush run 改为阻塞式 agent 工具），并注册内部起只读多步子代理的 agentic_fetch 工具；由 coordinator 创建独立子会话并跟踪其运行与状态。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go",
+          "locator": "internal/agent/coordinator.go：effectiveToolNames",
+          "lines": "L960-L971",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 默认入口",
+          "note": "交互模式下保留 agent_dispatch/agent_send/agent_status/agent_stop 四个子代理工具，剥离阻塞式 agent 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_dispatch.go",
+          "locator": "internal/agent/agent_dispatch.go：agentDispatchTool",
+          "lines": "L381-L475",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 默认入口",
+          "note": "agent_dispatch 为子代理创建独立子会话、登记到 c.dispatched 并启动后台多步运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agentic_fetch_tool.go",
+          "locator": "internal/agent/agentic_fetch_tool.go：NewSessionAgent",
+          "lines": "L164-L201",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册工具",
+          "note": "agentic_fetch 在内部构造多步调用 web_fetch、web_search 等工具的独立子代理并运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "由主代理模型在运行中调用 agent_dispatch 或 agentic_fetch 发出创建与调度请求。用户自定义命令（internal/commands/commands.go）仅展开提示文本，不直接创建子代理；无工作流运行时、无定时或外部事件创建路径；标题生成（agent.go L924-L934）与自动摘要仅为单次模型辅助调用，按总则 R4 不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_dispatch.go",
+          "locator": "internal/agent/agent_dispatch.go：agentDispatchTool",
+          "lines": "L381-L475",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 默认入口",
+          "note": "主代理通过调用 agent_dispatch 工具创建并派出子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agentic_fetch_tool.go",
+          "locator": "internal/agent/agentic_fetch_tool.go：NewSessionAgent",
+          "lines": "L164-L201",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册工具",
+          "note": "主代理调用默认注册的 agentic_fetch 工具时在内部启动子代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "各子代理创建独立子会话（CreateTaskSession）并仅传入任务说明 params.Prompt（independent_context，start_context 为 task_brief）；主代理可通过 agent_send 向运行中或已结束的派发子代理按标签追加消息、保持其原会话继续运行（messages）；agent_dispatch 派出的子代理与主代理共用同一工作目录 c.cfg.WorkingDir()（shared_files），默认 access=\"read\" 含只读工具与 bash，传模型可选参数 access=\"write\" 时也可编辑同一工作区文件（agentic_fetch 子代理则使用独立临时目录 tmpDir）。权限：agent_dispatch 子代理与主代理共用 coordinator 的权限服务；agentic_fetch 内部子代理自动批准（AutoApproveSession）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go",
+          "locator": "internal/agent/coordinator.go：subAgentCall 与 runSubAgent",
+          "lines": "L1833-L1886",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "子代理上下文与会话",
+          "note": "CreateTaskSession 创建独立子会话，subAgentCall 仅传入任务 prompt，不复制父对话历史。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_dispatch.go",
+          "locator": "internal/agent/agent_dispatch.go：agentSendTool",
+          "lines": "L679-L760",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 子代理通信",
+          "note": "agent_send 向运行中子代理入队消息（QueueOnly）或重开已结束子代理并沿用原会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/config/config.go",
+          "locator": "internal/config/config.go：SetupAgents 与 resolveTaskTools",
+          "lines": "L1140-L1189",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "子代理工具与目录",
+          "note": "task 与 coder 代理在同一个工作目录运行并共享工具/文件工作区。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "agent_dispatch 立即返回并在后台运行，完成后由 reportDispatchResult 唤醒父会话交回结果，运行中可用 agent_status 查询（async_wait）；默认工具 agentic_fetch 走 runSubAgentMaybeBackground，在前 60 秒内前台阻塞等待并直接同步返回工具结果（synchronous_return），超过 60 秒才转入后台报告（async_wait）。取消传播：agent_dispatch 子代理脱离父回合上下文，Cancel(parentSessionID) 不连带取消（仅进程退出 CancelAll 时调用 stopAllDispatched，按口径不计）；但 agentic_fetch 在前 60 秒前台等待期间，若父回合或等待被取消（ctx.Done()），框架自动调用 entry.stop 取消该子代理（cancel_propagation）。因默认委派路径 agent_dispatch 无取消传播，子维度按第一条有取消传播的路径 agentic_fetch（前台阶段）填写，仅一层（direct_children），前台阶段连带所有取消方式（all_ways；转后台后不再随父回合取消）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_dispatch.go",
+          "locator": "internal/agent/agent_dispatch.go：runDispatched 与 reportDispatchResult",
+          "lines": "L482-L515",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 默认委派路径",
+          "note": "agent_dispatch 后台运行，完成后通过 reportDispatchResult 唤醒父会话交回结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent_background.go",
+          "locator": "internal/agent/agent_background.go：runSubAgentMaybeBackground",
+          "lines": "L56-L108",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "agentic_fetch 内部子代理",
+          "note": "60 秒内同步返回，超时转后台异步报告；前台等待期间 ctx.Done() 触发 entry.stop 连带取消。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go",
+          "locator": "internal/agent/coordinator.go：Cancel 与 CancelAll",
+          "lines": "L1548-L1568",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "取消行为",
+          "note": "Cancel(parentSessionID) 保留已派发的后台子代理继续运行；CancelAll 仅用于退出关闭。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "cancel_coverage 逐项判断（针对有取消传播的 agentic_fetch 前台阶段）：1) 用户打断当前回合（Cancel(parentSessionID)）——连带取消（ctx.Done() 触发 entry.stop）；2) 取消等待中的调用——同上连带取消；3) 不退出程序中止父运行——交互 TUI 默认无单独的“不退出程序中止整个父会话运行”方式（仅 Cancel 回合或 Quit 退出程序）。agent_dispatch 路径上三项均不连带，按 F28 scope_rule 改按第一条有取消传播的路径（agentic_fetch）填子维度。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "all_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "内置工具在核心代码 internal/agent/tools 与 internal/agent 中实现并注册（internal_code）；用户可在配置文件中添加 MCP 服务器条目，框架作为客户端连接后将工具加入模型工具清单（external_protocol_service）。无进程内插件 API，无将用户脚本注册为独立工具的机制，也无公开的嵌入方声明工具接口。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/coordinator.go",
+          "locator": "internal/agent/coordinator.go：buildTools",
+          "lines": "L976-L1075",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "全配置工具注册",
+          "note": "内置工具、LSP 工具及 MCP 资源工具在核心代码中构造并注册给模型。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/README.md#L419-L498",
+          "locator": "README.md：MCPs",
+          "lines": "L419-L498",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认入口直接开放",
+          "note": "用户在 crushrc/crush.json 中配置 MCP 服务器即可接入外部工具服务，默认安装不预置 MCP 服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) project_rules：每个会话自动装载全局上下文文件（~/.config/crush/CRUSH.md、~/.config/AGENTS.md）与项目上下文文件（defaultContextPaths 含 AGENTS.md、CRUSH.md、CLAUDE.md 等）；2) skill_directory：自动发现内置技能（crush-config、crush-hooks、jq）及用户/项目技能目录（~/.config/crush/skills、.crush/skills、.agents/skills、.claude/skills、.cursor/skills 等）中的 SKILL.md 并由模型按需装载，设 user-invocable: true 时也可在命令面板按名调用；3) prompt_template：另有独立的自定义命令目录（~/.config/crush/commands、~/.crush/commands、.crush/commands），按文件名在命令面板以 user:/project: 前缀调用并展开为带 $ARG 参数替换的提示文本。三者均装载文本供模型或展开为提示，不含框架执行的编码步骤或钩子代码；内置代理不可由用户新增可复用角色模板文件。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/config/config.go",
+          "locator": "internal/config/config.go：defaultContextPaths 与 GlobalContextPaths",
+          "lines": "L30-L45",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "项目与全局规则",
+          "note": "默认自动读取工作目录与全局上下文说明文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/README.md#L615-L699",
+          "locator": "README.md：Agent Skills 与 User-Invocable Skills",
+          "lines": "L615-L699",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "技能目录",
+          "note": "按约定目录发现 SKILL.md 技能包，模型按需激活，也支持设为命令面板可调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/commands/commands.go",
+          "locator": "internal/commands/commands.go：buildCommandSources 与 loadCommand",
+          "lines": "L121-L210",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "提示模板",
+          "note": "从用户与项目 commands 目录加载 Markdown 命令文件并提取 $ARG 参数，调用时展开为提示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "逐项核对 executable_items：project_rules（纯文本上下文注入，不可执行）、skill_directory（SKILL.md 文本按需注入，附带脚本需模型经 bash 自行运行，按规则不算）、prompt_template（commands/*.md 仅作提示文本与参数替换，不执行代码）。因此 executable_items 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "Crush 提供 13 个官方文档化的生命周期钩子事件，可在 crushrc 通过 hook add 配置：SessionStart（session_start，仅观察）、TurnStart（input，仅观察）、PreToolUse/PostToolUse/PostToolUseFailure/PermissionRequest/PermissionResult（tool_before_after，其中 PreToolUse/PostToolUse/PostToolUseFailure 可阻断、改写输入/输出或注入上下文）、PreCompact/PostCompact（context_compaction，其中 PreCompact 可阻断压缩）、TurnEnd/StopFailure/Interrupt/SessionEnd（end，仅观察）。默认安装未配置任何钩子。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/docs/hooks/README.md#L168-L220",
+          "locator": "docs/hooks/README.md：Events 与控制能力表",
+          "lines": "L168-L220",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 默认开放",
+          "note": "列出全部 13 个钩子事件、触发时机及阻断/改写/仅观察权限。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/hooks/events.go",
+          "locator": "internal/hooks/events.go：事件常量定义",
+          "lines": "L7-L55",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "钩子事件注册",
+          "note": "源码中注册的 13 个钩子事件常量与文档一致。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "input",
+          "end",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一二进制提供非交互子命令 crush run [prompt...]（支持参数与标准输入管道，internal/cmd/run.go）以及 crush server（HTTP/TCP/Unix socket 服务，/v1/docs/ 与 /v1/docs/openapi.json 提供 OpenAPI 3.1 文档，含 /v1/workspaces、/v1/workspaces/{id}/sessions、/v1/workspaces/{id}/agent 等端点）。所选默认交互入口 crush 不直接开放这两种方式（需换用 run/server 子命令，CRUSH_CLIENT_SERVER 默认关闭）。全部实现位于 internal/，无公开 Go 库包、无公共协议服务端、无宿主扩展接口。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/run.go",
+          "locator": "internal/cmd/run.go：runCmd",
+          "lines": "L30-L85",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "同一发行版非交互子命令",
+          "note": "crush run 接受命令行参数与 stdin 管道输入执行单次非交互任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/server.go",
+          "locator": "internal/cmd/server.go：serverCmd",
+          "lines": "L25-L45",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "同一发行版服务子命令",
+          "note": "crush server 在 HTTP/TCP/Unix socket 上提供带 /v1/docs/ OpenAPI 文档的接口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/server/endpoints.go",
+          "locator": "internal/server/endpoints.go：endpoints",
+          "lines": "L374-L435",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "服务 API 端点",
+          "note": "暴露 /v1/workspaces/{id}/agent 等端点供外部程序创建会话并发送任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可在默认 TUI 界面直接交互发起任务（user_interaction）；同一发行版亦可通过 crush run 或 crush server 的 API 提交新任务（api，因 F32 的 via_default_entry 为空，api 不进本字段 via_default_entry）。无原生定时任务调度（schedule），也无官方文档化的外部事件接收/监视机制（root.go L64 的 --channels 为隐藏参数且无文档，不计入）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/root.go",
+          "locator": "internal/cmd/root.go：rootCmd",
+          "lines": "L84-L95",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认交互入口",
+          "note": "crush 默认启动交互式终端界面接收用户输入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/run.go",
+          "locator": "internal/cmd/run.go：runCmd",
+          "lines": "L30-L85",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "同一发行版子命令",
+          "note": "crush run 与 crush server（internal/server/endpoints.go）允许外部程序提交任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "默认启动 crush 时，CRUSH_CLIENT_SERVER 默认关闭，setupWorkspace 走 setupLocalWorkspace 在当前终端前台进程内运行 app.App；退出界面时调用 app.Shutdown 与 CancelAll 中止主代理及所有已派发子代理，任务不继续。可选：设置 CRUSH_CLIENT_SERVER=true 时连接或拉起本地 crush server 进程。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/cmd/root.go",
+          "locator": "internal/cmd/root.go：useClientServer 与 setupWorkspace",
+          "lines": "L263-L294",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 默认启动",
+          "note": "CRUSH_CLIENT_SERVER 未设时走 setupLocalWorkspace，在前台进程内运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/app/app.go",
+          "locator": "internal/app/app.go：Shutdown",
+          "lines": "L985-L995",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "退出界面清理",
+          "note": "应用退出时调用 AgentCoordinator.CancelAll() 停止主代理与所有后台子代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "value_note": "代理运行期间，用户后续提交的消息由 sessionAgent.enqueueCall 存入内存中的 messageQueue（*csync.Map[string, []SessionAgentCall]），在当前回合各步之间或结束后依次取出执行；进程崩溃或退出后内存队列丢失，重启或恢复会话时不会自动接着执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go",
+          "locator": "internal/agent/agent.go：messageQueue、enqueueCall 与 Run",
+          "lines": "L446-L463",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 消息排队",
+          "note": "会话忙时新提示进入内存 map messageQueue，不落盘自动续跑。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agent.go",
+          "locator": "internal/agent/agent.go：Run 忙时分支",
+          "lines": "L775-L789",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 消息排队",
+          "note": "IsSessionBusy 为真时直接调用 enqueueCall 入队。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) blocking_approval：默认普通模式下非安全工具调用弹出权限审批对话框并阻塞等待用户决定（permission），且默认向主代理注册 question 工具用于向用户提问并阻塞等待回答（question）；2) message_notification：在需要权限、等待问题输入或回合完成时，若终端支持焦点上报且当前窗口未聚焦，默认通过 notifyBackend 发送桌面通知（macOS 默认用 OSC 通知，其他系统用原生通知或 OSC），同时通过 Program Status Protocol（OSC 7501）向支持该协议的终端发送 blocked/done/error 状态序列（依赖终端支持）。todos 工具仅为代理自用的会话内待办清单，不记 resumable_todo；无结构化任务交接对象。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/ui/model/ui.go",
+          "locator": "internal/ui/model/ui.go：权限/提问对话框与通知发送",
+          "lines": "L1183-L1208",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "交互 TUI 阻塞审批与通知",
+          "note": "权限请求与 question 请求分别打开交互阻塞框并在窗口未聚焦时发送桌面通知。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/ui/model/program_status.go",
+          "locator": "internal/ui/model/program_status.go：programStatus",
+          "lines": "L14-L35",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "终端状态序列",
+          "note": "通过 OSC 7501 Program Status Protocol 上报 permission/question/auth 阻塞及 done/error 状态。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/README.md#L700-L712",
+          "locator": "README.md：Desktop notifications",
+          "lines": "L700-L712",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认通知配置",
+          "note": "默认在窗口未聚焦且终端支持焦点上报时发送权限请求与回合完成通知。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

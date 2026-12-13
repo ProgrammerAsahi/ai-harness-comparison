@@ -1,0 +1,1493 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A11__kilo-code__vscode-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认主代理 code 在 SessionPrompt.loop 中由模型决定工具调用并循环至无工具调用或显式停止；/goal 与 goal 工具为外层自动续跑，每回合内部仍为模型循环，按规则不另记。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L1613-L1634",
+          "locator": "packages/opencode/src/session/prompt.ts (SessionPrompt.loop)",
+          "lines": "L1613-L1634",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主代理 code 主循环",
+          "note": "主循环每步调用模型并执行工具调用，直到 finish 不为 tool-calls 且无待执行工具调用时退出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/command/index.ts#L105-L126",
+          "locator": "packages/opencode/src/command/index.ts (Command.state)",
+          "lines": "L105-L126",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置斜杠命令表",
+          "note": "内置命令包括 init、review、goal、resume-claude、resume-codex，均在会话模型循环内执行，无显式工作流或事件调度控制方式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对清单判过：1) command/index.ts 内置命令 init、review、goal、resume-claude、resume-codex 及用户/MCP/技能模板命令均不改变任务推进方式（goal 为模型循环外层续跑，不另记）；2) quickstart.md 与 using-agents.md 中的侧边栏聊天及内置代理 code/ask/plan/debug/orchestrator 均走 model_loop；code-actions.md 的 Fix/Improve/Explain Code 也只是向当前会话发送提示词走 model_loop；行内自动补全为编辑器 FIM/Next Edit，不属于任务控制流。故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "默认注册并放行 todowrite 工具，模型可创建和更新带 pending/in_progress/completed/cancelled 状态的任务表，框架保存并展示但不强制按表顺序执行；并存的 plan 模式（plan_enter 默认 allow，仅限计划文件）属 prompt_text_only，按优先规则取 structured_task_list。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/todo.ts#L17-L53",
+          "locator": "packages/opencode/src/tool/todo.ts (TodoWriteTool)",
+          "lines": "L17-L53",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认注册工具 todowrite",
+          "note": "模型可调用 todowrite 维护结构化待办列表并更新界面视图，循环不按条目强制推进。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/agent/agent.ts#L167-L208",
+          "locator": "packages/opencode/src/agent/agent.ts (build/plan agents)",
+          "lines": "L167-L208",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主代理权限",
+          "note": "code（源码 build）继承 todowrite allow 并放行 plan_enter；plan 模式限制 edit 仅可写计划文件并用 plan_exit 退出。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "模型回复不含工具调用且 finish 不为 tool-calls 时退出主循环（目标模式下亦可通过 goal_report 报告完成或受阻）；用户可通过 Stop/Esc 中止当前任务。默认内置代理未设 steps 上限（Infinity），输出截断不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L1613-L1634",
+          "locator": "packages/opencode/src/session/prompt.ts (SessionPrompt.loop)",
+          "lines": "L1613-L1634",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环退出判定",
+          "note": "模型不再请求工具且 finish 非 tool-calls 时退出循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L208-L224",
+          "locator": "packages/opencode/src/session/prompt.ts (SessionPrompt.cancel)",
+          "lines": "L208-L224",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "用户中断路径",
+          "note": "用户中止请求经 cancelTree 取消当前会话及子会话执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/session/goal/tool.ts#L50-L81",
+          "locator": "packages/opencode/src/kilocode/session/goal/tool.ts (GoalReportTool)",
+          "lines": "L50-L81",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认注册工具 goal/goal_report",
+          "note": "模型可调用 goal 启动目标，并通过 goal_report 主动报告 complete 或 blocked 以结束目标续跑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "可重试的模型/网络错误自动退避重试；工具错误回传模型自修；触发 doom_loop 时默认弹出权限询问等用户决定，或模型启动 goal 后回合失败/无进展时暂停并等待用户恢复继续；调用失败前会用 experimental_repairToolCall 将工具名去空白转小写以匹配已注册工具。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/retry.ts#L137-L190",
+          "locator": "packages/opencode/src/session/retry.ts (SessionRetry.policy)",
+          "lines": "L137-L190",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型调用重试",
+          "note": "可重试错误按退避策略自动重发，并在断网时走 offline 处理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/processor.ts#L524-L541",
+          "locator": "packages/opencode/src/session/processor.ts (tool-call/tool-result)",
+          "lines": "L524-L541",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具错误与循环检测",
+          "note": "doom_loop 默认 ask 暂停等待用户确认；tool-result 错误通过 failToolCall 写入错误并交回模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/llm.ts#L421-L432",
+          "locator": "packages/opencode/src/session/llm.ts (experimental_repairToolCall)",
+          "lines": "L421-L432",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具名修复",
+          "note": "工具调用失败时尝试将 toolName 去空白并转小写映射到 prepared.tools 中已注册工具后继续执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/session/goal/runner.ts#L479-L489",
+          "locator": "packages/opencode/src/kilocode/session/goal/runner.ts (Goal.drive)",
+          "lines": "L479-L489",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标续跑失败暂停",
+          "note": "goal 回合被拒或失败时将目标置为 blocked/paused，待用户解决或恢复后从原会话继续。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "subprocess_protocol",
+      "unknown_reason": null,
+      "value_note": "VS Code 扩展作为前端宿主拉起随包自带的 kilo serve --port 0 子进程作为执行核心，经本机 HTTP 与 SSE 通信（随机密码基本认证），随扩展停用或宿主进程退出而结束。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L129-L174",
+          "locator": "packages/kilo-vscode/src/services/cli-backend/server-manager.ts (ServerManager)",
+          "lines": "L129-L174",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展后端连接",
+          "note": "spawn(cliPath, [serve, --port, 0]) 并传入 KILO_PARENT_PID 与 KILO_SERVER_PASSWORD，由扩展管理其生命周期。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L279-L294",
+          "locator": "packages/kilo-vscode/src/services/cli-backend/server-manager.ts (ServerManager.dispose)",
+          "lines": "L279-L294",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子进程退出",
+          "note": "扩展停用时 dispose() 发送 SIGTERM/SIGKILL 终止 kilo serve 子进程。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "文件读写（read/edit/write）在 kilo serve 执行核心进程内直接执行；命令执行（bash）由核心另起 shell 子进程运行。操作系统沙箱默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/read.ts#L224-L257",
+          "locator": "packages/opencode/src/tool/read.ts",
+          "lines": "L224-L257",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件工具执行位置",
+          "note": "read 工具在执行核心进程内直接调用 FSUtil 接口读取文件系统。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/shell.ts#L603-L603",
+          "locator": "packages/opencode/src/tool/shell.ts",
+          "lines": "L603-L603",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "命令工具执行位置",
+          "note": "bash 工具通过 spawner.spawn 另起子进程执行 shell 命令。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "会话消息与状态由执行核心（kilo serve）持久化在本地 SQLite 数据库（SessionTable/PartTable）中并据此恢复；登录 Kilo 后会默认异步镜像到云端（ingest.kilosessions.ai），但关闭同步或离线时本地核心仍独立工作，云端副本不算独立状态服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/session.ts#L21-L22",
+          "locator": "packages/opencode/src/session/session.ts",
+          "lines": "L21-L22",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "执行核心存储",
+          "note": "执行核心使用 SessionTable 与 PartTable 在本地 SQLite 数据库中读写会话与消息状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilo-sessions/kilo-sessions.ts#L281-L313",
+          "locator": "packages/opencode/src/kilo-sessions/kilo-sessions.ts",
+          "lines": "L281-L313",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "云端镜像同步",
+          "note": "KiloSessions 订阅本地会话事件并同步至 ingest.kilosessions.ai，属云端镜像而非本地权威副本。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "默认侧边栏会话靠 SessionID 在 SQLite 中按会话编号区分，共用同一个 kilo serve 进程与工作区首个文件夹。可选：打开 Agent Manager 工作树模式可为会话创建独立 git worktree 目录。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/session.ts#L671-L705",
+          "locator": "packages/opencode/src/session/session.ts",
+          "lines": "L671-L705",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话隔离方式",
+          "note": "会话通过 SessionID 在数据库中按行隔离，无每会话独立进程、工作目录或容器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L23-L25",
+          "locator": "packages/kilo-vscode/src/services/cli-backend/server-manager.ts",
+          "lines": "L23-L25",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工作目录",
+          "note": "kilo serve 以首个工作区文件夹为工作目录，默认会话共用同一目录。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行核心内置 BUNDLED_PROVIDERS（包含 @ai-sdk/anthropic、@ai-sdk/openai、@ai-sdk/google 等多种不同协议适配器及 @kilocode/kilo-gateway），用户添加对应提供方配置即可启用；在钉住的 Kilo 账户环境中，默认经 @kilocode/kilo-gateway 发往 ai-gateway.kilo.ai。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/provider/provider.ts#L135-L163",
+          "locator": "packages/opencode/src/provider/provider.ts (BUNDLED_PROVIDERS)",
+          "lines": "L135-L163",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置模型协议适配器",
+          "note": "核心随包附带 Anthropic、OpenAI、Google、Bedrock、Kilo Gateway 等多种协议适配器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/provider/provider.ts#L28-L30",
+          "locator": "packages/opencode/src/kilocode/provider/provider.ts (KILO_BUNDLED_PROVIDERS)",
+          "lines": "L28-L30",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Kilo Gateway 适配器",
+          "note": "内置 @kilocode/kilo-gateway 适配器用于默认 Kilo 网关调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "默认经 AI SDK 的 tools 与 activeTools 字段向模型传出结构化工具定义并接收结构化 tool-call（失败时可修整工具名大小写/空白，无法执行则返回工具错误给模型）；默认开放 MCP 配置入口，添加 MCP 服务后将其工具与资源转换为模型原生工具调用。code_mode（execute 脚本工具）默认未开启。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/llm.ts#L437-L440",
+          "locator": "packages/opencode/src/session/llm.ts (LLM.run)",
+          "lines": "L437-L440",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "将 prepared.tools 与 activeTools 传给 AI SDK，接收结构化工具调用事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/tools.ts#L232-L245",
+          "locator": "packages/opencode/src/session/tools.ts (SessionTools.resolve)",
+          "lines": "L232-L245",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "MCP 协议转换",
+          "note": "默认集成 MCP 工具与资源工具转换，用户添加 MCP 服务配置即可由模型调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链默认用 kilo/kilo-auto/free（型号由服务端决定），内置子代理无固定型号覆盖；但默认开放的 task 工具向模型暴露 model、provider、variant 参数（提示词建议仅在用户要求时使用，代码不拦截，按总则 R3 计入 model_selected_delegation）。辅助调用中会话标题生成默认使用 getSmallModel 解析到的 kilo-auto/small（型号由服务端决定），记 auxiliary_models 为 per_role；上下文压缩使用当前会话模型；websearch 调托管检索服务不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/tool/task.ts#L38-L53",
+          "locator": "packages/opencode/src/kilocode/tool/task.ts (KiloTask.ModelFields)",
+          "lines": "L38-L53",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认开放子代理工具参数",
+          "note": "task 工具向模型暴露可选的 model、provider、variant 覆盖字段，由 KiloTask.resolveModel 解析执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/task.ts#L178-L190",
+          "locator": "packages/opencode/src/tool/task.ts (TaskTool.execute)",
+          "lines": "L178-L190",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理型号解析",
+          "note": "将模型传入的 selection (model/provider/variant) 传给 KiloTask.resolveModel。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/provider/provider.ts#L2146-L2160",
+          "locator": "packages/opencode/src/provider/provider.ts (getSmallModel)",
+          "lines": "L2146-L2160",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "辅助调用小模型",
+          "note": "有 Kilo 凭据时 getSmallModel 回落到 kilo-auto/small，供会话标题生成等辅助调用使用。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单逐项判定：1) 标题生成：有（kilo-auto/small，per_role）；2) 上下文压缩或摘要：有（compaction.ts 用 userMessage.model，与主模型相同）；3) 动作审核分类：无（permission/index.ts 按规则与用户审批，无分类模型）；4) 联网搜索与网页抓取：websearch 调 Kilo Exa 托管服务、webfetch 为直接 HTTP 抓取，无客户端辅助模型分配；5) 媒体理解：无；6) 生成类工具：默认未启用（experimental.image_generation 默认关）。因 kilo-auto/free 与 kilo-auto/small 均为服务端路由槽位，confidence 记 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "客户端默认通过 ProviderTransform.maxOutputTokens（OUTPUT_TOKEN_MAX = 32,000）与 KiloLLM.capOutputTokens（按剩余上下文窗口裁剪）为单次输出设上限；触发 finish=length 截断时仅附加长度警告文本（不自动续写）。可选：可在配置中为代理设 steps 上限（默认 Infinity），或在 VS Code 设置中设 kilo-code.new.maxCost 非阻塞提醒（默认 0 关闭）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/provider/transform.ts#L1794-L1796",
+          "locator": "packages/opencode/src/provider/transform.ts (maxOutputTokens)",
+          "lines": "L1794-L1796",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "单次输出上限默认值",
+          "note": "默认输出上限取 Math.min(model.limit.output, OUTPUT_TOKEN_MAX=32000) || 32000。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/session/llm.ts#L96-L119",
+          "locator": "packages/opencode/src/kilocode/session/llm.ts (KiloLLM.capOutputTokens)",
+          "lines": "L96-L119",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "按上下文余量裁剪输出上限",
+          "note": "在发请求前按模型上下文余量动态压低 maxOutputTokens，避免溢出报错。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/processor.ts#L739-L749",
+          "locator": "packages/opencode/src/session/processor.ts (step-finish)",
+          "lines": "L739-L749",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "输出截断处理",
+          "note": "finish=length 时调用 lengthWarning 写入提示文本（ignored: true），不自动续写。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每次迭代主循环都从 SQLite 重读会话消息并经 MessageV2.filterCompactedEffect、KiloSessionPrompt.trimBeforeLastSummary 与 MessageV2.toModelMessagesEffect 现转成请求消息，不跨轮保留内存列表；compaction 分片只用来定位起点（可保留最近 tail_start_id 尾部）并一对一换成固定文本，part.state.time.compacted 与 part.ignored 等属于消息元数据。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L1560-L1566",
+          "locator": "packages/opencode/src/session/prompt.ts (SessionPrompt.loop)",
+          "lines": "L1560-L1566",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环（VS Code / code 代理）",
+          "note": "每轮循环开头调用 MessageV2.filterCompactedEffect(sessionID) 与 trimBeforeLastSummary 构造当前消息列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/message-v2.ts#L667-L723",
+          "locator": "packages/opencode/src/session/message-v2.ts (filterCompacted / filterCompactedEffect)",
+          "lines": "L667-L723",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环",
+          "note": "compaction 分片仅定位最近一次已完成摘要的起点（或 tail_start_id 尾部起点），对起点之前一刀切丢弃。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/message-v2.ts#L354-L421",
+          "locator": "packages/opencode/src/session/message-v2.ts (toModelMessagesEffect)",
+          "lines": "L354-L421",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环",
+          "note": "将 compaction 分片一对一替换为固定文本，并把带 compacted 标志的工具结果替换为占位文本。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "value_note": "工具输出超限（默认 2000 行或 50 KB）时经 Truncate.output 截断并另存文件留路径；自动压缩（compaction.auto 默认开）在接近上限时调用 compaction 代理生成摘要并保留最近 2 个回合；Outgoing payload 超过 REQUEST_PRUNE_BYTES 时默认调用 compaction.prune（reason=payload-limit）标记旧工具结果并在构造请求时整条替换为 [Old tool result content cleared]。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/truncate.ts#L9-L90",
+          "locator": "packages/opencode/src/tool/truncate.ts (Truncate.output)",
+          "lines": "L9-L90",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具输出截断",
+          "note": "超过 MAX_LINES(2000) 或 MAX_BYTES(50KB) 时截断内容并将全文写入 TRUNCATION_DIR，返回预览与文件路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/overflow.ts#L27-L30",
+          "locator": "packages/opencode/src/session/overflow.ts",
+          "lines": "L27-L30",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认自动压缩",
+          "note": "自动压缩默认开启（仅在 compaction.auto === false 时关闭），配合 session/compaction.ts 摘要旧历史并保留 tail_turns。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L1833-L1840",
+          "locator": "packages/opencode/src/session/prompt.ts (payload-limit prune)",
+          "lines": "L1833-L1840",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认请求构造",
+          "note": "请求体超过 REQUEST_PRUNE_BYTES 时调用 compaction.prune(reason=payload-limit)，在 compaction.ts L312-313 默认放行并将旧工具输出整条替换为占位文本（message-v2.ts L419-421）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可在消息中附加或引用文件/目录（file 分片）；默认注册并放行 grep 与 glob 关键词/路径搜索工具。可选：semantic_search 在 VS Code 下每轮按项目同意过滤，新装未同意前不发给模型（kilocode/tool/registry.ts L428-448）；lsp 需实验开关 experimentalLspTool。webfetch/websearch 联网访问与技能说明常驻按需读取不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L946-L980",
+          "locator": "packages/opencode/src/session/prompt.ts (resolveUserPart)",
+          "lines": "L946-L980",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认用户输入处理",
+          "note": "解析用户消息中的 file 分片并读入上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/registry.ts#L312-L335",
+          "locator": "packages/opencode/src/tool/registry.ts (内置工具列表)",
+          "lines": "L312-L335",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认工具注册",
+          "note": "默认注册 grep 与 glob 工具；lsp 仅在 experimentalLspTool 开启时注册。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/tool/registry.ts#L424-L448",
+          "locator": "packages/opencode/src/kilocode/tool/registry.ts (applyVisibility)",
+          "lines": "L424-L448",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认工具可见性过滤",
+          "note": "KILO_PLATFORM=vscode 时按项目同意状态过滤 semantic_search，未同意前对模型隐藏。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次新会话自动加载全局配置目录与项目目录中的 AGENTS.md（及已弃用的 CONTEXT.md）；默认注册 kilo_local_recall 工具（权限为 ask，模型可主动提议并由用户在对话框批准，按总则 R3 第一档计入），可按关键词检索过往会话标题与正文片段或读取指定会话记录。可选：kilo_memory_recall 与 kilo_memory_save 对应的项目记忆默认关闭（kilo-memory/src/schema.ts L159、L171）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/instruction.ts#L63-L77",
+          "locator": "packages/opencode/src/session/instruction.ts (globalFiles / instructionFiles)",
+          "lines": "L63-L77",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认会话指令加载",
+          "note": "默认加载全局与项目根目录的 AGENTS.md 和 CONTEXT.md（CLAUDE.md 随 claudeCodeCompat 默认关闭）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/recall.ts#L26-L41",
+          "locator": "packages/opencode/src/tool/recall.ts (RecallTool)",
+          "lines": "L26-L41",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认注册工具 kilo_local_recall",
+          "note": "默认注册 kilo_local_recall，支持 mode=search 检索历史会话并提取片段及 mode=read 读取会话转录。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-memory/src/schema.ts#L155-L173",
+          "locator": "packages/kilo-memory/src/schema.ts",
+          "lines": "L155-L173",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "项目记忆默认状态",
+          "note": "项目记忆默认 enabled: false，需手动开启后才注入上下文并暴露 kilo_memory_* 工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "SQLite（session/message/part 表）中除普通消息外还持久化了独立的 CompactionPart（含 tail_start_id，回放时决定起点）与 PatchPart 等控制分片，按规则记 event_log；Git 仓库下默认开启 Snapshot（存在数据目录独立 git 仓库，记录工作区状态副本供 revert 读取）；工具输出超限（>2000 行或 >50 KB）时全文写入 TRUNCATION_DIR（保留 7 天），数据库只存截断预览与 outputPath。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/core/src/session/sql.ts#L19-L68",
+          "locator": "packages/core/src/session/sql.ts (SessionTable / MessageTable)",
+          "lines": "L19-L68",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "本地持久化存储",
+          "note": "会话、消息与分片（含 CompactionPart、PatchPart）持久化在 SQLite 中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/snapshot/index.ts#L225-L228",
+          "locator": "packages/opencode/src/snapshot/index.ts",
+          "lines": "L225-L228",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工作区快照",
+          "note": "Git 仓库默认开启快照（仅 config.snapshot === false 时关闭），在独立 git 目录保存工作区状态供 SessionRevert 读取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/tool.ts#L138-L147",
+          "locator": "packages/opencode/src/tool/tool.ts",
+          "lines": "L138-L147",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "超限工具输出外部引用",
+          "note": "超限输出经 truncate.output 写入 TRUNCATION_DIR（保留 7 天），ToolPart 只保存截断内容与 outputPath。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "从 SQLite 载入既有会话后，主循环读取历史消息并经 toModelMessagesEffect 重建对话上下文继续下一轮模型调用；中断时未完成的工具调用被标记为 interrupted 错误并跳过（isOrphanedInterruptedTool），不接续执行原调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L144-L149",
+          "locator": "packages/opencode/src/session/prompt.ts (isOrphanedInterruptedTool)",
+          "lines": "L144-L149",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "中断恢复处理",
+          "note": "中断/重试遗留的未完成工具调用标为 error + interrupted=true，不再执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L1560-L1598",
+          "locator": "packages/opencode/src/session/prompt.ts (SessionPrompt.loop)",
+          "lines": "L1560-L1598",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复后控制流",
+          "note": "从存储读回消息（忽略孤立中断工具调用）并重新进入模型调用循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复会话时从 SQLite 读回对话历史、已完成工具调用结果与 TodoTable 待办清单（注意：/goal 持续目标在后端重启后会变成 paused，不会自动继续驱动代理）；主代理还可通过默认 task 工具传入先前的 task_id（子代理 sessionID）恢复原原子代理会话并保留其上下文。工作区文件不会随恢复会话自动回滚。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/message-v2.ts#L341-L455",
+          "locator": "packages/opencode/src/session/message-v2.ts (toModelMessagesEffect)",
+          "lines": "L341-L455",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复对话与工具结果",
+          "note": "恢复时从存储读回用户/助手消息及已完成工具调用的输入与输出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/todo.ts#L54-L66",
+          "locator": "packages/opencode/src/session/todo.ts (Todo.get)",
+          "lines": "L54-L66",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复待办清单",
+          "note": "待办清单按 session_id 持久化在 TodoTable，恢复后模型和界面可继续读取与更新。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/task.ts#L165-L171",
+          "locator": "packages/opencode/src/tool/task.ts (TaskTool.execute)",
+          "lines": "L165-L171",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理关联恢复",
+          "note": "传入 task_id 时直接载入原原子代理会话并保留其上下文继续执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "VS Code 面板提供会话分叉（forkSession -> Session.fork），复制出新会话且原会话保留在会话列表中可切回；同时提供检查点回退与取消回退（revertSession/unrevertSession -> SessionRevert.revert + Snapshot），按步拍下的 Git 快照还原工作区文件。中断遗留调用只标为错误/中断状态修补历史，无幂等去重标识。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-vscode/webview-ui/src/components/chat/ChatView.tsx#L214-L311",
+          "locator": "packages/kilo-vscode/webview-ui/src/components/chat/ChatView.tsx",
+          "lines": "L214-L311",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 侧边栏会话分叉",
+          "note": "界面提供 Fork Session 入口，经 Session.fork 复制出独立会话并保留原会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/revert.ts#L43-L108",
+          "locator": "packages/opencode/src/session/revert.ts (SessionRevert.revert)",
+          "lines": "L43-L108",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作区快照回退",
+          "note": "由 KiloProvider.ts L4978 调用，依据历史 PatchPart 与 Snapshot 还原工作区文件（支持 unrevert）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "review",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "配置支持按工具/权限类别（allow/ask/deny 及代理工具禁用）、bash 命令通配模式、文件路径模式（read/edit/external_directory 及 sandbox.writable_paths）和网络目标（webfetch URL 模式、sandbox.network 与 sandbox.allowed_hosts）写规则。默认 code 代理下工作区内 edit/write 直接放行；bash 默认通配 ask（只读白名单及 touch/mkdir/cp/mv 等除外，但工作区外路径仍触发 external_directory ask），因此默认命令、写工作区外和命令联网均需批准。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/agent/agent.ts#L136-L183",
+          "locator": "packages/opencode/src/agent/agent.ts (defaults / build)",
+          "lines": "L136-L183",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主代理 code 权限",
+          "note": "默认工作区内 edit/write 放行，external_directory 与 .env 为 ask。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/agent/index.ts#L55-L67",
+          "locator": "packages/opencode/src/kilocode/agent/index.ts (bash rules)",
+          "lines": "L55-L67",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 bash 命令规则",
+          "note": "bash 默认 * 为 ask，仅列出的只读及少数文件命令放行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/shell.ts#L295-L325",
+          "locator": "packages/opencode/src/tool/shell.ts (ShellTool.ask)",
+          "lines": "L295-L325",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "bash 工作区外路径检查",
+          "note": "bash 对工作区外目录参数同样触发 external_directory 权限检查（ask）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/getting-started/settings/sandboxing.md#L43-L46",
+          "locator": "packages/kilo-docs/pages/getting-started/settings/sandboxing.md",
+          "lines": "L43-L46",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "沙箱路径与网络规则配置",
+          "note": "支持 sandbox.network、sandbox.allowed_hosts 与 sandbox.writable_paths（沙箱默认关闭）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "需要批准的动作在工具调用执行前经 Permission.ask 暂停，在 VS Code 界面呈现逐次调用批准卡片，由用户选择允许一次、始终允许（写入规则）或拒绝。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/permission/index.ts#L188-L290",
+          "locator": "packages/opencode/src/permission/index.ts (ask / reply)",
+          "lines": "L188-L290",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限审批流程",
+          "note": "命中 ask 规则时挂起当前工具调用并等待用户 reply。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "默认由应用内权限引擎（Permission.ask / evaluate）在工具执行前检查规则并拦截或询问。可选：启用沙箱后在 macOS/Linux 上才有 os_isolation（kilo-docs/pages/getting-started/settings/sandboxing.md L10、L43）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/permission/index.ts#L188-L246",
+          "locator": "packages/opencode/src/permission/index.ts (Permission.ask)",
+          "lines": "L188-L246",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "应用内权限拦截",
+          "note": "工具执行前按规则集求值，deny 直接拒绝，ask 暂停等待用户确认。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/agent/index.ts#L150-L185",
+          "locator": "packages/opencode/src/kilocode/agent/index.ts (askGuard / exploreBash)",
+          "lines": "L150-L185",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "只读模式与子代理代码检查",
+          "note": "plan、ask、orchestrator、explore 等内置角色均以 Permission 规则集（edit deny、readOnlyBash 白名单或 bash deny）在代码层强制执行限制。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/getting-started/settings/sandboxing.md#L10-L43",
+          "locator": "packages/kilo-docs/pages/getting-started/settings/sandboxing.md",
+          "lines": "L10-L43",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "操作系统沙箱默认状态",
+          "note": "操作系统沙箱默认关闭（sandbox.enabled = false）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对清单逐项检查：1) 默认模式 code 无未受代码检查的只读声明；2) 内置模式 plan（planGuard + planEditGuard + readOnlyBash）、debug（与 code 类似）、orchestrator（*: deny + bash: deny）、ask（askGuard + askEditGuard + readOnlyBash）均有代码级权限拦截；3) 内置子代理 general（默认权限制约）、explore（*: deny + exploreBash 只读白名单）及隐藏代理 compaction/title/summary（*: deny）均有代码级拦截；4) 文档列出的限制设置（permission、sandbox）均对应代码检查。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "approval",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "无专门独立审计日志文件，但 SQLite 会话表与消息/分片表按 session_id 与 callID 持久化用户意图与模型说明、工具调用名与参数、PermissionProvenance 审批来源（区分人工批准与规则自动放行及拒绝原因）以及工具输出或错误。本地库不区分多账户身份。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/tools.ts#L135-L165",
+          "locator": "packages/opencode/src/session/tools.ts (ask + PermissionProvenance)",
+          "lines": "L135-L165",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "审批来源持久化",
+          "note": "将 approval 来源（manual 或自动放行规则）及拒绝分类写入 ToolPart 的 state.metadata.approval，按 callID 关联。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/processor.ts#L238-L260",
+          "locator": "packages/opencode/src/session/processor.ts (SessionProcessor.metadata)",
+          "lines": "L238-L260",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具调用元数据持久保留",
+          "note": "PermissionProvenance.carryApproval 确保审批来源在后续工具元数据更新与落盘中保留。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/core/src/session/sql.ts#L19-L68",
+          "locator": "packages/core/src/session/sql.ts",
+          "lines": "L19-L68",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话意图、操作与结果持久化",
+          "note": "用户消息、模型文本/思考、ToolPart 调用参数与执行结果均持久化在 SQLite message/part 表中。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认主代理 code 注册并允许调用 task 工具派生子代理（general、explore 等）；另外默认注册了 agent_manager 工具，且用户可在命令中通过 subtask: true 直接触发子代理执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/task.ts#L222-L277",
+          "locator": "packages/opencode/src/tool/task.ts (TaskTool)",
+          "lines": "L222-L277",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置（code 代理）",
+          "note": "task 工具在默认配置下创建带 parentID 的子会话并运行独立模型循环（ops.prompt），跟踪其状态并返回结果。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "user",
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "main_agent：主代理默认可调用 task（以及 agent_manager）工具创建子代理；user：用户自定义的斜杠命令设 subtask: true 或指定 subagent 模式代理时，SessionPrompt.loop 直接执行 TaskTool 而不经主代理决定（@agent 提及则通过注入提示让主代理决定是否调 task）。schedule_wakeup 与 cron_create 仅向当前会话投递提示，不直接新建代理；title、compaction、summary 辅助代理禁用全部工具。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/task.ts#L222-L261",
+          "locator": "packages/opencode/src/tool/task.ts (TaskTool.execute)",
+          "lines": "L222-L261",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "主代理调用 task 工具创建并运行子会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L409-L437",
+          "locator": "packages/opencode/src/session/prompt.ts (SessionPrompt.loop)",
+          "lines": "L409-L437",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "用户命令展开为 subtask 片段（L2451-L2464）时，框架直接调用 TaskTool 执行，不经主代理模型决定。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files",
+        "shared_state"
+      ],
+      "unknown_reason": null,
+      "value_note": "independent_context：task 创建独立子会话，不继承父会话对话历史；messages：task 支持传入 task_id 续跑同一子会话或向运行中的后台任务追加上下文（background.extend），board_post/board_read 也可在父子与兄弟代理间发消息，agent_manager 支持 action=prompt；shared_files：task 子代理在同一工作目录运行，不建独立工作树；shared_state：默认启用的共享代理看板（board_read/board_post）由框架在数据库中维护结构化看板供各参与方读写。权限：通过 KiloTask.inherited、deriveSubagentSessionPermission 与 SandboxPolicy.inherit 继承父级/会话的 edit、MCP 与沙箱 deny 上限，子代理保留自身 allowlist。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/task.ts#L165-L230",
+          "locator": "packages/opencode/src/tool/task.ts (TaskTool.execute)",
+          "lines": "L165-L230",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "新建子会话（independent_context）或按 task_id 续跑（messages），并继承父级权限上限；L258-L277 只传入 params.prompt 作为任务说明（start_context=task_brief）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/tool/task.ts#L39-L40",
+          "locator": "packages/opencode/src/kilocode/tool/task.ts (KiloTask.usageDescription)",
+          "lines": "L39-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "明确说明 task 子代理不创建独立工作树，在当前会话工作目录运行（shared_files）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/tool/board.ts#L71-L160",
+          "locator": "packages/opencode/src/kilocode/tool/board.ts (BoardReadTool, BoardPostTool)",
+          "lines": "L71-L160",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置（experimentalSharedAgentBoard 默认 true）",
+          "note": "board_read 与 board_post 为主会话及所有 task 子代理提供框架维护的结构化共享看板（shared_state）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "shared_board",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "synchronous_return：默认（不传 background）前台等待 background.wait 并在工具结果返回；async_wait：background=true（KILO_EXPERIMENTAL_BACKGROUND_SUBAGENTS 默认 true）立即返回并在完成后由 notify 注入结果到父会话，前台任务也可经 onPromote 转后台；shared_board：board_read/board_post 默认启用，各参与方写入 INFO/ASK/RESULT/HOLD/VETO 并汇总；cancel_propagation：默认前台路径上，ctx.abort（界面中断当前回合或取消等待）触发 KiloTask.cancelForeground 调用 ops.cancel，Session.remove 删除会话也递归取消子会话。cancel_depth 记 direct_children（默认 subagent_depth=1 仅一层；cancelTree 与 Session.remove 内部实现支持递归整棵树）；cancel_coverage 记 all_ways（默认前台路径三类取消均连带；注意 background=true 任务在界面点停止传 scope=session 时不被取消）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/task.ts#L337-L502",
+          "locator": "packages/opencode/src/tool/task.ts (TaskTool.execute)",
+          "lines": "L337-L502",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "前台等待返回（synchronous_return）、后台异步通知（async_wait）以及 ctx.abort / acquireUseRelease 中断时取消前台子代理（cancel_propagation）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/session/prompt.ts#L162-L198",
+          "locator": "packages/opencode/src/kilocode/session/prompt.ts (KiloSessionPrompt.cancelTree)",
+          "lines": "L162-L198",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "cancelTree 在默认 scope=tree 时递归取消所有后代会话及后台任务；scope=session 时仅取消当前会话且不取消后台任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/session.ts#L725-L740",
+          "locator": "packages/opencode/src/session/session.ts (Session.remove)",
+          "lines": "L725-L740",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "删除父会话时递归删除子会话并调用 SessionRunState.cancel（含后台任务）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "cancel_coverage 三项判定（默认前台委派路径）：1) 用户打断当前回合：VS Code 传 scope=session 中断父运行，触发前台 task 的 ctx.abort -> cancelForeground 连带取消子代理（连带）；2) 取消等待中的调用：ctx.abort / acquireUseRelease finalizer 调用 ops.cancel 与 background.cancel（连带）；3) 取消父运行（删除/关闭父会话）：Session.remove 递归移除子会话并取消（连带）。cancel_depth 因默认 subagent_depth=1 代理树只有一层，依码本“代理树只有一层的也记 direct_children”填 direct_children。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "all_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code：内置工具在 packages/opencode/src/tool/registry.ts 与 kilocode/tool/registry.ts 注册；plugin_api：支持在 .kilo/plugin/、.kilo/tool/ 或 kilo.jsonc plugin 中用 @kilocode/plugin 注册自定义工具（CLI 与 VS Code 均支持）；external_protocol_service：支持在 kilo.jsonc 配置 MCP 服务器。in_use_by_default 仅记 internal_code：内置 internalPlugins 编进核心且无 tool 钩子，默认注入的 @kilocode/kilo-indexing 返回空对象、@kilocode/plugin-atomic-chat 仅挂钩子不注册工具，Playwright MCP 默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/registry.ts#L312-L335",
+          "locator": "packages/opencode/src/tool/registry.ts",
+          "lines": "L312-L335",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "核心内置工具注册表（internal_code，默认在用）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/automate/extending/plugins.md#L458-L497",
+          "locator": "packages/kilo-docs/pages/automate/extending/plugins.md (Custom tools)",
+          "lines": "L458-L497",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版（CLI 与 VS Code）",
+          "note": "插件与 .kilo/tool/ 独立工具文件可通过 plugin_api 注册模型可调用的新工具，VS Code 扩展直接开放。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/automate/mcp/what-is-mcp.md#L1-L40",
+          "locator": "packages/kilo-docs/pages/automate/mcp/what-is-mcp.md",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版（CLI 与 VS Code）",
+          "note": "支持配置 MCP 服务器接入外部工具（external_protocol_service），VS Code 扩展直接开放。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "project_rules：AGENTS.md、CONTEXT.md 与 .kilocode/rules/ 在每个会话自动加载；skill_directory：.agents/skills/**/SKILL.md 与 .kilo/skills/**/SKILL.md 按需经 skill 工具装载（也可作斜杠命令）；role_template：.kilo/agents/*.md 或 kilo.jsonc agent 定义可按名选用的自定义代理/模式；prompt_template：.kilo/commands/*.md（文档称 Workflows/斜杠命令）按名展开为单条提示（不按多步推进，故不记 workflow_definition）。executable_items 记 skill_directory 与 prompt_template：两者均支持由框架在展开/装载时执行的 !`cmd` 嵌入式命令替换。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/instruction.ts#L63-L77",
+          "locator": "packages/opencode/src/session/instruction.ts",
+          "lines": "L63-L77",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "全局与项目目录的 AGENTS.md、CONTEXT.md 默认加载（project_rules）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/tool/skill.ts#L45-L60",
+          "locator": "packages/opencode/src/tool/skill.ts",
+          "lines": "L45-L60",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "skill_directory 按需装载 SKILL.md，并在受信任时执行 !`cmd` 命令注入（executable_items）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/customize/custom-modes.md#L1-L20",
+          "locator": "packages/kilo-docs/pages/customize/custom-modes.md",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "支持通过 Markdown 代理定义文件创建可按名选用的自定义代理/模式（role_template）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/session/prompt.ts#L2387-L2464",
+          "locator": "packages/opencode/src/session/prompt.ts",
+          "lines": "L2387-L2464",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "斜杠命令模板（.kilo/commands/）展开为单条提示（prompt_template），并执行 !`cmd` 命令替换（executable_items）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": [
+          "skill_directory",
+          "prompt_template"
+        ]
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "插件 Hooks（VS Code 与 CLI 均开放）：input（chat.message、command.execute.before）、model_call（chat.params、chat.headers、experimental.chat.messages.transform、experimental.chat.system.transform、tool.definition、experimental.text.complete）、tool_before_after（tool.execute.before、tool.execute.after、permission.ask、shell.env）、context_compaction（experimental.session.compacting、experimental.compaction.autocontinue）；end 与 session_start 仅通过 event 钩子接收 session.idle / session.created 通知，不能阻断或改写，记入 observe_only。未见以会话/快照写盘为本义的 save 钩子。in_use_by_default 记 []：编进核心的 internalPlugins 不能单独停用或替换（总则 R2）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/automate/extending/plugins.md#L358-L455",
+          "locator": "packages/kilo-docs/pages/automate/extending/plugins.md (Hooks reference)",
+          "lines": "L358-L455",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版（CLI 与 VS Code）",
+          "note": "官方插件钩子参考：列出 input、model_call、tool_before_after、context_compaction 可干预钩子及 session.idle、session.created 等 event 通知。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/plugin/index.ts#L70-L95",
+          "locator": "packages/opencode/src/plugin/index.ts (internalPlugins)",
+          "lines": "L70-L95",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "默认内置插件直接导入核心（internalPlugins），不可单独停用或替换，不计入 in_use_by_default。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "end",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "public_protocol",
+        "cli_subprocess",
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "public_protocol：CLI 子命令 kilo acp 启动 ACP 服务端；cli_subprocess：CLI 非交互模式 kilo run --format json；service_api：CLI 子命令 kilo serve 启动无头 HTTP/SSE 服务（文档给出 HTTP 接口示例，@kilocode/sdk 仅启动/连接该服务，故按 service_api 记而不另记 library）。所选 VS Code 入口拉起的 kilo serve 带每次随机生成的 KILO_SERVER_PASSWORD，外部程序无法免凭据连上，因此 via_default_entry 为 []；上述均属同一二进制内置子命令，needs_official_package 为 []。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/code-with-ai/platforms/cli-reference.md#L10-L24",
+          "locator": "packages/kilo-docs/pages/code-with-ai/platforms/cli-reference.md (kilo acp)",
+          "lines": "L10-L24",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版",
+          "note": "kilo acp 启动 ACP 公共协议服务端（public_protocol）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/code-with-ai/platforms/cli.md#L581-L621",
+          "locator": "packages/kilo-docs/pages/code-with-ai/platforms/cli.md (Non-Interactive Usage)",
+          "lines": "L581-L621",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版",
+          "note": "kilo run --format json 非交互子进程模式（cli_subprocess）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/code-with-ai/platforms/cli-reference.md#L648-L661",
+          "locator": "packages/kilo-docs/pages/code-with-ai/platforms/cli-reference.md (kilo serve)",
+          "lines": "L648-L661",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版",
+          "note": "kilo serve 启动无头 HTTP 服务（service_api；session-history.md L250-L259 给出 HTTP 与 @kilocode/sdk 用法）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_interaction：VS Code 侧边栏聊天面板直接发起任务；api：同一发行版提供 kilo acp、kilo run、kilo serve 入口（依 F32，VS Code 入口不直接免凭据开放，故 api 不进 via_default_entry）；schedule：默认注册并放行 schedule_wakeup 与 cron_create 原生定时工具（via_default_entry）。GitHub/Linear/Slack 等集成属云端托管服务，不在本地发行版内（总则 R5）；远程接收端默认关闭；未见默认或官方示例的本地外部事件订阅机制。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/getting-started/quickstart.md#L15-L37",
+          "locator": "packages/kilo-docs/pages/getting-started/quickstart.md",
+          "lines": "L15-L37",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "VS Code 侧边栏聊天面板接收用户交互任务（user_interaction）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/tool/schedule-wakeup.ts#L61-L91",
+          "locator": "packages/opencode/src/kilocode/tool/schedule-wakeup.ts (ScheduleWakeupTool)",
+          "lines": "L61-L91",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "默认注册 schedule_wakeup 与 cron_create（cron.ts）原生定时工具（schedule）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/code-with-ai/platforms/cli-reference.md#L10-L24",
+          "locator": "packages/kilo-docs/pages/code-with-ai/platforms/cli-reference.md",
+          "lines": "L10-L24",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版",
+          "note": "同一发行版提供 kilo acp、kilo run、kilo serve 程序化入口（api）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "VS Code 扩展的 ServerManager 拉起 kilo serve --port 0 作为子进程，由扩展宿主生命周期与父进程看门狗绑定；VS Code 退出或扩展停用时 dispose() 向子进程发送 SIGTERM/SIGKILL 终止核心，任务不继续。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L150-L151",
+          "locator": "packages/kilo-vscode/src/services/cli-backend/server-manager.ts",
+          "lines": "L150-L151",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "CLI 子进程监视扩展宿主 PID，宿主退出时自行退出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L279-L295",
+          "locator": "packages/kilo-vscode/src/services/cli-backend/server-manager.ts (ServerManager.dispose)",
+          "lines": "L279-L295",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "扩展停用或窗口退出时 dispose() 终止 kilo serve 子进程（foreground_process，continues_after_ui_exit=no）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "取最强一层：Wakeup.Service 将 schedule_wakeup 与 cron_create 的定时任务持久化存储，KilocodeBootstrap.init 在每次实例启动时调用 wake.adopt 接管并按计划继续触发（过期的立即触发）；交互输入队列（interactive_queue）为 in_memory，KiloSessionPromptQueue 在进程内存 Map 中排队。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/bootstrap.ts#L63-L72",
+          "locator": "packages/opencode/src/kilocode/bootstrap.ts (KilocodeBootstrap.init)",
+          "lines": "L63-L72",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "实例启动时调用 wake.adopt 接管持久化的唤醒与定时任务，过期项立即触发（persistent）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/opencode/src/kilocode/session/prompt-queue.ts#L20-L41",
+          "locator": "packages/opencode/src/kilocode/session/prompt-queue.ts (KiloSessionPromptQueue)",
+          "lines": "L20-L41",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "运行中提交的后续消息在进程内存 Map 中排队（interactive_queue=in_memory）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "value_note": "blocking_approval：默认对 bash（非只读命令）、external_directory、.env、doom_loop 暂停等待权限审批（permission），且默认启用 question 工具暂停等待用户回答（question）；resumable_todo：模型可直接调用默认放行的 goal 工具建立目标，目标持久保存并在暂停、被阻断或后端重启后转为 paused/blocked 状态留在输入框旁的 Goal 控件中等人决定恢复或清除。可选：声音、VS Code 通知与系统通知（kilo-code.new.attention.*）默认全部关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/getting-started/settings/auto-approving-actions.md#L84-L91",
+          "locator": "packages/kilo-docs/pages/getting-started/settings/auto-approving-actions.md",
+          "lines": "L84-L91",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "默认对 .env、项目外目录、doom_loop 与非白名单 shell 命令暂停请求批准（blocking_approval，permission）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L129-L171",
+          "locator": "packages/kilo-vscode/src/services/cli-backend/server-manager.ts",
+          "lines": "L129-L171",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "VS Code 入口设 KILO_ENABLE_QUESTION_TOOL=true，code 代理放行 question 工具（blocking_approval，question）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/code-with-ai/agents/goals.md#L53-L70",
+          "locator": "packages/kilo-docs/pages/code-with-ai/agents/goals.md",
+          "lines": "L53-L70",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "模型可调用 goal 工具建目标；目标持久保存，暂停、被阻断或重启后转为 paused/blocked 留在 UI 控件等人恢复或清除（resumable_todo）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Kilo-Org/kilocode/blob/03a6f07d053cd7e6aa88fa1e258e93510335259f/packages/kilo-docs/pages/getting-started/settings/notifications.md#L8-L21",
+          "locator": "packages/kilo-docs/pages/getting-started/settings/notifications.md",
+          "lines": "L8-L21",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置",
+          "note": "声音、OS 通知与 VS Code 通知默认全部关闭（kilo-code.new.attention.* 默认 false）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

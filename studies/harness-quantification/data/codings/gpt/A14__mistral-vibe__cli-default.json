@@ -1,0 +1,2766 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A14__mistral-vibe__cli-default",
+  "coder": {
+    "id": "gpt",
+    "model": "gpt-6.2-sol",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "在交互提示中直接输入任务，核心根据模型返回的工具调用执行一批工具，再把结果放回当前回合并继续请求模型。`run_typescript` 的脚本在一次工具调用内运行；`cron` 到点把提示送入会话，触发的新回合仍走模型循环。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/getting-started/quickstarts/vibe-code/install-cli",
+          "locator": "Install the Vibe CLI and send your first prompt · Steps 2–3",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认交互入口",
+          "note": "从项目目录启动 vibe 并直接输入任务，亦可用 ! 单独运行 shell 命令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn/completion/candidate.rs#L392-L414",
+          "locator": "harness/core/src/core/turn/completion/candidate.rs · resolve_accepted",
+          "lines": "L392-L414",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "模型决定工具调用",
+          "note": "核心按模型返回的工具调用是否为空，选择完成当前回合或分派工具批次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn.rs#L728-L748",
+          "locator": "harness/core/src/core/turn.rs · apply_tool_batch_transition",
+          "lines": "L728-L748",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工具结果回传",
+          "note": "核心写入工具结果，条件允许时发出下一次模型调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/commands/commands.rs#L70-L123",
+          "locator": "vibe/cli-rust/src/commands/commands.rs · COMMANDS / PASTE_IMAGE",
+          "lines": "L70-L123",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "内置命令清单",
+          "note": "内置命令提供会话、配置、恢复、日程和界面操作。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/cli.rs#L38-L217",
+          "locator": "vibe/cli-rust/src/cli.rs · Args / CliCommand",
+          "lines": "L38-L217",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "启动参数与子命令",
+          "note": "启动参数覆盖会话恢复、无界面运行、权限和工作目录，run-server 服务接受独立的无界面运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L6691-L6721",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _start_scheduled_loop",
+          "lines": "L6691-L6721",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "定时提示的投递",
+          "note": "到点后用同一会话的 ID 和定时提示启动一个模型回合。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对快速开始的安装、启动和登录只作准备，直接输入任务进入模型循环，! 命令绕开模型。内置命令逐类核对：/clear、/new、/resume、/continue、/branch、/fork、/rewind、/retry 切换或重开模型循环；/loop 投递后续提示；/compact 只做摘要；/model、/thinking、/config、/reload、/log-level、/proxy-setup、/mcp（含 /connectors）、/plugins、/reload-plugins、/skills、/leanstall、/unleanstall、/voice 调整配置或内容；/help、/copy、/log、/debug、/stress、/status、/context、/whoami、/rename、/pr、/data-retention、/release-notes（含 /whatsnew）、/theme、/paste-image、/exit 及同义命令提供操作界面、输入或退出。快捷键只影响输入、审批、查看、切换和中断。初始位置参数、-c、--resume、--workdir、--worktree、--add-dir 保留模型循环；-p、--prompt-file 进入同类循环，--output、--output-dir、--system-prompt-file、--max-turns、--max-tokens、--max-price、--time-limit 改其输入、导出或边界；--agent、--model、--auto-approve、--smart-approve、--enabled-tools、--disabled-tools、--trust、--agent-socket 改作用条件；--version、--setup、--check-upgrade、mcp、config 不进入任务，run-server 只安排独立无界面运行。随包技能把指导内容交给模型执行。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "模型可调用默认工具 `todo` 读取或替换有 ID、状态和优先级的条目。服务端按会话保存这张表，终端展示更新，后续动作仍由模型决定。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_provided_tools.py#L176-L201",
+          "locator": "vibe/app_server/_provided_tools.py · vibe_tool_groups",
+          "lines": "L176-L201",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认计划工具注册",
+          "note": "可用工具清单中的 todo 同时暴露为直接及编程式工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/tools/builtins/todo.py#L24-L81",
+          "locator": "vibe/core/tools/builtins/todo.py · TodoItem / TodoArgs / TodoConfig",
+          "lines": "L24-L81",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "任务表结构",
+          "note": "工具以结构化条目表示任务、优先级及状态，支持读和整表写。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_provided_tools.py#L520-L529",
+          "locator": "vibe/app_server/_provided_tools.py · _run_todo",
+          "lines": "L520-L529",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "任务表执行",
+          "note": "工具调用可读表或更新表，运行器在这条路径仅更新条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/event_handler.rs#L429-L444",
+          "locator": "vibe/cli-rust/src/event_handler.rs · todo tracker entry handling",
+          "lines": "L429-L444",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "任务表展示",
+          "note": "终端从工具条目提取任务表并更新跟踪器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/agents/models.py#L184-L191",
+          "locator": "vibe/core/agents/models.py · REMOVED_BUILTIN_AGENTS",
+          "lines": "L184-L191",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "旧计划模式",
+          "note": "已移除的内置 plan 代理由 ask 代理替代。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F02 优先序取结构化任务表。旧版 plan 模式的发布条目适用于此前版本，当版的 ask 是权限模式。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型给出无需再调用工具的最终答复后，核心结束回合。主代理和通用子代理各自每回合最多 1,000 次完成迭代，达到上限后停下；用户也可按 Esc 中断。可选：用户另加 `post_agent` 钩子后，可按其条件否决答复，每回合最多重试三次。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn/completion/candidate.rs#L392-L414",
+          "locator": "harness/core/src/core/turn/completion/candidate.rs · resolve_accepted",
+          "lines": "L392-L414",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "模型结束信号",
+          "note": "没有工具调用时，完成处理走终结分支。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L1938-L1949",
+          "locator": "vibe/app_server/_runtime.py · derive_config / max_iterations",
+          "lines": "L1938-L1949",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认回合上限",
+          "note": "设置与启动参数均未指定次数时，运行时用 1,000 次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn.rs#L733-L747",
+          "locator": "harness/core/src/core/turn.rs · apply_tool_batch_transition / IterationLimit",
+          "lines": "L733-L747",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "到达上限时的行为",
+          "note": "最后一批工具结果落入上下文后，在发下一次模型请求前结束。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py#L475-L492",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py · _child_core_config",
+          "lines": "L475-L492",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "通用子代理的回合上限",
+          "note": "子代理复制核心设置，只更新工具与能力，继承回合设置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/commands/submission.rs#L287-L322",
+          "locator": "vibe/cli-rust/src/commands/submission.rs · interrupt_turn / send_interrupt",
+          "lines": "L287-L322",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "终端中断",
+          "note": "终端通过带当前回合 ID 的请求要求服务端中断。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/commands-shortcuts",
+          "locator": "Commands and shortcuts · Keyboard shortcuts",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认按键",
+          "note": "Esc 可以中断当前操作。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/hooks",
+          "locator": "Hooks · post_agent",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "用户添加的终止检查",
+          "note": "用户声明 post_agent 钩子后，deny 会回注理由并最多重试三次。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对完成候选、通用子代理派生参数及完成通知、内置插件和 AGENTS.md 钩子。派生工具参数是任务与指示，没有回传结构参数；内置 AGENTS.md 钩子位于 post_tool_call。按 F03 默认结束路径判，post_agent 扩展接口开放，实际验证条件由用户另行提供。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "Mistral 适配器会对可重试的请求或流错误自动重发，核心也可在超窗拒绝后压缩再请求；工具错误和拒绝理由作为工具结果回传给模型。若服务端回报特定失败，TUI 提示用 `/retry` 在原会话重跑，无须重述任务；适配器还为缺失的调用 ID 补值，并把无参数调用的空串补成 `{}` 后走执行路径。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py#L193-L216",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py · execute_mistral_completion",
+          "lines": "L193-L216",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认 Mistral 路由重试",
+          "note": "流式请求连同响应读取纳入共享重试规则。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/_retry.py#L92-L145",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/_retry.py · call_with_retries",
+          "lines": "L92-L145",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "自动重发条件",
+          "note": "可重试错误经过等待后再次调用原请求，重试耗尽后上报失败。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn.rs#L472-L494",
+          "locator": "harness/core/src/core/turn.rs · finish_agent_completion",
+          "lines": "L472-L494",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "模型请求超过窗口",
+          "note": "上下文溢出时进入自动纠正和压缩分支。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/tools/execution/batch.rs#L103-L112",
+          "locator": "harness/core/src/core/tools/execution/batch.rs · start_tool_execution",
+          "lines": "L103-L112",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工具参数错误回传",
+          "note": "无法解析的工具参数产生错误结果，交回同一个模型循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/tools/execution/batch.rs#L173-L201",
+          "locator": "harness/core/src/core/tools/execution/batch.rs · start_tool_execution / Admission::Deny",
+          "lines": "L173-L201",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工具拒绝结果回传",
+          "note": "解析和路由错误或权限拒绝被包装为已完成的工具结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_shell_tools.py#L211-L238",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_shell_tools.py · run_bash",
+          "lines": "L211-L238",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "命令失败与超时",
+          "note": "shell 工具收集执行结果，超时停止并保留已经产生的输出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/event_handler.rs#L955-L979",
+          "locator": "vibe/cli-rust/src/event_handler.rs · TURN_COMPLETED / RETRYABLE_ERROR_CODES",
+          "lines": "L955-L979",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "失败后的专用恢复入口",
+          "note": "特定失败会显示 /retry 的恢复提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/commands/retry.rs#L144-L179",
+          "locator": "vibe/cli-rust/src/commands/retry.rs · offer / send",
+          "lines": "L144-L179",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "原会话重试",
+          "note": "通过向原会话提交框架生成的重试提示接续上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py#L639-L680",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py · _collect_tool_call_deltas / _tool_call_parts",
+          "lines": "L639-L680",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "可执行输入修正",
+          "note": "流式工具调用缺失 ID 时合成 ID，空参数补成空对象的 JSON，继续交核心处理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn/completion/candidate.rs#L463-L495",
+          "locator": "harness/core/src/core/turn/completion/candidate.rs · parse_completion_result",
+          "lines": "L463-L495",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "输入修正与解析错误",
+          "note": "核心接收修正后的实际参数；一般畸形 JSON 保留解析错误。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "认证拒绝在 _completion.py 的 _call_failure 与 _unauthorized_event 中产生 model_unauthorized（retryable=false），未见重新登录后自动接续该请求。普通 Git 命令失败随 bash 结果回传。/retry 只对指定失败或中断开放，按 F04 的专用恢复入口计；默认批准框属于审批。单次输出达到上限的恢复归 F12。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "subprocess_protocol",
+      "unknown_reason": null,
+      "value_note": "Python 入口在 macOS 用 exec 切换到 Rust TUI，TUI 启动本机 `vibe-app-server` 子进程，经标准输入输出用 JSON-RPC 交互并管理其生命周期。Unified Harness 核心运行在该子进程内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli/launcher.py#L43-L74",
+          "locator": "vibe/cli/launcher.py · main",
+          "lines": "L43-L74",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认终端入口",
+          "note": "安装的入口把运行交给 Rust 二进制并传入所安装的服务端路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/startup/launch.rs#L68-L80",
+          "locator": "vibe/cli-rust/src/startup/launch.rs · resolve_launch",
+          "lines": "L68-L80",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "wheel 安装的服务端路径",
+          "note": "从安装器提供的二进制路径构造子进程启动参数。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/server/child.rs#L29-L71",
+          "locator": "vibe/cli-rust/src/server/child.rs · ChildHandle::launch",
+          "lines": "L29-L71",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "子进程与传输",
+          "note": "TUI 以管道连接三路标准流，并配置 drop 时清理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/stdio.py#L22-L51",
+          "locator": "vibe/app_server/stdio.py · serve_stdio / _serve",
+          "lines": "L22-L51",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "服务端协议",
+          "note": "子进程采用 StdioJsonRpcTransport 服务客户端。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/stdio.py#L88-L131",
+          "locator": "vibe/app_server/stdio.py · create_harness_server",
+          "lines": "L88-L131",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "执行核心位置",
+          "note": "stdio 服务端创建 HarnessProcess 并在本进程挂接执行核心。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "本机文件工具在执行核心进程内用工作线程执行。`bash` 由同一运行时起本机 shell 子进程；托管搜索连接器的远端服务另行处理检索。可选：手动添加的 MCP 服务或显式接入的沙箱可改变单个工具的执行位置。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L1567-L1593",
+          "locator": "vibe/app_server/_runtime.py · prepare local workspace",
+          "lines": "L1567-L1593",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认本机工作区",
+          "note": "无 Sandbox Adapter 时，用启动工作目录及获准附加目录组成宿主工作区。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_file_tools.py#L274-L288",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_file_tools.py · _run_file_tool",
+          "lines": "L274-L288",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "文件工具执行位置",
+          "note": "宿主上的文件操作走同进程的 asyncio.to_thread，沙箱路径另走 helper。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_shell_tools.py#L341-L377",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_shell_tools.py · _spawn_bash_command / _shell_argv",
+          "lines": "L341-L377",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "命令工具执行位置",
+          "note": "macOS 宿主解析 shell 后启动独立进程，按工作区目录运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_sandbox_helper.py#L2145-L2170",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_sandbox_helper.py · spawn_shell",
+          "lines": "L2145-L2170",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "命令工具子进程",
+          "note": "宿主 shell 调用 asyncio.create_subprocess_exec。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "以运行模型循环的 app-server 进程为参照。同一进程内的工作线程按主进程计。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "核心用当前回合和历史消息构造后续请求。恢复时本机服务端按会话 ID 从 Unified 会话存储载入状态，再绑定运行时；终端根据服务端状态显示历史。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/model_context.rs#L260-L285",
+          "locator": "harness/core/src/core/model_context.rs · model input projection",
+          "lines": "L260-L285",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "会话进行中的权威状态",
+          "note": "核心从自身保存的消息投影出模型请求输入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn.rs#L733-L747",
+          "locator": "harness/core/src/core/turn.rs · apply_tool_batch_transition",
+          "lines": "L733-L747",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "运行时状态更新",
+          "note": "核心接收工具结果并更新上下文，再准备完成请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L974-L1018",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · resume",
+          "lines": "L974-L1018",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "恢复会话",
+          "note": "宿主加载持久会话存储、恢复插件绑定并将存储状态绑回运行时。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session_catalog.py#L1-L7",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session_catalog.py · authoritative stores",
+          "lines": "L1-L7",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "会话索引与权威副本",
+          "note": "目录只保存可重建的投影，私有会话存储是权威记录。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "宿主生成会话 ID，会话持久化时按 ID 分目录。`/clear` 可在当前服务进程内创建新会话并继续使用原目录；每会话的日志或 scratchpad 属于会话数据。可选：`--worktree` 可为会话选择独立 Git 工作树。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L792-L825",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · start",
+          "lines": "L792-L825",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "新会话标识",
+          "note": "核心为会话分配 ID、租约及带工作目录的会话元数据。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L2408-L2428",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · UnifiedSessionStore.__init__",
+          "lines": "L2408-L2428",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "按 ID 隔开会话数据",
+          "note": "存储根下将 session_id 用作会话目录名。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L4617-L4636",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · clear_history",
+          "lines": "L4617-L4636",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "同进程新会话与共享目录",
+          "note": "已有宿主启动替代会话，并直接复用 source.cwd。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/cli.rs#L160-L166",
+          "locator": "vibe/cli-rust/src/cli.rs · Args.worktree",
+          "lines": "L160-L166",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "可选工作目录隔离",
+          "note": "只有选择 --worktree 才走此工作树准备分支。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行侧随包提供 Mistral Chat、OpenAI Chat、OpenAI Responses 和 Anthropic 格式适配。所选凭据和内置型号走 Mistral SDK；补充提供方配置可选择其他适配，Vertex Anthropic 与 Anthropic 合计一种消息协议。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L200-L208",
+          "locator": "vibe/core/config/vibe_schema.py · DEFAULT_PROVIDERS",
+          "lines": "L200-L208",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "当前默认提供方",
+          "note": "内置 Mistral 提供方搭配 Mistral 完成后端。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_completion.py#L300-L335",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_completion.py · execute_completion",
+          "lines": "L300-L335",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "统一请求进入适配层",
+          "note": "同一套消息和工具结构交给 Mistral 或 Generic 完成适配器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_route_profile.py#L33-L75",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_route_profile.py · _GENERIC_WIRES / adapter_capabilities",
+          "lines": "L33-L75",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "同包实现的消息协议",
+          "note": "Generic 将 api_style 映射到 Chat、Responses 或 Anthropic；Vertex 接口归到 Anthropic。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/generic/_execute.py#L228-L248",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/generic/_execute.py · execute_generic_completion / adapter.prepare_request",
+          "lines": "L228-L248",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "各协议构造请求",
+          "note": "所选适配器负责把内部消息和工具定义转换成选定的请求格式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "value_note": "Mistral 请求带原生函数定义，响应的 `tool_calls` 被聚合后解析 JSON 参数。添加一条 MCP 服务即可把模型可用的工具调用接到 MCP 协议。默认 `run_typescript` 可批量调用已公布的工具，包括派生代理；脚本结果回到原循环，非法 JSON 或校验错误以工具结果回传。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py#L142-L165",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py · execute_mistral_completion",
+          "lines": "L142-L165",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "原生工具定义",
+          "note": "Mistral Chat 请求通过 tools 提交函数定义。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py#L639-L680",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py · _collect_tool_call_deltas / _tool_call_parts",
+          "lines": "L639-L680",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "流式工具调用的解析",
+          "note": "按调用索引拼接结构化函数名与参数，交给核心执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L838-L846",
+          "locator": "vibe/core/config/vibe_schema.py · mcp_servers / enable_mcp",
+          "lines": "L838-L846",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认开放 MCP 接口",
+          "note": "MCP 默认开启，默认服务表为空，用户可添加一条服务定义。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_mcp_runtime.py#L634-L678",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_mcp_runtime.py · execute",
+          "lines": "L634-L678",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "转换成外部 MCP 调用",
+          "note": "使用组和工具名找到服务端原名，以 MCP 连接执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L2066-L2087",
+          "locator": "vibe/app_server/_runtime.py · derive_config / RustProgrammaticToolSettings",
+          "lines": "L2066-L2087",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认编程式工具调用",
+          "note": "交互会话配置 TypeScript 执行能力并按启用开关发布代理工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/tools/execution/batch.rs#L103-L167",
+          "locator": "harness/core/src/core/tools/execution/batch.rs · start_tool_execution / dispatch_program",
+          "lines": "L103-L167",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "脚本分派与错误结果",
+          "note": "脚本以一次顶层工具调用分派，完成后生成工具结果；非法 JSON 直接形成错误结果。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "普通文本没有被用作工具调用回退。内部模型消息转换按 F09；MCP 计入的是外部服务协议，TypeScript 计入的是一次调用内的脚本执行。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认主循环使用 `mistral-vibe-cli-latest`，通用子代理继承父会话的型号和推理设置，派生参数没有型号字段。标题和自动压缩都用当前型号。可选：用 `/model` 或 `/thinking` 手动切换，可添加命名子代理的型号、专用标题型号或压缩型号。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L216-L231",
+          "locator": "vibe/core/config/vibe_schema.py · DEFAULT_ACTIVE_MODEL_CONFIG",
+          "lines": "L216-L231",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认主型号",
+          "note": "静态默认配置选 Mistral 提供方上的 mistral-vibe-cli-latest。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_completion.py#L518-L533",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_completion.py · request_route",
+          "lines": "L518-L533",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "执行链请求的型号",
+          "note": "代理请求统一取活动模型，压缩请求可用单独配置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py#L124-L145",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py · resolve generic subagent binding",
+          "lines": "L124-L145",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "通用子代理继承",
+          "note": "派生通用子代理只复制环境和工具控制字典，保留父适配器的型号配置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/subagents/tools.rs#L36-L66",
+          "locator": "harness/core/src/core/features/subagents/tools.rs · ChildTask / GenericSpawn / NamedSpawn",
+          "lines": "L36-L66",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "派生工具参数",
+          "note": "默认派生接口传任务与指示，命名配置由已定义角色提供。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_agent_types.py#L137-L155",
+          "locator": "vibe/app_server/_agent_types.py · workspace_agent_types",
+          "lines": "L137-L155",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认角色清单",
+          "note": "服务端不向该入口发布内置 explore，只有用户、项目或插件定义才有额外类型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L1885-L1910",
+          "locator": "vibe/app_server/_runtime.py · derive_config / title_model_config",
+          "lines": "L1885-L1910",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "标题辅助调用",
+          "note": "没有专门标题型号时取当前型号；标题仅在允许时降低推理级别。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L1356-L1385",
+          "locator": "vibe/core/config/vibe_schema.py · get_compaction_model / get_vision_fallback_model",
+          "lines": "L1356-L1385",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "压缩与媒体辅助调用",
+          "note": "压缩回落到活动型号；支持图片的活动型号直接接收图片。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L1938-L1947",
+          "locator": "vibe/app_server/_runtime.py · derive_config / ToolGate",
+          "lines": "L1938-L1947",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "审批分类器门控",
+          "note": "分类器仅在 smart-approve 模式执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/tools/connectors/connector_registry.py#L56-L77",
+          "locator": "vibe/core/tools/connectors/connector_registry.py · builtin_connectors",
+          "lines": "L56-L77",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认联网工具来源",
+          "note": "默认联网搜索由 web_search 托管连接器提供。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "辅助清单逐项：标题确认用当前型号（_runtime.py 的 _auto_titles_enabled 与 derive_config）；上下文压缩确认用当前型号（get_compaction_model）；动作审核分类无（默认 accept-edits，检查 ToolGate）；联网搜索与网页抓取无本地辅助型号分配（使用 Mistral 的托管连接器，客户端未指定其内部型号）；媒体理解无独立辅助调用（默认型号原生支持图片）；生成类工具无（检查派发的工具组、核心内置工具及默认连接器清单）。默认模型路由和目录实验按配置记录前提取未进入分组的分支。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit",
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit",
+          "call_count"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "主代理和通用子代理各自每回合硬上限 1,000 次完成迭代。Mistral 默认未发客户端输出上限，服务端报告截断后，核心在仍有迭代额度时丢弃该答复并附反馈请求较短输出，每回合最多重试六次。可选：`-p` 可设置次数、累计 Token、金额和总时长，配置项 `agent_max_output_tokens` 可另给单次输出设上限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L1938-L1949",
+          "locator": "vibe/app_server/_runtime.py · derive_config / RustTurnSettings",
+          "lines": "L1938-L1949",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认次数上限",
+          "note": "未提供覆盖值时在运行时解析出每回合默认 1,000 次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L2044-L2056",
+          "locator": "vibe/app_server/_runtime.py · derive_config / RustTurnSettings",
+          "lines": "L2044-L2056",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认预算配置进入核心",
+          "note": "把完成迭代数和输出截断恢复次数传给核心。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn.rs#L733-L747",
+          "locator": "harness/core/src/core/turn.rs · apply_tool_batch_transition",
+          "lines": "L733-L747",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "次数硬截止",
+          "note": "最后一批工具返回后，达到上限即结束，不再请求模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py#L475-L492",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py · _child_core_config",
+          "lines": "L475-L492",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "通用子代理预算",
+          "note": "子代理继承核心的回合设置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn/completion/candidate.rs#L325-L349",
+          "locator": "harness/core/src/core/turn/completion/candidate.rs · recovers_from_output_limit / output_limit_retry",
+          "lines": "L325-L349",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "输出截断处理",
+          "note": "收到长度截断信号时，用回合内剩余的重试与迭代额度请求更短输出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/_defaults.py#L20-L29",
+          "locator": "vibe/core/config/_defaults.py · DEFAULT_OUTPUT_LIMIT_RETRIES",
+          "lines": "L20-L29",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "截断恢复默认上限",
+          "note": "默认可为截断输出重发六次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L1207-L1248",
+          "locator": "vibe/core/config/vibe_schema.py · agent_max_output_tokens / output_limit_retries",
+          "lines": "L1207-L1248",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "单次输出上限配置",
+          "note": "请求上限默认值为零，按接口要求发送；截断仍触发专门恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/cli.rs#L75-L101",
+          "locator": "vibe/cli-rust/src/cli.rs · Args headless limits",
+          "lines": "L75-L101",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "显式无界面预算",
+          "note": "运行时长、金额、累计 Token 与次数参数属于无界面运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核查迭代限制前后的提示，没有提前软提醒；输出截断反馈是恢复提示。默认标题生成是一次辅助调用，压缩的 32,000 推理 Token 回退属于摘要辅助调用；上下文窗口、工具脚本的运行时限、shell 及网络超时只限制各自环节。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "Core 在内存维护有序消息，按版本同步追加或整表替换，Python 适配器更新其请求消息缓存。压缩完成时会换掉消息列表，旧会话恢复才重放日志，回合编号和上下文标志属于消息元数据。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/model_context.rs#L56-L64",
+          "locator": "harness/core/src/core/model_context.rs · ModelContext",
+          "lines": "L56-L64",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "主循环消息存放",
+          "note": "运行中维护 Vec<StoredMessage> 和用于增量发送的版本号。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/session/delivery.rs#L213-L250",
+          "locator": "harness/core/src/core/session/delivery.rs · synchronize_model_input",
+          "lines": "L213-L250",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "每次主模型请求",
+          "note": "Agent 请求从 ModelContext 取消息增量，压缩辅助请求使用独立投影。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/model_context.rs#L273-L303",
+          "locator": "harness/core/src/core/model_context.rs · message_update_since / replace_messages",
+          "lines": "L273-L303",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认请求同步",
+          "note": "按游标和版本取消息后缀或整表，列表改变后更新替换版本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py#L1648-L1657",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py · _apply_model_input",
+          "lines": "L1648-L1657",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "本机模型适配",
+          "note": "适配器只把消息追加到有序缓存或整体替换。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/compaction/execution.rs#L196-L214",
+          "locator": "harness/core/src/core/features/compaction/execution.rs · compacted",
+          "lines": "L196-L214",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "压缩完成后",
+          "note": "压缩结束时才以重建消息替换运行列表。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "value_note": "近阈值时调用模型生成摘要并重建对话。超限工具输出会另存并保留截短预览，重建后缀预算更紧时还会把整个工具结果换成只标状态、大小及已有引用的条目。可选：/compact 手动触发。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L2057-L2093",
+          "locator": "vibe/app_server/_runtime.py · RustContextSettings / RustFilesystemLargeOutputPolicy",
+          "lines": "L2057-L2093",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "CLI 默认",
+          "note": "默认启用自动压缩和超大工具输出文件策略。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/turn.rs#L940-L948",
+          "locator": "harness/core/src/core/turn.rs · preflight_agent_action",
+          "lines": "L940-L948",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "主模型请求前",
+          "note": "达到压缩阈值时插入自动压缩。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/compaction/execution.rs#L166-L214",
+          "locator": "harness/core/src/core/features/compaction/execution.rs · finish_compaction / compacted",
+          "lines": "L166-L214",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "主对话替换",
+          "note": "接受模型生成的摘要后，以重建后的消息列表继续主循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/large_output/mod.rs#L368-L386",
+          "locator": "harness/core/src/core/features/large_output/mod.rs · build_saved_output_message",
+          "lines": "L368-L386",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "超限工具结果进入对话",
+          "note": "保留截短预览及完整输出的文件路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/compaction/context.rs#L510-L562",
+          "locator": "harness/core/src/core/features/compaction/context.rs · KeptFitter.fit",
+          "lines": "L510-L562",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "主对话重建的预算不足分支",
+          "note": "按预算将摘要之后的部分消息换成一个确定性生成的缩减视图。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/compaction/transcript.rs#L147-L167",
+          "locator": "harness/core/src/core/features/compaction/transcript.rs · reduce",
+          "lines": "L147-L167",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "缩减视图的二级处理",
+          "note": "截短视图放不下时改用只含概要的视图，仍放不下才用整段省略标记。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/compaction/transcript.rs#L215-L241",
+          "locator": "harness/core/src/core/features/compaction/transcript.rs · render_tool_result",
+          "lines": "L215-L241",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工具结果整体替换",
+          "note": "最紧的概要级逐个工具结果只保留状态、大小及可用的文件路径。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "按第二道缩减识别结果替换：已短截的视图仍过大时，缩减视图会逐条移除结果正文。该视图也处理调用参数，最后整段省略归截断，不按相关度选取。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified"
+      ],
+      "unknown_reason": null,
+      "value_note": "CLI 将工作区内 @ 引用的文件内容及用户指定的图片随提示传入。文本搜索走通用 shell，托管搜索和打开网页属于网页访问，技能正文则可按需加载。可选：文档库连接器默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/work-with-cli.md",
+          "locator": "Work with the CLI · Reference files with @",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "交互 CLI",
+          "note": "官方说明列出输入时引用文件、引用图片和粘贴图片的方式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/message_queue/prompt.rs#L13-L44",
+          "locator": "vibe/cli-rust/src/message_queue/prompt.rs · prepare / prepare_text",
+          "lines": "L13-L44",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "普通交互提交",
+          "note": "入队前扩展引用并向本机 app-server 请求准备提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_workspace.py#L217-L259",
+          "locator": "vibe/app_server/_workspace.py · _mentioned_file_resources / _mentioned_file_content_block",
+          "lines": "L217-L259",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工作区文件引用",
+          "note": "从显式引用中取工作区内的文件，并将读出的文字组成内容块。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_tool_projection.py#L669-L679",
+          "locator": "vibe/app_server/_unified_tool_projection.py · _parse_grep_command 附近的模块说明",
+          "lines": "L669-L679",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "关键词搜索",
+          "note": "Unified Harness 的 grep 或 rg 走 bash，匹配后可投影成搜寻界面。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L845-L855",
+          "locator": "vibe/core/config/vibe_schema.py · experimental_enable_document_library_connector",
+          "lines": "L845-L855",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认连接器配置",
+          "note": "文档库连接器默认关闭。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "新会话会自动带入用户维护的全局 AGENTS.md，添加该文件无需开关；钉住的工作区无项目说明可注入。Scratchpad 与定时提示以原会话或代理为界，未充当新会话的记忆库。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L1172-L1178",
+          "locator": "vibe/core/config/vibe_schema.py · include_project_context",
+          "lines": "L1172-L1178",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认上下文配置",
+          "note": "默认开启项目上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L391-L408",
+          "locator": "vibe/app_server/_runtime.py · 系统提示合成",
+          "lines": "L391-L408",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "本机新会话",
+          "note": "默认提示合成将用户说明和可加载的项目说明放入系统指令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/harness_files/_harness_manager.py#L222-L230",
+          "locator": "vibe/core/config/harness_files/_harness_manager.py · load_user_doc",
+          "lines": "L222-L230",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "全局说明文件",
+          "note": "从 Vibe 用户目录读取用户维护的 AGENTS.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_scratchpad.py#L13-L37",
+          "locator": "vibe/app_server/_unified_scratchpad.py · scratchpad_dir / SCRATCHPAD_TOOL_DESCRIPTION",
+          "lines": "L13-L37",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "笔记的会话边界",
+          "note": "笔记目录按会话编号隔离，供同一任务压缩后再次读取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_cron.py#L13-L24",
+          "locator": "vibe/app_server/_cron.py · CRON_TOOL_DESCRIPTION",
+          "lines": "L13-L24",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "定时提示的会话边界",
+          "note": "计划随原会话恢复，提示送回设立它的代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认会话存储使用带审批等控制记录的日志和可用于重启恢复的 Core／运行时检查点。后台进程的编号可索引另存且可重开的输出分段；普通图片内容也写入 Core，文件副本未重复计入。工作区回退快照只在内存。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/models.py#L109-L119",
+          "locator": "vibe/core/config/models.py · SessionLoggingConfig",
+          "lines": "L109-L119",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "CLI 默认持久化",
+          "note": "会话日志默认开启。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L1649-L1698",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · JournalRecordV1 的记录类型",
+          "lines": "L1649-L1698",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "恢复日志",
+          "note": "顺序日志分开保存 Core 输入、操作意图及结果、进程变化和审批回调。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L930-L978",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _capture_core_generation / _write_live_generation",
+          "lines": "L930-L978",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "持久执行状态",
+          "note": "同一代存储写入 Core 检查点、输入游标和未完成转移。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L2012-L2043",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · restore_core_with_transitions",
+          "lines": "L2012-L2043",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "检查点读取",
+          "note": "恢复先装入检查点再顺序应用日志里的 Core 输入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L3663-L3690",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _start_process",
+          "lines": "L3663-L3690",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认后台进程工具",
+          "note": "启动的持久状态和工具返回值保留可取输出的进程编号。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_processes/_output.py#L106-L159",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_processes/_output.py · ProcessOutputStore.create / recover",
+          "lines": "L106-L159",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "输出外部引用",
+          "note": "输出分段单独置于会话目录下，可凭进程编号跨进程重新打开。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_file_images.py#L29-L40",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_file_images.py · file_image_content_block",
+          "lines": "L29-L40",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "有文件来源的图片",
+          "note": "Core 内容块同时含来源 URI 和完整编码数据。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_snapshots.py#L9-L24",
+          "locator": "vibe/app_server/_unified_harness_snapshots.py · 模块说明",
+          "lines": "L9-L24",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "文件回退快照的生命周期",
+          "note": "本机回退快照留在内存，且不收子代理写入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "checkpoint_resume",
+      "unknown_reason": null,
+      "value_note": "CLI 打开保存的会话后恢复 Core 检查点并重放输入日志，运行时直接驱动原回合的待处理转移；已落盘结果可直接交还，进程或子代理动作可协调，部分文件写入可重试。已重启的待批回调会关闭，无法安全接续的动作交回失败结果。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/work-with-cli.md",
+          "locator": "Work with the CLI · Continue or resume sessions",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "所选 CLI 的官方恢复入口",
+          "note": "交互入口提供 --continue、--resume、/resume 和会话选择器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L2540-L2565",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _resume_harness",
+          "lines": "L2540-L2565",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "CLI 后端恢复路径",
+          "note": "应用服务器的恢复调用最终进入 Unified Harness Host.resume。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L990-L1032",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · resume",
+          "lines": "L990-L1032",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "从磁盘恢复",
+          "note": "装入会话并绑定运行时之后启动子代理控制器及 recover。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L2012-L2043",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · restore_core_with_transitions",
+          "lines": "L2012-L2043",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "执行状态重放",
+          "note": "恢复 Core 检查点并在原 Core 状态上逐条重放记录的转移输入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L1498-L1547",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _recover_session / continue_recovery",
+          "lines": "L1498-L1547",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "待处理回合继续执行",
+          "note": "取得待处理动作对应的已重放转移并以恢复模式继续驱动。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L3374-L3408",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _resolve_action",
+          "lines": "L3374-L3408",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "中断动作分流",
+          "note": "根据原动作继续子代理、后台进程及等待逻辑或走通用恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L5819-L5834",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _recovery_mode",
+          "lines": "L5819-L5834",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "恢复策略",
+          "note": "文件系统动作可幂等重试，进程和子代理需协调，其余按动作类型决定。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L4340-L4358",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _close_restarted_approval_callbacks",
+          "lines": "L4340-L4358",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "重启时的审批状态",
+          "note": "重启后将原来待批的回调持久结算为已关闭。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "这里的重放服务于内置代理循环的状态恢复，包含不中途征求模型重新决策的原动作；未发现独立定义的工作流驱动这个入口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复后带回压缩后的对话、工具结果及原子代理；父代理可按原标识续发消息，未交付的结果可自动补送。模型、模式、队列及定时提示等会话状态另行恢复，工作区内容和外部副作用留在实际发生后的状态。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L2012-L2043",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · restore_core_with_transitions",
+          "lines": "L2012-L2043",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "主对话和工具结果恢复",
+          "note": "通过持久检查点及 Core 输入日志恢复原对话和工具结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L3763-L3792",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _read_process_output",
+          "lines": "L3763-L3792",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "按引用取回后台输出",
+          "note": "默认后台输出工具按进程编号重新打开已经留存的输出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L215-L253",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · SubagentController.open",
+          "lines": "L215-L253",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "恢复后自动投递",
+          "note": "沿用原子代理图，并向父代理补送持久化待交付通知。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L1906-L1952",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · _wait_for_child_restore / _open_child",
+          "lines": "L1906-L1952",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "父代理按原标识延续",
+          "note": "按原名找到子代理记录，并以原会话编号打开子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L2068-L2095",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · create_or_restore_child",
+          "lines": "L2068-L2095",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "子代理上下文",
+          "note": "原子代理存储存在时装入其检查点，不把原标识当作无历史的新会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L2442-L2457",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _resume",
+          "lines": "L2442-L2457",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "定时提示恢复",
+          "note": "恢复持久会话时另装入已保存的定时提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/resume_picker/mod.rs#L245-L261",
+          "locator": "vibe/cli-rust/src/resume_picker/mod.rs · 恢复响应接管",
+          "lines": "L245-L261",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "恢复后的界面",
+          "note": "恢复队列、子代理视图及对话，待办展示根据历史重建。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_provided_tools.py#L336-L363",
+          "locator": "vibe/app_server/_provided_tools.py · VibeProvidedTools / executor_factory",
+          "lines": "L336-L363",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "模型侧待办生命周期",
+          "note": "待办工具的实际列表在进程字典内，新进程按会话号从空列表开始。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "界面能从历史显示旧待办，默认 todo 工具没有从该历史填回可编辑的列表，因此未记 task_plan。/loop 和 cron 恢复的是重复提示，未看到带完成条件的持续目标。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot",
+        "idempotency_key"
+      ],
+      "unknown_reason": null,
+      "value_note": "CLI 可把当前对话或回退点分叉，或只截短原会话。文件回退仅覆盖本进程已记录的改动，子代理写入及 shell 首次修改的文件等缺少改前快照；重启恢复重送动作时，以同一持久 action_id 复用已记结果。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/work-with-cli.md",
+          "locator": "Work with the CLI · Continue or resume sessions",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "交互分支",
+          "note": "可以通过 /branch 留下原会话并生成另一条可恢复的会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/rewind/mod.rs#L138-L147",
+          "locator": "vibe/cli-rust/src/rewind/mod.rs · options",
+          "lines": "L138-L147",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "CLI 回退菜单",
+          "note": "界面可选择是否回退文件以及保留于当前会话或创建分支。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L4485-L4517",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · rewind_fork",
+          "lines": "L4485-L4517",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "回退并分支",
+          "note": "创建回退点的新会话后，按选择调用文件快照恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L7546-L7554",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · RewindFileSnapshots 初始化",
+          "lines": "L7546-L7554",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "本机默认文件快照",
+          "note": "非沙箱会话在运行期间维护逐回合的文件快照。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_snapshots.py#L9-L24",
+          "locator": "vibe/app_server/_unified_harness_snapshots.py · 模块说明",
+          "lines": "L9-L24",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工作区快照覆盖",
+          "note": "说明无 shell 首次改动的前态、部分覆盖缺口和内存生命周期。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L3223-L3267",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _resolve_action",
+          "lines": "L3223-L3267",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "恢复重送时的动作去重",
+          "note": "按持久 action_id 取已完成或已失败的结果，直接交还而不再次派发。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L3797-L3816",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · record_action_result",
+          "lines": "L3797-L3816",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "跨进程去重的存储证据",
+          "note": "结果与 action_id 共存，并拒绝针对同一编号的冲突写入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "review",
+        "default_outside_write": "allow",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "accept-edits 直接放行普通工作区编辑，未列入允许清单的普通命令及命令联网先审批；一般外部文件也先审批。按最宽路径，项目根目录以外的会话专用 scratchpad 可直接写入，因此外写记 allow，范围限该会话私有目录。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L904-L915",
+          "locator": "vibe/core/config/vibe_schema.py · default_agent / smart_approve_available",
+          "lines": "L904-L915",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "选定 CLI 默认模式",
+          "note": "静态默认是 accept-edits，智能审批可见性默认关闭。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/agents/models.py#L87-L111",
+          "locator": "vibe/core/agents/models.py · ACCEPT_EDITS / ASK / AUTO_APPROVE",
+          "lines": "L87-L111",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "按工具类别",
+          "note": "默认模式把 edit 和 write_file 配成 always，另有用户可切换的模式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/tools/builtins/bash.py#L421-L435",
+          "locator": "vibe/core/tools/builtins/bash.py · BashConfig",
+          "lines": "L421-L435",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "调用前命令规则",
+          "note": "命令前缀允许、拒绝及必须先问的模式可配置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/tools/builtins/bash.py#L658-L697",
+          "locator": "vibe/core/tools/builtins/bash.py · Bash.resolve_permission",
+          "lines": "L658-L697",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认 shell 命令",
+          "note": "先查拒绝项、外部路径及是否整条命令命中放行规则，再生成逐次授权请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L813-L836",
+          "locator": "vibe/core/config/vibe_schema.py · outside_workdir / enabled_tools / disabled_tools",
+          "lines": "L813-L836",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "路径和工具范围",
+          "note": "工作目录外策略默认 ask，可设 deny；工具名单接受名称和模式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/tools/utils.py#L285-L350",
+          "locator": "vibe/core/tools/utils.py · resolve_file_tool_permission",
+          "lines": "L285-L350",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "普通路径与专用目录",
+          "note": "文件路径名单、敏感路径与目录规则生效，专用 scratchpad 路径有明确的直接放行分支。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_provided_tools.py#L153-L172",
+          "locator": "vibe/app_server/_provided_tools.py · VIBE_PROVIDED_TOOL_MODES",
+          "lines": "L153-L172",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "会话笔记工具默认权限",
+          "note": "由框架给定边界的 scratchpad 工具直接放行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_scratchpad.py#L13-L37",
+          "locator": "vibe/app_server/_unified_scratchpad.py · scratchpad_dir / SCRATCHPAD_TOOL_DESCRIPTION",
+          "lines": "L13-L37",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "项目目录外的可写范围",
+          "note": "会话在存储目录下有单独的私有笔记目录，供模型写入文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/safety-approvals-permissions.md",
+          "locator": "Safety, approvals, and permissions · Per-tool permissions; Bash allow and deny lists; Access outside the working directory",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "CLI 的规则表达",
+          "note": "文档列明每工具权限、命令名单、文件路径名单和工作目录外策略。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "外写按配置所钉的仓库目录及码本最宽路径处理；若固定动作专指外部的普通用户文件，排除会话私有目录后为 review。按配置参考、连接器及工具参数核对，普通命令联网受命令规则约束，未确认另有用户可设的目标或进程断网规则。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认 accept-edits 下，应用会在未放行的 shell、敏感或目录外文件访问及适用的连接器调用前等待用户。一次批准覆盖该次调用中的权限项，脚本里的宿主工具调用分别过关；会话放行是新增规则。可选：smart-approve 的分类器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L1935-L1947",
+          "locator": "vibe/app_server/_runtime.py · ToolGate 的派生",
+          "lines": "L1935-L1947",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认批准者",
+          "note": "默认 gate 走用户提示，分类器用于 smart-approve，旁路用于自动批准。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py#L1288-L1349",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py · _gate_tool_call",
+          "lines": "L1288-L1349",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "调用级执行检查",
+          "note": "先解析权限，再为整次调用等待审批，批准后才放行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py#L3379-L3409",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py · _request_approval",
+          "lines": "L3379-L3409",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "用户审批回调",
+          "note": "回调以调用编号关联待执行动作并等待用户回答。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_permissions.py#L594-L613",
+          "locator": "vibe/app_server/_unified_permissions.py · _resolve_provided_tool",
+          "lines": "L594-L613",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "外部工具的调用权限",
+          "note": "连接器等由提供方注册的工具按工具设置走调用级问答。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/safety-approvals-permissions.md",
+          "locator": "Safety, approvals, and permissions · Approval model · CLI",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "终端审批界面",
+          "note": "终端按次显示审批，也提供会话和永久放行选择。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "查了本机进程启动和连接器调用边界，确认的拦截都在内层工具派发前。默认 CLI 未声明工作树准入能力，也未确认在工具执行中逐个批准路径或网络目标。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "runtime_sandbox"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "应用按工具、命令、路径等规则在派发前拒绝或暂停。run_typescript 的 V8 脚本经注册的宿主工具产生文件、进程和网络效果；运行时约束覆盖脚本本身，本机 shell 仍用宿主权限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L2259-L2281",
+          "locator": "vibe/app_server/_runtime.py · LocalRuntimeAdapterConfig",
+          "lines": "L2259-L2281",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "本机执行边界",
+          "note": "宿主 shell 作为执行权限来源，同时绑定 Vibe 自身的权限判定器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py#L1288-L1349",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py · _gate_tool_call",
+          "lines": "L1288-L1349",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认应用层限制",
+          "note": "应用代码依据规则拒绝或等待授权，再决定是否派发。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/programmatic_tool_calling/code_mode/v8.rs#L622-L660",
+          "locator": "harness/core/src/core/features/programmatic_tool_calling/code_mode/v8.rs · execute",
+          "lines": "L622-L660",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "脚本运行环境",
+          "note": "创建独立的 V8 上下文并在其中执行脚本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/programmatic_tool_calling/code_mode/v8.rs#L1274-L1285",
+          "locator": "harness/core/src/core/features/programmatic_tool_calling/code_mode/v8.rs · 工具绑定",
+          "lines": "L1274-L1285",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "脚本访问宿主的接口",
+          "note": "将已登记工具映射为调度包装函数。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/programmatic_tool_calling/code_mode/v8.rs#L1457-L1467",
+          "locator": "harness/core/src/core/features/programmatic_tool_calling/code_mode/v8.rs · 沙箱全局函数",
+          "lines": "L1457-L1467",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "脚本的网络边界",
+          "note": "内置 fetch 无网络能力，脚本需经工具发出 HTTP 请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/agents/models.py#L87-L131",
+          "locator": "vibe/core/agents/models.py · 内置权限档位与 EXPLORE",
+          "lines": "L87-L131",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "可切换模式核对",
+          "note": "主模式用权限配置执行，可读标签的 Explore 是单列子代理而非默认主模式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_agent_types.py#L137-L151",
+          "locator": "vibe/app_server/_agent_types.py · workspace_agent_types",
+          "lines": "L137-L151",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认子代理角色",
+          "note": "不向模型公布内置 Explore，默认通用子代理沿用父工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/startup/mod.rs#L151-L166",
+          "locator": "vibe/cli-rust/src/startup/mod.rs · initialize_connection",
+          "lines": "L151-L166",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认 TUI 握手",
+          "note": "TUI 声明可处理的回调，没有请求代理工作树准入能力。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_scratchpad.py#L77-L101",
+          "locator": "vibe/app_server/_unified_scratchpad.py · run_scratchpad",
+          "lines": "L77-L101",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "会话笔记限制",
+          "note": "在执行读写之前先验证路径仍在专用目录，并拒绝硬链接。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "逐项核对：默认 accept-edits 由权限门控执行；可切换的 ask / auto-approve 同样由模式开关改变派发，smart-approve 在可见时接分类器，Lean 需安装且 CLI 没有内置 plan；默认泛型子代理受父级权限上限，Explore 未注册；工具、命令、路径设置及 scratchpad 范围都有实际校验。CLI 握手不开放带工作树提示的入口，常规系统提示建议按码本排除。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "approval",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认的持久会话恢复日志按顺序记录用户输入，以 action_id 关联动作参数及结果。批准与拒绝按回调编号落盘，工具结果还可标明人工决定或规则放行；会话、代理与请求编号无法标识发起或审批的人。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L1649-L1698",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · CoreInputRecordV1 / ActionIntentRecordV1 / ActionResultRecordV1 / CallbackResolvedRecordV1",
+          "lines": "L1649-L1698",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认有序会话日志",
+          "note": "同一序列包含用户输入、动作请求、实际结果及授权回调。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L3319-L3331",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _resolve_action",
+          "lines": "L3319-L3331",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "操作关联",
+          "note": "实际派发前以 action_id 写入包含工具和参数的动作请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L3477-L3492",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · _record_action_result",
+          "lines": "L3477-L3492",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "结果关联",
+          "note": "串行化动作结果后写入相同 action_id。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py#L3379-L3409",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py · _request_approval",
+          "lines": "L3379-L3409",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "审批与具体调用关联",
+          "note": "批准回调包含调用编号及效果条目编号并持久登记。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py#L2477-L2513",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py · _respond_to_callback",
+          "lines": "L2477-L2513",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "批准与拒绝持久化",
+          "note": "将收到的决定按同一回调编号持久化后才结算。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py#L1228-L1249",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py · _with_approval_note",
+          "lines": "L1228-L1249",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工具结果审批元数据",
+          "note": "在工具结果的 _meta 中写入 decision、approvalType、approvalSource。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py#L1329-L1348",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_local_actions.py · _gate_tool_call",
+          "lines": "L1329-L1348",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "区分人工与自动放行",
+          "note": "记录人工批准、人工拒绝，或配置自动放行的不同来源值。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L808-L836",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py · SessionMetadataV1",
+          "lines": "L808-L836",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "会话标识范围",
+          "note": "会话元数据存储会话关系、模型及代理模式等，未定义关联发起人的登录账号字段。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "使用 Unified Harness 的普通持久恢复日志核对关联。已查看动作、回调和会话记录字段，浏览器登录是服务凭据，未见它作为发起人或审批人写入这些记录。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认路径是主代理经 run_typescript 调用 tools.agents.spawn。宿主创建有独立会话标识和工具循环的子代理，按名称记录运行状态并跟踪结果。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L1143-L1155",
+          "locator": "vibe/core/config/vibe_schema.py · enable_subagents 与 max_subagents",
+          "lines": "L1143-L1155",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认开关",
+          "note": "子代理开关默认开启。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L2069-L2085",
+          "locator": "vibe/app_server/_runtime.py · Unified Harness 工具能力",
+          "lines": "L2069-L2085",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认 CLI 工具",
+          "note": "开关开启时注册 Rust 子代理工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L1088-L1128",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · _resume_spawn",
+          "lines": "L1088-L1128",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "子代理创建和跟踪",
+          "note": "宿主在独立子会话中入队首轮，记录 RunningChild 并启动完成监视。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/agents.md",
+          "locator": "Custom subagents",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "子代理工具循环",
+          "note": "默认可以派独立的通用子代理执行委派，子代理有自身可用的工具并返回文本。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "配置项说明沿用 tools.subagent 旧名，本提交实际使用 tools.agents.spawn。另核对 /branch、/clear、定时和自动标题，分别为独立副本、新根会话、续投消息和辅助模型调用。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "workflow"
+      ],
+      "unknown_reason": null,
+      "value_note": "主代理可以逐次发出委派，也可以在一次 run_typescript 调用中让自写程序按数据和控制流批量派生，创建的次数和时机由程序决定。定时器把提示送入已有根会话或已派出的子会话。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/tools/resolved/assembly.rs#L150-L170",
+          "locator": "harness/core/src/core/tools/resolved/assembly.rs · subagent_tools",
+          "lines": "L150-L170",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "程序化委派",
+          "note": "把派生能力绑定为 run_typescript 可调用的工具函数。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L915-L938",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · _dispatch",
+          "lines": "L915-L938",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "实际创建调用",
+          "note": "每个 agents.spawn 调用到达宿主后进入创建流程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/programmatic_tool_calling/execution.rs#L1547-L1575",
+          "locator": "harness/core/src/core/features/programmatic_tool_calling/execution.rs · 同一程序中的并行工具调用",
+          "lines": "L1547-L1575",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "脚本控制的调用调度",
+          "note": "随附测试展示一次程序能自行安排多次工具调用，框架逐个执行其调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L6631-L6648",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _fire_child_loop",
+          "lines": "L6631-L6648",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "子代理定时提示",
+          "note": "定时器向已存在且空闲的子代理发送消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L6691-L6717",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _start_scheduled_loop",
+          "lines": "L6691-L6717",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "根会话定时提示",
+          "note": "定时任务以当前会话 ID 开一轮提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/commands/branch.rs#L1-L29",
+          "locator": "vibe/cli-rust/src/commands/branch.rs · branch_session",
+          "lines": "L1-L29",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "用户命令",
+          "note": "分支复制为独立可恢复会话。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "把单次模型委派归主代理，把同一默认工具中由脚本循环或并行派生的路径归工作流。这里的脚本由模型当场写，按 F26 计调度方。命令表中的分支与清空不交回结果，用户通过文字要求委派仍由模型发出创建调用。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "通用子代理用独立会话接收任务说明和派出时写入的指令。父代理可按名称给运行中或空闲的子代理续发消息。两者在同一工作目录读写，子代理承接父权限上限，具名模板可以收紧权限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L1088-L1115",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · _resume_spawn",
+          "lines": "L1088-L1115",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "启动时上下文",
+          "note": "独立子会话的首轮以委派消息启动。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L2033-L2056",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · create_or_restore_child",
+          "lines": "L2033-L2056",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "独立上下文",
+          "note": "按子会话身份构造子核心，并可替换它的系统指令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L2068-L2115",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · create_or_restore_child",
+          "lines": "L2068-L2115",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "会话存储与工作目录",
+          "note": "子代理使用自己的会话存储，工作目录取继承的适配器配置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py#L124-L145",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py · 通用子代理绑定",
+          "lines": "L124-L145",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "工作目录和权限",
+          "note": "父配置用于计算权限上限，通用子代理复制同一个工作区适配器及其工具模式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L1315-L1343",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · _resume_send",
+          "lines": "L1315-L1343",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "执行中的代理通信",
+          "note": "找到现有子会话，按代次续发消息，运行中可引导，空闲时可开始下一轮。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/agents.md",
+          "locator": "Custom subagents",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "权限上限",
+          "note": "文档说明子代理的权限不会超过父代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认运行时关闭 conversation_forking。待办和便签按 session_id 隔离，定时列表各自所有，管理端所持图谱与回执用于内部跟踪。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "派生调用在首轮受理后返回，父代理可以继续工作，也可以另调 wait，完成通知会带回子代理的文本。父会话在程序仍运行时被关闭或替换会卸载其直接子代理。可选：程序化模式在结束前额外等待子代理，收到整次运行的停止请求时另行中断它们。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L1088-L1128",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · _resume_spawn",
+          "lines": "L1088-L1128",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "异步启动",
+          "note": "派生仅等子代理首轮受理，随后登记监视并返回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_notifications.py#L23-L55",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_notifications.py · pending_notification",
+          "lines": "L23-L55",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "异步结果",
+          "note": "完成通知带回子代理最终文本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/core/src/core/features/model_wait.rs#L24-L48",
+          "locator": "harness/core/src/core/features/model_wait.rs · is_offered 与 tool",
+          "lines": "L24-L48",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "等待入口",
+          "note": "独立的 wait 工具等待已提交的输入，包括后台子代理结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py#L2334-L2350",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py · _interrupt_core_turn",
+          "lines": "L2334-L2350",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "回合中断",
+          "note": "交互中断取消父回合当前工作并中断父核心。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_self_tools.py#L38-L74",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_self_tools.py · execute_model_wait",
+          "lines": "L38-L74",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认等待的取消边界",
+          "note": "wait 只等待父会话的输入信号或超时，不持有或中断子会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/server.py#L448-L467",
+          "locator": "vibe/app_server/server.py · _activate_backend",
+          "lines": "L448-L467",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "界面内会话替换",
+          "note": "采用新根会话后关闭之前的后端。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L2669-L2676",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py · close",
+          "lines": "L2669-L2676",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "父会话关闭",
+          "note": "父运行时关闭时自动关闭自己的子代理控制器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py#L709-L735",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_controller.py · close",
+          "lines": "L709-L735",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "取消传播",
+          "note": "关闭控制器时自动卸载已创建的直接子会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py#L475-L492",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py · _child_core_config",
+          "lines": "L475-L492",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "取消深度",
+          "note": "子代理的配置禁止再派生。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/CHANGELOG.md#L458-L466",
+          "locator": "CHANGELOG.md · 3.0.1 Added",
+          "lines": "L458-L466",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "程序化入口",
+          "note": "发布记录区分了 headless 运行结束的等待与收到停止信号时的处理中断。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "中断当前回合不连带已创建的子代理。取消等待不连带，默认 CLI 通过中断当前回合取消 wait，没有另设等待取消按钮。取消父运行会连带，例如主回合空闲时 /clear 关闭旧后端并卸载已创建的子会话。agents.list 只给名册、状态和故障信息，结果经通知进入父上下文。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "some_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 CLI 注册内置工具，用户加一条 MCP 服务即可接入外部工具。已登录的默认配置还会请求内置 web_search 连接器，经 MCP 网关使用其工具，具体工具清单由服务返回。嵌入方声明工具有另行启动的 Agent Socket 入口。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_provided_tools.py#L176-L226",
+          "locator": "vibe/app_server/_provided_tools.py · vibe_tool_groups",
+          "lines": "L176-L226",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "内置工具注册",
+          "note": "核心代码注册 todo、定时和便签工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/mcp-servers.md",
+          "locator": "Add an MCP server in `config.toml`；How Vibe loads MCP servers",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认 CLI 的 MCP 注册",
+          "note": "用户可加一条 MCP 服务配置并让模型使用服务提供的工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/tools/connectors/connector_registry.py#L56-L76",
+          "locator": "vibe/core/tools/connectors/connector_registry.py · builtin_connectors",
+          "lines": "L56-L76",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认外部服务",
+          "note": "web_search 是发给服务端的默认内置连接器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/connector_catalog.py#L1920-L1937",
+          "locator": "vibe/app_server/connector_catalog.py · _resolve_provider",
+          "lines": "L1920-L1937",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "登录前提",
+          "note": "开启连接器并取得 Mistral 凭据后请求默认内置连接器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_connector_gateway.py#L120-L142",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_connector_gateway.py · ConnectorGatewayClient._call",
+          "lines": "L120-L142",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "外部工具传输",
+          "note": "连接器用独立运行的远端 MCP 网关执行调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L5367-L5388",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · 工具组投影",
+          "lines": "L5367-L5388",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "外部工具注册",
+          "note": "核心会把连接器目录返回的工具投影为模型可经 run_typescript 调用的工具组。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/programmatic-mode.md#L90-L111",
+          "locator": "docs/programmatic-mode.md · Agent Socket",
+          "lines": "L90-L111",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "嵌入方声明工具",
+          "note": "脚本宿主在握手中按次运行声明工具，核心将调用回交给宿主。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/plugins/builtins/vibe/skills/vibe/SKILL.md#L49-L64",
+          "locator": "vibe/plugins/builtins/vibe/skills/vibe/SKILL.md · Project-Local Configuration",
+          "lines": "L49-L64",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "自写工具边界",
+          "note": "原有本地 Python 自定义工具路径已停用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/plugins/builtins/vibe/skills/vibe/SKILL.md#L1500-L1516",
+          "locator": "vibe/plugins/builtins/vibe/skills/vibe/SKILL.md · Plugin Contents",
+          "lines": "L1500-L1516",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "插件实际扩展边界",
+          "note": "插件组成包括 MCP、连接器、钩子及指导内容，库供代理自己运行的脚本导入。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "检查配置参考的工具筛选、权限、MCP、连接器及旧 tools 目录。插件包装的工具按服务实际边界计，随包加载的 vibe 插件带技能。默认外部协议项依据已登录时请求并注册内置搜索的路径，快照无法回放账户的实时工具清单。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "external_protocol_service"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "会话自动读取用户及受信任项目的 AGENTS.md。技能由模型按名称加载，也可由用户用同一技能的斜杠命令展开。具名的 TOML 代理定义及其可引用的 Markdown 系统提示作为角色模板。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/agents.md",
+          "locator": "AGENTS.md support",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "常驻项目和用户规则",
+          "note": "CLI 将用户与受信任项目的 AGENTS.md 装入模型上下文。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/agents.md",
+          "locator": "Custom agents；Custom subagents",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "具名角色装载",
+          "note": "具名代理文件能设独立提示、工具、权限或模型，并由用户选择或模型派用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/skills.md",
+          "locator": "Skill format；Skill locations；Custom slash commands",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "技能发现与展开",
+          "note": "同一技能能在模型需要时加载，也能在用户按名提交时展开入一条消息。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/plugins.md",
+          "locator": "What a plugin can ship",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "插件目录和文件",
+          "note": "插件可包装技能、知识、代理、MCP、独立钩子和可供脚本使用的库。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/plugins/builtins/vibe/skills/vibe/SKILL.md#L49-L64",
+          "locator": "vibe/plugins/builtins/vibe/skills/vibe/SKILL.md · Project-Local Configuration",
+          "lines": "L49-L64",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "指导与自定义代码",
+          "note": "项目目录中的提示、技能、代理和钩子是独立入口，旧 Python 工具目录不再装载。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "逐项核对 AGENTS.md、技能的前置元数据和正文、代理 TOML 与 prompts 目录：这些路径给模型装载文本。技能附带脚本由代理自行运行。插件和用户的 hooks.toml 独立于指导文件。插件知识目录只是列出资源供模型读取。命令表中自定义斜杠入口来自技能，/loop 由模型读提示后设日程。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "交互 CLI 的 hooks.toml 可改写输入、阻断或修改工具调用、要求重试回复，并能在会话打开或恢复时补充上下文。公开 app-server 事件流另有压缩完成通知，只允许观察。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/plugins/builtins/vibe/skills/vibe/SKILL.md#L819-L827",
+          "locator": "vibe/plugins/builtins/vibe/skills/vibe/SKILL.md · Hooks · Type / When it runs",
+          "lines": "L819-L827",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认 CLI 的用户钩子入口",
+          "note": "随发行版的钩子参考给出 pre_agent、工具前后、结束、通知和会话开关事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/plugins/builtins/vibe/skills/vibe/SKILL.md#L974-L994",
+          "locator": "vibe/plugins/builtins/vibe/skills/vibe/SKILL.md · Hook response effects",
+          "lines": "L974-L994",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "可干预的阶段",
+          "note": "按钩子类型验证输入改写、工具拦截和结束后重试等响应。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_host_hooks.py#L308-L339",
+          "locator": "vibe/app_server/_host_hooks.py · run_session_start",
+          "lines": "L308-L339",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "会话启动干预",
+          "note": "框架读取会话启动钩子附加的上下文并合并后交给会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/hooks/models.py#L20-L42",
+          "locator": "vibe/core/hooks/models.py · HookType",
+          "lines": "L20-L42",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "支持的钩子类型",
+          "note": "枚举持久配置的七种钩子和宿主事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/reference/app-server-protocol.md#L151-L185",
+          "locator": "docs/reference/app-server-protocol.md · Public state and event reduction",
+          "lines": "L151-L185",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "公开订阅入口",
+          "note": "协议文档描述客户端可接收的类型化通知流和压缩状态交接。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/events.py#L59-L88",
+          "locator": "vibe/app_server/events.py · SessionCompacted、TurnStarted 与 TurnCompleted",
+          "lines": "L59-L88",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "观察事件",
+          "note": "类型化订阅有专用压缩完成通知，回合开始和结束通知也有专门类型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L2325-L2336",
+          "locator": "vibe/app_server/_runtime.py · merge_agents_md_hook",
+          "lines": "L2325-L2336",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认内置处理器",
+          "note": "默认注入的 AGENTS.md 处理器由程序核心提供。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对了钩子类型、内置插件内容，以及 app-server 订阅与程序化输出。pre_agent 按提交消息触发，未扩到每次模型请求。消息、推理增量和普通历史更新未另记模型调用或落盘钩子。AGENTS.md 处理器随核心装入，内置插件清单也未声明独立钩子。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "tool_before_after",
+          "end",
+          "session_start"
+        ],
+        "observe_only": [
+          "context_compaction"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "value_note": "同包支持 -p 与 run-server 的标准输入输出边界、公开的进程内 Python 接口和 vibe-acp 公共编辑器协议。仓库程序化手册开头把管道输入也描述为非交互入口，但源码中裸 vibe 只把管道文字当成交互初始提示，仍需 TUI。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/programmatic-mode.md#L1-L14",
+          "locator": "docs/programmatic-mode.md · Programmatic mode",
+          "lines": "L1-L14",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "CLI 程序化入口与文档出入",
+          "note": "文档给出 -p，也笼统称管道可非交互运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/programmatic-mode.md#L262-L293",
+          "locator": "docs/programmatic-mode.md · Many runs in one process",
+          "lines": "L262-L293",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "标准输入输出程序接口",
+          "note": "run-server 暴露有文档的逐行 JSON-RPC 任务入口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/reference/app-server-protocol.md#L9-L26",
+          "locator": "docs/reference/app-server-protocol.md · Public contracts and transports",
+          "lines": "L9-L26",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "公开 Python 接口及传输方式",
+          "note": "官方参考点名公开 Python 接口，并列出同进程和 stdio 两种传输。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/local.py#L68-L105",
+          "locator": "vibe/app_server/local.py · LocalHarnessHost.start 与 connect",
+          "lines": "L68-L105",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "同进程核心",
+          "note": "本地构造函数创建内存通道和同进程 Harness 服务，再经公开接口打开会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/acp-setup.md#L1-L10",
+          "locator": "docs/acp-setup.md · ACP Setup",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "公共协议入口",
+          "note": "宿主编辑器通过 ACP 连接随包的 vibe-acp。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/pyproject.toml#L153-L177",
+          "locator": "pyproject.toml · 包内容及命令",
+          "lines": "L153-L177",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "同一个官方包",
+          "note": "发布包包含 Python 核心外壳以及 CLI、ACP 和 app-server 命令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/cli.rs#L436-L449",
+          "locator": "vibe/cli-rust/src/cli.rs · is_headless",
+          "lines": "L436-L449",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认入口分支",
+          "note": "非交互只由 prompt 或 prompt_file 参数选择。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/main.rs#L194-L211",
+          "locator": "vibe/cli-rust/src/main.rs · 交互初始提示与终端检查",
+          "lines": "L194-L211",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "裸命令管道分支",
+          "note": "未选非交互分支时，管道内容仍走交互初始化并要求终端。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/terminal.rs#L43-L52",
+          "locator": "vibe/cli-rust/src/terminal.rs · require_interactive_terminal",
+          "lines": "L43-L52",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "裸 CLI 管道分支",
+          "note": "裸命令即使从管道接到提示，仍然要求终端输出。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "把官方明确称为公开的 Python facade 及实际同进程后端按库计。独立的 --agent-socket 实验入口由 Vibe 主动连接宿主，不另计为 Vibe 对外的服务 API。默认自动启动的 app-server 只在子进程的 stdio 上接本次 TUI。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认终端直接接受人发来的任务，默认注册的 cron 能创建在当前会话空闲时触发的新一轮。程序可从同包的 -p、run-server、Python 接口或 ACP 发任务。托管 Web 会话和它的 Slack 触发属于云端。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/work-with-cli.md",
+          "locator": "Interactive mode；Programmatic mode",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "终端及程序触发",
+          "note": "文档分别说明交互提示与参数化的脚本入口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/programmatic-mode.md#L262-L293",
+          "locator": "docs/programmatic-mode.md · Many runs in one process",
+          "lines": "L262-L293",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "脚本触发新任务",
+          "note": "run/start 接收新的任务提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_provided_tools.py#L215-L226",
+          "locator": "vibe/app_server/_provided_tools.py · vibe_tool_groups",
+          "lines": "L215-L226",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认定时入口",
+          "note": "无筛选配置时将 cron 注册为模型直接调用的工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L6544-L6574",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _run_scheduled_loops",
+          "lines": "L6544-L6574",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "调度触发时机",
+          "note": "调度器等待原会话空闲再启动已到点的任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L6691-L6717",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _start_scheduled_loop",
+          "lines": "L6691-L6717",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "定时启动新一轮",
+          "note": "在原会话投递定时提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L11536-L11552",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _run_skill_watch",
+          "lines": "L11536-L11552",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "文件监视用途",
+          "note": "文件变化只触发技能配置重算。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L14991-L15025",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _pull_request_read",
+          "lines": "L14991-L15025",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "审核状态监视用途",
+          "note": "外部 PR 状态变化走工件更新通知。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "查了钩子、技能文件监视、PR 监视和非交互接口，监视结果没有自动作为任务送回会话。协议/API 的默认入口归属随 F32。用户主动要求修 CI 可开下一轮。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "前台 TUI 持有本机 app-server 子进程。退出时结束会话并关掉子进程的标准输入，限时回收该进程，正在做的任务随之停止。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/server/child.rs#L19-L71",
+          "locator": "vibe/cli-rust/src/server/child.rs · ChildHandle 与 stdio 启动",
+          "lines": "L19-L71",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认 TUI 进程关系",
+          "note": "TUI 持有管道连接，并启用子进程句柄释放时终止。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/event_loop.rs#L188-L211",
+          "locator": "vibe/cli-rust/src/event_loop.rs · 前台退出清理",
+          "lines": "L188-L211",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "退出界面后的任务",
+          "note": "发送 session/stop 并关 stdin，等待子进程退出或超时强制回收。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/reference/app-server-protocol.md#L487-L508",
+          "locator": "docs/reference/app-server-protocol.md · Reconnect, shutdown and security",
+          "lines": "L487-L508",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "服务退出边界",
+          "note": "stdio EOF 终止服务，停止会话会关停运行中的工作和子会话。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "定时任务写入会话存储，重开原会话后自动恢复调度，并在会话空闲时运行。重启后框架也可自动继续可恢复的在途回合。交互中已接受但未开始的后续消息只保存在活动进程内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/reference/app-server-protocol.md#L95-L101",
+          "locator": "docs/reference/app-server-protocol.md · Accepted turn queue",
+          "lines": "L95-L101",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "交互队列的进程语义",
+          "note": "活动会话队列可重新连接读取，停止或进程重启则丢弃。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/plugins/builtins/vibe/skills/vibe/SKILL.md#L1233-L1252",
+          "locator": "vibe/plugins/builtins/vibe/skills/vibe/SKILL.md · Built-in Slash Commands · /loop",
+          "lines": "L1233-L1252",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "定时重启后触发",
+          "note": "定时任务存盘并在重开对应会话后接续运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_scheduled_loops.py#L124-L137",
+          "locator": "vibe/app_server/_unified_scheduled_loops.py · restore",
+          "lines": "L124-L137",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "定时任务载入",
+          "note": "从持久存储载入定时任务列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_unified_harness_backend_adapter.py#L5098-L5112",
+          "locator": "vibe/app_server/_unified_harness_backend_adapter.py · _after_open",
+          "lines": "L5098-L5112",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "重开会话后恢复调度",
+          "note": "会话打开后会自动启动调度任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L1023-L1032",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py · 载入会话后的恢复",
+          "lines": "L1023-L1032",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "未完成回合",
+          "note": "初始化工具路由后直接调用恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py#L1369-L1385",
+          "locator": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_session.py · recover",
+          "lines": "L1369-L1385",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "未完成回合",
+          "note": "找到可恢复的在途回合时以活动回合继续推进。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 accept-edits 仍会为需确认的工具动作停下来等用户，ask_user_question 也能阻塞等待答案。框架在需要操作、完成或失败时可通过终端响铃、标题或状态序列提醒，取决于终端能力与焦点。可选：程序化运行可输出带固定字段的运行导出。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.mistral.ai/vibe/code/cli/agents.md",
+          "locator": "Built-in agents",
+          "lines": "",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认权限拦截",
+          "note": "accept-edits 对部分其他动作仍请求逐次批准。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/event_handler.rs#L603-L614",
+          "locator": "vibe/cli-rust/src/event_handler.rs · 审批回调分发",
+          "lines": "L603-L614",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "阻塞权限审批",
+          "note": "CLI 将审批回调交给审批界面。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_runtime.py#L2103-L2118",
+          "locator": "vibe/app_server/_runtime.py · ask_user_question 注册",
+          "lines": "L2103-L2118",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "阻塞提问",
+          "note": "会话提供一个要求用户回答的问题工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/event_handler.rs#L914-L918",
+          "locator": "vibe/cli-rust/src/event_handler.rs · CALLBACK_CALL",
+          "lines": "L914-L918",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "阻塞提问",
+          "note": "用户输入回调交给问题界面处理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/core/config/vibe_schema.py#L1189-L1192",
+          "locator": "vibe/core/config/vibe_schema.py · enable_notifications 与 experimental_enable_tab_status",
+          "lines": "L1189-L1192",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "默认通知开关",
+          "note": "终端通知和状态呈现默认开启。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/terminal_notifier.rs#L186-L204",
+          "locator": "vibe/cli-rust/src/terminal_notifier.rs · title",
+          "lines": "L186-L204",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "终端注意力提示",
+          "note": "标题显示需要操作或任务完成等状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/cli-rust/src/terminal_notifier.rs#L253-L279",
+          "locator": "vibe/cli-rust/src/terminal_notifier.rs · configure 与 flush",
+          "lines": "L253-L279",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "终端通知发送",
+          "note": "按配置发铃声、标题或终端状态序列。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/vibe/app_server/_provided_tools.py#L336-L362",
+          "locator": "vibe/app_server/_provided_tools.py · VibeProvidedTools",
+          "lines": "L336-L362",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "待办的用途",
+          "note": "待办供代理按会话维护。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/mistralai/mistral-vibe/blob/b20313e01d6926d4191da89c32d5da11e3a0a060/docs/programmatic-mode.md#L52-L59",
+          "locator": "docs/programmatic-mode.md · Options",
+          "lines": "L52-L59",
+          "retrieved_at": "2026-12-03",
+          "configuration_scope": "其他入口的报告及上限",
+          "note": "带参数的程序化运行才提供 export.json；运行上限以停止结算处理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "查了命令、待办工具、定时完成和输出。定时回合走普通聊天与上述通知，待办由代理继续处理。终端退出块列会话用量和续开命令，未汇报任务交接状态。工具与调度上限用失败或返回错误表示，程序化限额路径直接停止。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

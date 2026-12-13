@@ -1,0 +1,1449 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "C08__lobehub__docker-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认网页入口（Docker Compose 启用 Gateway Mode）与默认助手 Lobe AI 对话时，服务端运行 AgentRuntime + GeneralChatAgent 循环：模型输出 tool_calls，框架执行工具并把 tool_result 交回模型，直到无工具调用或中断才 finish。可选：在 agent 配置开启 agencyConfig.enableGraphMode 并提供 graph 时可切换为 GraphAgent（explicit_workflow），默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L857-L863",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts",
+          "lines": "L857-L863",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认网页入口",
+          "note": "GeneralChatAgent 在无工具调用时返回 finish 指令，有工具调用时派发工具并把结果交回下一轮。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/helpers/agentFactory.ts#L33-L45",
+          "locator": "apps/server/src/services/aiAgent/helpers/agentFactory.ts:createGraphAwareAgentFactory",
+          "lines": "L33-L45",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认网页入口",
+          "note": "默认实例化 GeneralChatAgent；仅当配置开启 enableGraphMode 且带合法 graph 时才切换为 GraphAgent。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单已逐项排查：1. 官方快速开始（README.md L279-293、docs/self-hosting/platform/docker-compose.mdx L27-116）仅启动网页对话入口，无额外 CLI 子命令或模式；2. 源码内置斜杠命令表（src/features/ChatInput/InputEditor/ActionTag/types.ts L21、L46-49）含 newTopic（前端新建话题，不改控制方式）、compact（前端压缩上下文，不改控制方式）、goal（/goal 在服务端 toolDiscovery/index.ts L179-183 仅注入 goal 工具，仍由 GeneralChatAgent 模型循环推进）。故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "默认 agent 模式（enableAgentMode=true）中 lobe-agent 为 always-on 内置工具，注册 createPlan、updatePlan、createTodos、updateTodos、clearTodos，将计划与待办持久化到数据库并在界面展示；运行时不强制按计划条目顺序推进或拦截计划外动作。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-lobe-agent/src/manifest.ts#L54-L110",
+          "locator": "packages/builtin-tool-lobe-agent/src/manifest.ts",
+          "lines": "L54-L110",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 agent 模式",
+          "note": "lobe-agent 注册 createPlan、createTodos 等结构化计划/待办工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/toolExecution/serverRuntimes/lobeAgentPlan.ts#L16-L56",
+          "locator": "apps/server/src/services/toolExecution/serverRuntimes/lobeAgentPlan.ts:createServerPlanRuntimeService",
+          "lines": "L16-L56",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 agent 模式",
+          "note": "计划与待办通过 DocumentModel/TopicDocumentModel 持久化存储，无步骤锁或计划外拦截逻辑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型不再请求工具时以 completed 结束；用户可通过网关 interruptTask 随时中止运行。AgentRuntime 虽支持 maxSteps 与 costLimit，但默认 Gateway Mode 下的 execTurn/startOperation 未设置默认步数或费用上限（浏览器本地回落模式才设 maxSteps: 400）；Verify 验收仅针对 Task/Goal 运行，普通默认对话不启用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L857-L863",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts",
+          "lines": "L857-L863",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认网页入口",
+          "note": "模型无工具调用时返回 finish（reason: completed）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L1047-L1048",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts",
+          "lines": "L1047-L1048",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认网页入口",
+          "note": "用户请求中止时返回 finish（reason: user_requested）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/src/store/chat/slices/agentRun/actions/transports/gateway/gatewayStartRequest.ts#L10-L18",
+          "locator": "src/store/chat/slices/agentRun/actions/transports/gateway/gatewayStartRequest.ts:interruptGatewayTaskOrThrow",
+          "lines": "L10-L18",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认网页入口（Gateway Mode）",
+          "note": "前端通过 aiAgentService.interruptTask 中止网关任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：ServerLLMTransport 按 runtimeRetry（默认最多重试 5 次，指数退避）重发可重试 LLM 错误，ServerToolTransport 通过 executeToolWithRetry 重试 kind='retry' 的工具失败。model_self_repair：工具错误或未解析工具名（resolve_blocked_tools）作为工具结果交回模型，畸形 JSON 参数也保留原样走工具错误路径让模型自修（重复/爆发调用达上限时直接截停而不注入提示）。framework_input_repair：ToolNameResolver.resolve 在执行前自动修复被破坏的 ____ 分隔符或缺失前缀的工具名并直接执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/utils/runtimeRetry.ts#L1-L83",
+          "locator": "packages/agent-runtime/src/utils/runtimeRetry.ts",
+          "lines": "L1-L83",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "定义 DEFAULT_LLM_MAX_RETRIES=5、指数退避及 executeToolWithRetry 工具重试逻辑。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L774-L852",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts",
+          "lines": "L774-L852",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "无法解析的工具名通过 resolve_blocked_tools 返回拒绝结果给模型重试；tool.ts 亦将工具执行异常返回给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/context-engine/src/engine/tools/ToolNameResolver.ts#L156-L250",
+          "locator": "packages/context-engine/src/engine/tools/ToolNameResolver.ts:ToolNameResolver.resolve",
+          "lines": "L156-L250",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "repairToolName 与缺失前缀回退在执行前直接修复畸形工具名。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "Docker Compose 默认开启 Gateway Mode（ENABLE_AGENT_GATEWAY=1）：浏览器前端向容器内常驻的 lobe 服务发起任务，并通过 gateway 容器（ws://localhost:8787）接收流式事件；执行核心运行在独立于浏览器页面存活的 lobe 服务端容器进程中。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docker-compose/deploy/docker-compose.yml#L3-L72",
+          "locator": "docker-compose/deploy/docker-compose.yml:lobe / gateway",
+          "lines": "L3-L72",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Docker Compose 部署",
+          "note": "lobe 容器设 ENABLE_AGENT_GATEWAY=1 与 AGENT_GATEWAY_INTERNAL_URL，gateway 容器提供 8787 WebSocket 中继。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/src/helpers/gatewayMode.ts#L33-L42",
+          "locator": "src/helpers/gatewayMode.ts",
+          "lines": "L33-L42",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认网页入口",
+          "note": "默认启用 Gateway Mode，前端经网关与服务端执行核心通信。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "container"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认注册的内置工具（lobe-web-browsing、lobe-user-memory、lobe-agent-documents、lobe-agent、lobe-activator、lobe-skill-store、lobe-remote-device 等）在 lobe 服务端 Node.js 主进程内执行（main_process），且执行核心与工具同在 lobe Docker 容器内运行（container）。lobe-skills 的 runCommand/execScript/exportFile 在无已连接设备时转发至远端云沙箱（SANDBOX_PROVIDER 默认 market），属云端执行，不混入本地基线；lobe-local-system 默认未注册。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docker-compose/deploy/docker-compose.yml#L3-L48",
+          "locator": "docker-compose/deploy/docker-compose.yml:lobe",
+          "lines": "L3-L48",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Docker Compose 部署",
+          "note": "lobe 服务端及内置工具运行时均在 lobe 容器内运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/toolExecution/serverRuntimes/skills.ts#L339-L391",
+          "locator": "apps/server/src/services/toolExecution/serverRuntimes/skills.ts",
+          "lines": "L339-L391",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认无已路由设备",
+          "note": "lobe-skills 的 runCommand/execScript 在无设备时经 createSandboxService 转远端云沙箱执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "state_service",
+      "unknown_reason": null,
+      "value_note": "消息、话题、隔离线程与持久化运行记录（agent_operations）存于独立的 PostgreSQL 服务，每步运行状态、步骤历史与元数据存于独立的 Redis 服务（2 小时 TTL），生产轨迹存于本部署 RustFS（S3）；前端与执行核心均从这些独立状态服务读写。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docker-compose/deploy/docker-compose.yml#L74-L115",
+          "locator": "docker-compose/deploy/docker-compose.yml:postgresql / redis",
+          "lines": "L74-L115",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Docker Compose 部署",
+          "note": "Compose 启动独立的 PostgreSQL 与 Redis 容器保存持久化业务数据与运行状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/modules/AgentRuntime/AgentStateManager.ts#L237-L244",
+          "locator": "apps/server/src/modules/AgentRuntime/AgentStateManager.ts",
+          "lines": "L237-L244",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "AgentStateManager 使用 REDIS_URL 按 operationId 前缀读写运行状态、步骤与元数据。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "不同会话、话题、子代理隔离线程及运行实例通过数据库与 Redis 中的逻辑编号（sessionId、topicId、threadId、operationId）彼此隔开；默认网页聊天没有每会话独立进程、宿主机工作目录、文件系统视图或容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/modules/AgentRuntime/AgentStateManager.ts#L237-L244",
+          "locator": "apps/server/src/modules/AgentRuntime/AgentStateManager.ts",
+          "lines": "L237-L244",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "运行时状态按 operationId 逻辑键隔离存储。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/subAgentRuns.ts#L260-L268",
+          "locator": "apps/server/src/services/aiAgent/subAgentRuns.ts:execAgentThreadRun",
+          "lines": "L260-L268",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "子代理通过数据库 ThreadType.Isolation 逻辑线程记录隔离，不另起进程或容器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "核心内建 ModelRuntime 适配器层（packages/model-runtime），随默认安装内置 OpenAI（Chat Completions / Responses）、Anthropic Messages、Google、Bedrock 等多种不同协议的转换实现；当前环境前提钉住使用 OpenAI 协议。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/model-runtime/src/runtimeMap.ts#L1-L60",
+          "locator": "packages/model-runtime/src/runtimeMap.ts",
+          "lines": "L1-L60",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "模型运行时",
+          "note": "providerRuntimeMap 在核心包内注册 OpenAI、Anthropic、Google、Bedrock 等多种异构协议适配器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：请求携带结构化 tools 定义，通过模型原生工具调用字段（onToolsCalling）解析调用。protocol_translation：用户添加 HTTP MCP 服务后（installedPlugins），可由 always-on 的 lobe-activator 自动发现并在服务端经 ToolExecutionService（mcpService.callTool）转换为 MCP 协议调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/modules/AgentRuntime/adapters/serverCallLlmAttempt.ts#L324-L345",
+          "locator": "apps/server/src/modules/AgentRuntime/adapters/serverCallLlmAttempt.ts",
+          "lines": "L324-L345",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "通过 modelRuntime.chat 与 onToolsCalling 接收模型原生结构化工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/toolExecution/index.ts#L360-L370",
+          "locator": "apps/server/src/services/toolExecution/index.ts",
+          "lines": "L360-L370",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端工具执行",
+          "note": "将模型发起的 MCP 工具调用经 mcpService.callTool 转换为 MCP 协议请求。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链：按环境前提选定 OpenAI 型号后，主循环与 callSubAgent（resolveSubAgentModel 默认继承父运行型号且工具无 model 参数）均使用同一型号（single_fixed）。auxiliary_models：保存话题时标题生成固定使用 DEFAULT_SYSTEM_AGENT_CONFIG.topic（默认 gpt-5.6-luna@openai，per_role）；上下文压缩未另配 compressionModel 时回退当前运行型号；环境前提未钉住具体 OpenAI 主型号名，若用户所选主型号恰好为 gpt-5.6-luna 则标题生成与主型号相同，否则不同，故置信度取 medium。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/const/src/settings/llm.ts#L24-L35",
+          "locator": "packages/const/src/settings/llm.ts:resolveSubAgentModel",
+          "lines": "L24-L35",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "子代理模型解析",
+          "note": "未显式配置 subagent.model 时，子代理默认继承父运行型号。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/const/src/settings/systemAgent.ts#L26-L107",
+          "locator": "packages/const/src/settings/systemAgent.ts:DEFAULT_SYSTEM_AGENT_CONFIG",
+          "lines": "L26-L107",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "辅助调用槽位",
+          "note": "topic 等辅助槽位默认使用 gpt-5.6-luna@openai（DEFAULT_MINI_MODEL）；topicAutoSummary 等默认关闭。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/executors/compressContext.ts#L159-L186",
+          "locator": "packages/agent-runtime/src/executors/compressContext.ts",
+          "lines": "L159-L186",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "上下文压缩",
+          "note": "未另设 compressionModel 时回退使用当前运行型号执行摘要压缩。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：1. 标题生成：使用 DEFAULT_SYSTEM_AGENT_CONFIG.topic（gpt-5.6-luna@openai），记 per_role；2. 上下文压缩或摘要：compressContext 回退当前运行型号（topicAutoSummary 默认关）；3. 动作审核分类：无（全局黑名单为规则匹配，Verify 仅用于 Task/Goal 运行）；4. 联网搜索与网页抓取：无（lobe-web-browsing 走 SearXNG 与 HTTP 抓取，未见模型调用）；5. 媒体理解：无（analyzeMedia 需另配 MULTIMODAL_UNDERSTANDING_PROVIDER/MODEL 环境变量，默认未配置）；6. 生成类工具：无（图像/视频生成默认未启用）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": null,
+      "value_note": "默认 Gateway Mode 配置下五维均无默认生效的框架侧用量上限：DEFAULT_AGENT_CONFIG.params 未设 max_tokens，OpenAI 适配器未注入默认输出上限且运行时无长度截断自动续写；总 Token、调用次数（execTurn/startOperation 未传默认 maxSteps，浏览器端回落才设 maxSteps: 400）、任务总时长（callSubAgent 虽在 schema 描述写默认 30 分钟，但 subAgentRuns 未在缺省时强制超时）及金额（未设默认 costLimit）均未设默认阈值。可选：可通过环境变量或设置配置 max_tokens、maxSteps 或 costLimit。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/const/src/settings/agent.ts#L40-L53",
+          "locator": "packages/const/src/settings/agent.ts:DEFAULT_AGENT_CONFIG",
+          "lines": "L40-L53",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Agent 配置",
+          "note": "DEFAULT_AGENT_CONFIG 未设置 max_tokens、maxSteps、costLimit 或任务时长上限。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/core/runtime.ts#L565-L585",
+          "locator": "packages/agent-runtime/src/core/runtime.ts:AgentRuntime.createInitialState",
+          "lines": "L565-L585",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端运行时",
+          "note": "AgentRuntime.createInitialState 不设置默认 maxSteps 或 costLimit；execTurn/startOperation 亦不传默认值。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主循环 GeneralChatAgent 在运行中维护 state.messages（回合开始由 createHistoryMessagesLoader 从 PostgreSQL 读取话题消息），每次 callLlm 经 buildServerCallLlmContext 调用 serverMessagesEngine（MessagesEngine）顺序拼装系统提示、上下文注入与历史消息；压缩产生的 role='compressedGroup' 消息由 CompressedGroupRoleTransformProcessor 一对一转为 role='user' 的 <compressed_history_summary> 文本，不按控制条目逐类跳过其他条目。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L545-L583",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts: toLLMCall",
+          "lines": "L545-L583",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 web 入口主循环",
+          "note": "GeneralChatAgent 每步向模型发请求时取当前维护的消息列表，超窗时先触发 compress_context，否则直接进入 call_llm。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/modules/AgentRuntime/adapters/serverCallLlmContextBuilder.ts#L69-L245",
+          "locator": "apps/server/src/modules/AgentRuntime/adapters/serverCallLlmContextBuilder.ts: buildServerCallLlmContext",
+          "lines": "L69-L245",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "服务端 callLlm 请求构造",
+          "note": "每次 callLlm 将 messagesForContext 传入 serverMessagesEngine（底层为 MessagesEngine）进行系统提示拼接、上下文注入与消息修整。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/context-engine/src/processors/CompressedGroupRoleTransform.ts#L44-L75",
+          "locator": "packages/context-engine/src/processors/CompressedGroupRoleTransform.ts: CompressedGroupRoleTransformProcessor.doProcess",
+          "lines": "L44-L75",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认消息处理流水线",
+          "note": "将 role='compressedGroup' 的压缩摘要消息一对一转为 role='user' 并包裹 <compressed_history_summary> 标签。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) summarization：GeneralChatAgent 配合 compressContext 默认开启上下文压缩（enableContextCompression ?? true），超窗时调模型生成摘要并保留最近一条用户消息；2) truncation：StaleToolResultTrimProcessor 默认开启（enableStaleToolResultTrim !== false），在满足总字符阈值（100_000）及缓存盈亏条件时截短旧的 lobe-web-browsing 搜索/抓取结果（默认保留前 1000 字符）；此外 lobe-web-browsing 执行层也会截断超长抓取正文并另存文档；3) tool_result_replacement：ActivationResultTrimProcessor 默认将已注入系统提示的 activateTools/activateSkill 工具结果替换为简短确认文本。可选：HistoryTruncateProcessor 在 enableHistoryCount=true（默认 false）时按消息条数截断。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/executors/compressContext.ts#L41-L246",
+          "locator": "packages/agent-runtime/src/executors/compressContext.ts: compressContext",
+          "lines": "L41-L246",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认上下文压缩（enableContextCompression=true）",
+          "note": "超窗时调用压缩模型把历史消息总结为 compressedGroup，保留最新一条用户消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/context-engine/src/processors/StaleToolResultTrim.ts#L585-L591",
+          "locator": "packages/context-engine/src/processors/StaleToolResultTrim.ts: StaleToolResultTrimProcessor.trimMessage",
+          "lines": "L585-L591",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认开启的过期工具结果裁剪（enableStaleToolResultTrim !== false）",
+          "note": "对默认注册的 lobe-web-browsing 搜索/抓取结果保留前 crawlKeepChars（1000）字符并附截断提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/context-engine/src/processors/ActivationResultTrim.ts#L89-L167",
+          "locator": "packages/context-engine/src/processors/ActivationResultTrim.ts: ActivationResultTrimProcessor",
+          "lines": "L89-L167",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认消息处理流水线",
+          "note": "当激活的工具/技能文档已注入系统提示时，把原 activateTools/activateSkill 工具结果整条替换为简短确认文本。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可在对话输入中上传/附带文件、图片、音视频及引用文档或话题，经 MessageContentProcessor（filesPrompts）及 DocumentReferenceContextInjector/TopicReferenceContextInjector 注入上下文，超大附件由默认按需启用的 lobe-attachments（readAttachment）分页预览。lobe-web-browsing 为网页搜索/抓取，不计入取值。可选：创建并启用知识库后可注册 lobe-knowledge-base 进行语义/向量检索（searchKnowledgeBase，默认无已启用知识库，未注册）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/context-engine/src/processors/MessageContent.ts#L307-L325",
+          "locator": "packages/context-engine/src/processors/MessageContent.ts: MessageContentProcessor",
+          "lines": "L307-L325",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认消息内容处理",
+          "note": "把用户附带的 fileList/imageList/audioList/videoList 通过 filesPrompts 注入请求上下文，超大附件结合 previewFileIds 提示使用 readAttachment。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/mecha/src/toolSet/resolveToolRules.ts#L61-L65",
+          "locator": "packages/mecha/src/toolSet/resolveToolRules.ts: resolveToolRules",
+          "lines": "L61-L65",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认工具注册规则",
+          "note": "lobe-knowledge-base 仅在 hasEnabledKnowledgeBases=true 时启用（默认 false）；lobe-attachments 仅在 hasOversizedFiles=true 时启用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "structured_records",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认开启用户记忆（memorySettings?.enabled !== false）并注册 lobe-user-memory：模型可调用 addActivityMemory/addContextMemory/addExperienceMemory/addIdentityMemory/addPreferenceMemory 等写入带分类、标签、关系、时间范围的结构化记忆条目到 PostgreSQL，并在新会话通过 searchUserMemory 按查询词、层级与维度检索取回；每回合开始也会由 UserPersonaModel.getLatestPersonaDocument 读取最新画像并经 UserMemoryInjector 注入。可选：Labs 的 enableSelfLearning 默认 false，开启后才启用后台 agentSignal 自动提取与复盘；topicAutoSummary 默认 false。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/pipeline/runSettings.ts#L29-L37",
+          "locator": "apps/server/src/services/aiAgent/pipeline/runSettings.ts: resolveRunSettings",
+          "lines": "L29-L37",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认记忆开关",
+          "note": "未显式禁用时 memoryEnabled 默认为 true，默认注册 lobe-user-memory。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-memory/src/manifest.ts#L91-L185",
+          "locator": "packages/builtin-tool-memory/src/manifest.ts: MemoryManifest",
+          "lines": "L91-L185",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "lobe-user-memory 工具清单",
+          "note": "提供 searchUserMemory（支持 queries、layers、categories、labels、timeIntent 等检索）及各类结构化记忆增删改接口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/pipeline/operationPrep.ts#L551-L571",
+          "locator": "apps/server/src/services/aiAgent/pipeline/operationPrep.ts: prepareOperation",
+          "lines": "L551-L571",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "每回合开始记忆注入",
+          "note": "globalMemoryEnabled 为真时从数据库读取最新 UserPersona 并组装 userMemory 交由 UserMemoryInjector 注入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) messages：PostgreSQL messages 表持久保存对话消息（user/assistant/tool/compressedGroup），无控制条目；2) event_log：生产镜像（NODE_ENV=production）默认启用 S3SnapshotStore 与 OperationTraceRecorder，每步追加并在结束时写入 agent-traces/{agentId}/{topicId}/{operationId}.json.zst 到本部署 RustFS S3；3) state_snapshot：AgentStateManager 每步将运行状态快照 agent_runtime_state:<operationId> 写入带 AOF 持久化的 Redis（2 小时 TTL），供恢复/继续步骤读取；4) external_reference：用户上传的附件文件（触发条件：用户上传附件）存入 RustFS S3 与 files 表，消息记录中仅关联文件引用（filesToMessages/fileList）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/agentRuntime/snapshotStore.ts#L7-L45",
+          "locator": "apps/server/src/services/agentRuntime/snapshotStore.ts: createDefaultSnapshotStore",
+          "lines": "L7-L45",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "生产镜像默认配置（NODE_ENV=production）",
+          "note": "未设 ENABLE_AGENT_S3_TRACING 时生产环境默认创建 S3SnapshotStore，持久化每步运行轨迹。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/modules/AgentTracing/S3SnapshotStore.ts#L39-L72",
+          "locator": "apps/server/src/modules/AgentTracing/S3SnapshotStore.ts",
+          "lines": "L39-L72",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "生产轨迹 S3 持久化",
+          "note": "将运行轨迹以 zstd 压缩写入 agent-traces/{agentId}/{topicId}/{operationId}.json.zst。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/modules/AgentRuntime/AgentStateManager.ts#L381-L491",
+          "locator": "apps/server/src/modules/AgentRuntime/AgentStateManager.ts: loadAgentState / saveStepResult",
+          "lines": "L381-L491",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Redis 检查点存储（2 小时 TTL）",
+          "note": "每步将 agent_runtime_state:<operationId> 写入带 AOF 的 Redis 并可经 loadAgentState 读回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/pipeline/operationPrep.ts#L84-L120",
+          "locator": "apps/server/src/services/aiAgent/pipeline/operationPrep.ts: createHistoryMessagesLoader",
+          "lines": "L84-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "PostgreSQL 消息与文件引用",
+          "note": "从 PostgreSQL messages 表加载持久消息，并通过 FileService 解析外部文件代理 URL。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "进程重启或重新打开会话时，前端从 PostgreSQL 读回话题历史消息（createHistoryMessagesLoader）重建上下文，等待用户下一条消息继续运行；运行中断时未完成的工具调用由 GeneralChatAgent.handleAbort（resolve_aborted_tools）结清为中止，不自动接续（compose 默认使用进程内 LocalQueueServiceImpl 与内存态 gateway）。对于等待人工批准或交互输入的工具调用，待批状态持久化在 PostgreSQL（pluginIntervention.status='pending'）及 Redis（2 小时 TTL），重新呈现后获批可通过 resumeApproval/resumeToolResult 接着执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L588-L609",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts: handleAbort",
+          "lines": "L588-L609",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "运行中断处理",
+          "note": "中断时通过 resolve_aborted_tools 结清未完成的工具调用并结束当前运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/pipeline/operationPrep.ts#L104-L125",
+          "locator": "apps/server/src/services/aiAgent/pipeline/operationPrep.ts: createHistoryMessagesLoader",
+          "lines": "L104-L125",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "话题恢复上下文重建",
+          "note": "后续回合或重开话题时从 PostgreSQL 查询并重建话题历史消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/pipeline/approvalResume.ts#L105-L299",
+          "locator": "apps/server/src/services/aiAgent/pipeline/approvalResume.ts",
+          "lines": "L105-L299",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "待批/待答请求恢复",
+          "note": "针对等待人工批准或问答的工具消息，通过 resumeApproval/resumeToolResult 恢复执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复话题时：1) conversation：从 PostgreSQL 读回历史消息与压缩摘要；2) task_plan：gatherContextFacts 从历史/文档重建 lobe-agent 维护的 plan 与 todos（planTodo），继续注入上下文并可更新；3) tool_results：历史 role='tool' 消息及 pluginState 随消息历史读回上下文；4) subagent_links：历史中 callSubAgent 返回的 <sub_agent id=\"...\" /> 保留，恢复后主代理可用默认工具 callSubAgent 传入 subAgentId 向原子代理发新指令并保留其原有上下文继续工作。默认 web 入口无宿主机工作区，不计 workspace；外部副作用不在恢复范围内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/mecha/src/contextEngineering/facts/gatherContextFacts.ts#L550-L575",
+          "locator": "packages/mecha/src/contextEngineering/facts/gatherContextFacts.ts",
+          "lines": "L550-L575",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "恢复后的上下文事实装配",
+          "note": "从消息历史与文档状态重建 planTodo（plan 与 todos）并注入后续请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-lobe-agent/src/manifest.ts#L254-L258",
+          "locator": "packages/builtin-tool-lobe-agent/src/manifest.ts: callSubAgent.subAgentId",
+          "lines": "L254-L258",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "子代理续聊关联",
+          "note": "callSubAgent 支持传入历史结果中的 subAgentId，保留该子代理原有工作与上下文继续执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "idempotency_key"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) session_branch：前端提供 forkTopic（从任意消息分叉出新话题并保留原话题）与 duplicateTopic（复制话题）；2) idempotency_key：步骤重投递/重试/恢复路径上，resolveToolReplay 依据 PostgreSQL 中 tool_call_id 与 parentMessageId 关联的已落盘工具结果跳过重复执行，callLlm 也通过 operationId+stepIndex+instructionIndex 幂等键避免重复创建助手消息。默认 web 入口无宿主机工作区文件快照回滚（agent-documents 附属文档历史不计）及外部副作用补偿操作。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/src/store/chat/slices/topic/action.ts#L394-L436",
+          "locator": "src/store/chat/slices/topic/action.ts: duplicateTopic / forkTopic",
+          "lines": "L394-L436",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 web 界面话题分支",
+          "note": "forkTopic 将截止到指定消息的对话前缀复制为新话题，原话题完整保留在话题列表中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/executors/toolReplay.ts#L6-L69",
+          "locator": "packages/agent-runtime/src/executors/toolReplay.ts: resolveToolReplay",
+          "lines": "L6-L69",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具调用重放去重",
+          "note": "按 tool.id（tool_call_id）与 parentMessageId 查询 PostgreSQL 已有工具消息结果，已落盘则直接复用、不再重复执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/executors/callLlm.ts#L386-L389",
+          "locator": "packages/agent-runtime/src/executors/callLlm.ts",
+          "lines": "L386-L389",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "LLM 步骤重试幂等",
+          "note": "使用 agent-runtime:<operationId>:step:<stepIndex>:instruction:<index>:assistant 幂等键防止步骤重试重复建消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "facets": {
+        "default_edit": "review",
+        "default_command": "review",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "用户可在界面与配置中切换审批模式（approvalMode：manual/auto-run/allow-list/headless）、维护按工具/API 标识（identifier/apiName）匹配的 allowList，以及启用/停用助手工具，均属 tool_category。内置 DEFAULT_SECURITY_BLACKLIST 为代码写死的命令正则黑名单，用户不可配置，不增加取值。默认 web 入口未连接设备，不注册 lobe-local-system，但 always-on 的 lobe-skills 默认注册 runCommand/execScript（humanIntervention='required'，无已路由设备时经服务端转远端云沙箱执行），因此默认 manual 模式下运行命令、经命令改文件/写沙箱外或命令联网均需先过人工批准（review）；远端云沙箱自身的内部隔离策略在仓库源码中不可见。可选：连接设备启用 lobe-local-system 后，readFile/searchFiles 等按工作目录 pathScopeAudit 动态审计（范围内 never、范围外 required）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/types/src/tool/intervention.ts#L124-L150",
+          "locator": "packages/types/src/tool/intervention.ts: UserInterventionConfig",
+          "lines": "L124-L150",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "权限规则模型",
+          "note": "用户权限配置包含 approvalMode（manual 为默认）和按 identifier/apiName 匹配的 allowList。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-skills/src/manifest.ts#L14-L31",
+          "locator": "packages/builtin-tool-skills/src/manifest.ts: SkillsManifest",
+          "lines": "L14-L31",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认注册的命令工具",
+          "note": "always-on 的 lobe-skills 注册 runCommand 与 execScript，humanIntervention 均为 required。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/audit/defaultSecurityBlacklist.ts#L12-L120",
+          "locator": "packages/agent-runtime/src/audit/defaultSecurityBlacklist.ts: DEFAULT_SECURITY_BLACKLIST",
+          "lines": "L12-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "内置安全黑名单",
+          "note": "内置危险命令正则黑名单写死在代码中，命中按 always 或 required 拦截。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "默认 web 入口无宿主机工作区目录（environment_premises.workspace），默认路径上能执行命令/改文件/联网的入口是 lobe-skills 的 runCommand/execScript（转远端云沙箱），其调用前在 Harness 侧需经 required 审批（review），但远端云沙箱内部对写工作区外和联网的进一步限制在本地源码中不可见，故 confidence 标 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "whole_task",
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认 manual 模式下，GeneralChatAgent 对 humanIntervention='required'（如 lobe-skills 的 runCommand/execScript、lobe-agent 的 createPlan/createTodos/clearTodos）或命中全局黑名单（always）的调用在执行前经 request_human_approve 暂停并等待用户逐次批准，一次批准只放行该次工具调用（tool_call）。createPlan 在界面呈现计划审批卡片（ui_layers 记 whole_task），但不改变后续工具调用的放行方式，故 value 不记 whole_task。默认无自动审核器（approver 仅 user）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L190-L285",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts",
+          "lines": "L190-L285",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 manual 模式审批拦截",
+          "note": "逐次检查工具调用的全局黑名单与 per-tool humanIntervention 策略，命中则放入 toolsNeedingIntervention 暂停等待批准。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/executors/humanApprove.ts#L14-L62",
+          "locator": "packages/agent-runtime/src/executors/humanApprove.ts: requestHumanApprove",
+          "lines": "L14-L62",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "人工审批暂停执行器",
+          "note": "将运行状态置为 waiting_for_human 并发布 human_approval 事件等待用户批准或拒绝。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-lobe-agent/src/manifest.ts#L54-L55",
+          "locator": "packages/builtin-tool-lobe-agent/src/manifest.ts: createPlan",
+          "lines": "L54-L55",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "计划工具审批界面",
+          "note": "createPlan 设为 required，在界面呈现计划审批卡片但不改变后续动作放行策略。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下由 Harness 自身代码在工具执行前进行应用层检查（GeneralChatAgent 中的 globalInterventionAudits / DEFAULT_SECURITY_BLACKLIST 与 per-tool humanIntervention 策略检查），命中则拦截暂停并支持在 headless 模式下直接阻断。主服务运行在 lobe Docker 容器内，但默认路径上的 shell/script 工具（lobe-skills 的 runCommand/execScript）转发至远端云沙箱（SANDBOX_PROVIDER='market'）执行，该远端沙箱的隔离实现不在本仓库快照中；内置搜索/记忆/文档等工具在服务端 Node.js 进程执行，无进程级 OS 隔离或语言运行时沙箱。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/agents/GeneralChatAgent.ts#L195-L278",
+          "locator": "packages/agent-runtime/src/agents/GeneralChatAgent.ts",
+          "lines": "L195-L278",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "应用层执行前权限检查",
+          "note": "在工具执行前运行全局安全黑名单审计与工具级策略检查，决定放行或暂停。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-lobe-agent/src/resolveManifest.ts#L25-L34",
+          "locator": "packages/builtin-tool-lobe-agent/src/resolveManifest.ts: resolveLobeAgentManifest",
+          "lines": "L25-L34",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "子代理工具裁剪",
+          "note": "群聊或子代理运行在代码层直接裁掉 callSubAgent，不依赖提示词限制。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单：1) 默认模式（inbox 助手、manual 模式）：权限与黑名单均由 GeneralChatAgent/InterventionChecker 代码强制检查；2) 可切换内置模式（manual/auto-run/allow-list）：均由 GeneralChatAgent 代码按 approvalMode 分支执行；3) 默认可调用内置子代理（callSubAgent）：由 resolveLobeAgentManifest 在代码层裁掉 callSubAgent 防止递归派发；4) 文档列出的限制设置：未见仅靠提示落实的只读/计划模式。各项均有代码检查，故 prompt_only 记 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "approval",
+        "result",
+        "identity"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认将对话与工具调用持久化到 PostgreSQL（messages/message_plugins/agent_operations 表），同时生产镜像默认启用 S3 运行轨迹（OperationTraceRecorder 写入 RustFS）。1) intent：用户请求（role='user'）与助手思考/工具调用消息按顺序及 parentId 关联；2) actual_operation：工具名、apiName 与完整参数存入 plugin 字段并挂在 tool_call_id 下；3) approval：人工批准（status='approved'）与拒绝（status='rejected' + rejectedReason）持久化在 tool 消息的 pluginIntervention 字段，按 tool_call_id 对应；4) result：工具输出 content、pluginError、pluginState 与耗时元数据挂在对应 tool_call_id 的 tool 消息下；5) identity：默认配置开放 Better Auth 多账户邮箱密码注册/登录，messages 等表均记录发起操作的登录账户 userId。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/agent-runtime/src/executors/toolPersistence.ts#L86-L120",
+          "locator": "packages/agent-runtime/src/executors/toolPersistence.ts: createToolMessage",
+          "lines": "L86-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具调用与结果持久化",
+          "note": "将工具调用 plugin、结果 content、pluginError、pluginState、执行耗时与阻断拒绝状态按 parentId 与 tool_call_id 存入消息表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/pipeline/approvalResume.ts#L234-L250",
+          "locator": "apps/server/src/services/aiAgent/pipeline/approvalResume.ts",
+          "lines": "L234-L250",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "审批决定持久化",
+          "note": "将用户的 approved 与 rejected（含 rejectedReason）决定写入对应 tool 消息的 intervention 字段。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/database/src/schemas/message.ts#L130-L207",
+          "locator": "packages/database/src/schemas/message.ts",
+          "lines": "L130-L207",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "消息与插件表身份字段",
+          "note": "messages 与 message_plugins 表均持久化关联登录账户的 user_id 字段。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认 agent 模式（enableAgentMode=true）下，lobe-agent 为 always-on 内置工具，注册 callSubAgent（packages/builtin-tool-lobe-agent/src/manifest.ts L234-L281），主代理可在隔离上下文（ThreadType.Isolation）中派生并跟踪子代理运行。此外，模型可通过 always-on 的 lobe-activator 自行激活内置工具 lobe-task，由任务运行与验收流程（agentVerifier）在任务完成时派生独立只读/验证代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tools/src/index.ts#L64-L105",
+          "locator": "packages/builtin-tools/src/index.ts：defaultToolIds / alwaysOnToolIds",
+          "lines": "L64-L105",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 agent 模式",
+          "note": "lobe-agent 与 lobe-activator 列入 alwaysOnToolIds，默认 agent 模式下自动注册。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-lobe-agent/src/manifest.ts#L234-L281",
+          "locator": "packages/builtin-tool-lobe-agent/src/manifest.ts：callSubAgent",
+          "lines": "L234-L281",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "callSubAgent 允许主代理派生运行在独立上下文中的子代理并支持 subAgentId 续派与后台运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "主路径为默认注册的 callSubAgent；lobe-task 虽不在普通新会话首轮注册，但可由模型通过 always-on 的 lobe-activator 自行启用（总则 R3 第一档）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "framework_internal"
+      ],
+      "unknown_reason": null,
+      "value_note": "main_agent：主代理通过默认注册的 lobe-agent 工具 callSubAgent 直接发起创建子代理；模型自行启用 lobe-task 后，也可通过 runTask/runTasks 启动任务代理。framework_internal：模型自行启用 lobe-task 并为任务配置交付验收（verify）后，任务完成时框架自动派生内置 verify agent（agentVerifier）执行多步工具调用核查（总则 R3 第一档：模型自行启用后）。默认 Compose 未配置 QSTASH_TOKEN，lobe-task 的 setTaskSchedule 定时调度不会自动触发，故不计 event_scheduling。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/toolExecution/serverRuntimes/lobeAgent.ts#L301-L390",
+          "locator": "apps/server/src/services/toolExecution/serverRuntimes/lobeAgent.ts：callSubAgent",
+          "lines": "L301-L390",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "主代理调用 callSubAgent，经 ctx.subAgent.run 创建并运行子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/mecha/src/toolSet/discoveryPool.ts#L145-L180",
+          "locator": "packages/mecha/src/toolSet/discoveryPool.ts",
+          "lines": "L145-L180",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "lobe-task 在发现池中，可由模型通过 always-on 的 lobe-activator 中途激活。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/verify/agentVerifier.ts#L20-L50",
+          "locator": "apps/server/src/services/verify/agentVerifier.ts：createVerifierAgentRunner",
+          "lines": "L20-L50",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "模型自行启用 lobe-task 并开启 verify 后",
+          "note": "任务配置 verify 后，完成时由框架自动以 headless 模式启动独立线程的 verify agent 并调用 submitVerifyResult 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/scripts/serverLauncher/startServer.js#L178-L215",
+          "locator": "scripts/serverLauncher/startServer.js：QSTASH_SCHEDULES",
+          "lines": "L178-L215",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Docker Compose 环境",
+          "note": "定时任务调度依赖 QSTASH_TOKEN，未设置时跳过注册定时调度；默认 .env.example 不含 QSTASH_TOKEN。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "逐项核对：user（默认 inbox 对话无用户直接派子代理命令或 @ 语法）、workflow（无工作流脚本派代理）、event_scheduling（默认无 QSTASH_TOKEN，不触发）均不计。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages"
+      ],
+      "unknown_reason": null,
+      "value_note": "independent_context：callSubAgent 在隔离线程（ThreadType.Isolation）运行，inheritMessages 默认为 false（可选传入 true 复制父对话历史）。messages：callSubAgent 支持传入 subAgentId 向已存在但空闲的子代理续发 instruction，保留该子代理原有历史继续执行（packages/builtin-tool-lobe-agent/src/manifest.ts L253-L256；subAgentRuns.ts）。权限不继承父代理的 manual 模式：异步子代理默认使用 HEADLESS_INTERVENTION（approvalMode: 'headless'）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-lobe-agent/src/manifest.ts#L234-L281",
+          "locator": "packages/builtin-tool-lobe-agent/src/manifest.ts：callSubAgent",
+          "lines": "L234-L281",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "inheritMessages 默认 false（仅传 instruction），subAgentId 可向既有子代理续发消息保持其上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/subAgentRuns.ts#L35-L115",
+          "locator": "apps/server/src/services/aiAgent/subAgentRuns.ts：HEADLESS_INTERVENTION / ExecAgentThreadRunOptions",
+          "lines": "L35-L115",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "callSubAgent 在隔离线程执行，未设审批配置时默认采用 headless 模式（不继承父代理 manual）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认 web 入口无宿主机工作目录，故无 shared_files；未见跨代理实时共享的结构化任务黑板。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait"
+      ],
+      "unknown_reason": null,
+      "value_note": "synchronous_return：callSubAgent 默认 runInBackground=false，返回 deferred: true，父代理停在 waiting_for_async_tool 等待 completeSubAgentBridge 回填最终答复后恢复。async_wait：模型可自行选择参数 runInBackground=true（总则 R3 第一档），立即返回回执（buildBackgroundSubAgentReceipt），子代理完成后作为新消息唤醒/送达父代理。cancel_propagation 不存在：InterventionController.interruptTask 与 agentRuntimeService.interruptOperation 仅中止目标 operationId，不会连带取消其 parentOperationId 子代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/toolExecution/serverRuntimes/lobeAgent.ts#L301-L390",
+          "locator": "apps/server/src/services/toolExecution/serverRuntimes/lobeAgent.ts：callSubAgent",
+          "lines": "L301-L390",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "runInBackground=false 返回 deferred: true 挂起父代理；runInBackground=true 返回后台回执。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/agentRuntime/AgentRuntimeService/subAgentBridge.ts#L65-L110",
+          "locator": "apps/server/src/services/agentRuntime/AgentRuntimeService/subAgentBridge.ts：completeSubAgentBridge",
+          "lines": "L65-L110",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "子代理到达终态时经 completeSubAgentBridge 回填父代理占位工具消息并恢复父代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/agentRuntime/AgentRuntimeService/operationControl.ts#L110-L195",
+          "locator": "apps/server/src/services/agentRuntime/AgentRuntimeService/operationControl.ts：interruptOperation",
+          "lines": "L110-L195",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "interruptOperation 仅标记并中止传入的 operationId，未查询或级联中止子运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 InterventionController.interruptTask（L110-L185）与 operationControl.interruptOperation，均无向子代理传播取消的逻辑。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code：内置工具在核心包中实现并注册（packages/builtin-tools/src/index.ts），默认 agent 模式即可用。external_protocol_service：支持在设置/Skill Store 中添加自定义或市场 MCP 服务器（docs/usage/agent/connectors.mdx），所选入口直接开放添加内容（但全新安装默认无预置 MCP 服务器，不进 in_use_by_default）。embedder_declared：OpenAPI 接口 POST /api/v1/responses（packages/openapi/src/routes/responses.route.ts；responses.service.ts L265-L335）允许调用方在请求体传入 tools（functionTools），模型调用后交回调用方执行并以 function_call_output 恢复；需配置 API 密钥，不进 via_default_entry。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tools/src/index.ts#L64-L105",
+          "locator": "packages/builtin-tools/src/index.ts：defaultToolIds / alwaysOnToolIds",
+          "lines": "L64-L105",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "内置工具在核心代码注册并默认启用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docs/usage/agent/connectors.mdx#L15-L65",
+          "locator": "docs/usage/agent/connectors.mdx：What can you connect? / Use a connector",
+          "lines": "L15-L65",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全部官方入口",
+          "note": "用户可通过 Skill Store / Connectors 添加社区或自定义 MCP 集成。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/openapi/src/services/responses.service.ts#L265-L335",
+          "locator": "packages/openapi/src/services/responses.service.ts：startRun / extractFunctionTools",
+          "lines": "L265-L335",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "OpenAPI /api/v1/responses 入口",
+          "note": "调用方可在请求中声明 functionTools 并通过 function_call_output 恢复执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未发现进程内 JS 插件注册 API（plugin_api）或用户脚本转独立具名工具（user_script）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "skill_directory",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "skill_directory：技能（SKILL.md 及附带参考/脚本）保存在产品数据库（agent_skills）中，支持从 GitHub/URL/ZIP 或市场导入，由模型通过 lobe-skills 的 activateSkill 按名称/描述按需装载，也可在输入框用 / 菜单按名触发（同一机制只记一项）。role_template：用户可创建并保存多个 Agent（助手配置，含各自 Core Instructions / systemRole、模型与工具，docs/usage/agent/agent-profile.mdx），按会话选用。executable_items 为 []：技能附带脚本由模型调用 execScript/runCommand 运行，不由框架自动执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-skills/src/manifest.ts#L1-L35",
+          "locator": "packages/builtin-tool-skills/src/manifest.ts",
+          "lines": "L1-L35",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "lobe-skills 提供 activateSkill 与 readReference，按需将技能正文与参考读入上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docs/usage/agent/connectors.mdx#L15-L65",
+          "locator": "docs/usage/agent/connectors.mdx",
+          "lines": "L15-L65",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "支持从 GitHub、URL、ZIP 导入自定义技能或从市场安装 SKILL.md 技能包。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docs/usage/agent/agent-profile.mdx#L1-L35",
+          "locator": "docs/usage/agent/agent-profile.mdx",
+          "lines": "L1-L35",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "支持为不同 Agent 配置独立的 Core Instructions（systemRole）、模型与工具并按会话选用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认 web 入口无宿主机目录（不读 AGENTS.md 等项目规则），且 systemRole 属各 Agent 独立配置而非跨全部会话加载；斜杠菜单仅含内置动作、/goal 与技能，无独立用户提示模板目录。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "经核查全部官方使用与自托管文档（docs/usage、docs/self-hosting）、OpenAPI 规范及 @lobehub/cli 手册，未提供面向用户或外部扩展的生命周期钩子配置、插件回调接口或带类型化阶段事件说明的事件订阅文档。源码中的 HookDispatcher / AgentHook（及 docs/development/agent-tool-result-hooks.md）属内部服务端开发机制，/api/v1/responses 的 SSE 流在 openapi.yml 中亦仅声明为 string，未公开事件阶段契约，按口径不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/openapi/openapi.yml#L21480-L21505",
+          "locator": "packages/openapi/openapi.yml：/api/v1/responses text/event-stream",
+          "lines": "L21480-L21505",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全部官方入口",
+          "note": "OpenAPI 响应流仅声明 text/event-stream schema 为 string，未文档化类型化生命周期阶段事件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docs/development/start.mdx#L15-L35",
+          "locator": "docs/development/start.mdx：Choose a Development Path",
+          "lines": "L15-L35",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全部官方入口",
+          "note": "官方对外集成路径仅列 @lobehub/cli、OpenAPI REST API 与基于 OpenAPI 生成的 @lobehub/sdk，无对外钩子扩展接口。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检查 docs/usage、docs/self-hosting、apps/cli/man/man1/lh.1 及公开 npm 包列表（agent-runtime 为 private: true），确认无对外文档化的生命周期干预点。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": null,
+        "via_default_entry": null,
+        "observe_only": null
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "public_protocol",
+        "cli_subprocess",
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "public_protocol：POST /api/v1/responses 实现 OpenResponses 兼容协议，背后直接调用 AiAgentService.execAgent 运行完整代理循环（packages/openapi/src/routes/responses.route.ts）。cli_subprocess：官方独立 npm 包 @lobehub/cli 提供 lh agent run -p ... --json 非交互命令（docs-llms-full.txt L53-L59；apps/cli/src/commands/agent/run.ts）。service_api：OpenAPI 规范提供 POST /api/v1/tasks/:id/runs 等 REST API（及基于其生成的客户端 @lobehub/sdk）。三者均需另配 API 密钥或登录凭据，且非网页默认入口直接开放，故 via_default_entry 为 []；cli_subprocess 需另装官方包 @lobehub/cli。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/openapi/src/routes/responses.route.ts#L1-L33",
+          "locator": "packages/openapi/src/routes/responses.route.ts",
+          "lines": "L1-L33",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "OpenAPI 入口",
+          "note": "POST /api/v1/responses 按 OpenResponses 协议收发并经 AiAgentService.execAgent 运行代理循环。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://lobehub.com/llms-full.txt",
+          "locator": "Official CLI (agent-ready automation)",
+          "lines": "L53-L59",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "官方 CLI 包",
+          "note": "官方文档列出 @lobehub/cli（lh）作为官方代理就绪自动化 CLI 包。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/cli/src/commands/agent/run.ts#L45-L100",
+          "locator": "apps/cli/src/commands/agent/run.ts：registerAgentRunCommand",
+          "lines": "L45-L100",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "官方 CLI 包",
+          "note": "lh agent run 默认 headless 非交互运行，支持 --json 输出与退出码 0/1/2/3。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/openapi/src/routes/tasks.route.ts#L75-L95",
+          "locator": "packages/openapi/src/routes/tasks.route.ts：POST /:id/runs",
+          "lines": "L75-L95",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "OpenAPI 入口",
+          "note": "POST /api/v1/tasks/:id/runs 通过 HTTP REST API 触发任务代理运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "@lobechat/agent-runtime 为 private: true 内部包，@lobehub/sdk 仅为 OpenAPI REST 客户端包装，故不另记 library。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": [
+          "cli_subprocess"
+        ]
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_interaction：网页端对话直接开放（via_default_entry），另支持配置 Discord/Slack/Telegram 等外部聊天通道（docs/usage/channels/overview.mdx）。api：F32 的 OpenAPI（/api/v1/responses、/api/v1/tasks/:id/runs）与 @lobehub/cli，均需另配凭据或安装包。schedule：支持原生定时任务（docs/usage/agent/scheduled-task.mdx），但服务端依赖 QSTASH_TOKEN（startServer.js L178-L215），默认 .env.example 未配置。external_event：支持 GitHub/Linear 集成（如 CI 失败或 PR 评审意见自动唤醒对应代理，docs/usage/integrations/github.mdx）及 /api/v1/signals/trigger，均需另配集成或 API 密钥。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docs/usage/channels/overview.mdx#L1-L35",
+          "locator": "docs/usage/channels/overview.mdx",
+          "lines": "L1-L35",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全部官方入口",
+          "note": "支持网页交互及 Discord、Slack、Telegram 等外部聊天通道交互触发。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docs/usage/agent/scheduled-task.mdx#L35-L65",
+          "locator": "docs/usage/agent/scheduled-task.mdx：Configuring Scheduled Runs",
+          "lines": "L35-L65",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全部官方入口",
+          "note": "发行版提供原生定时任务与固定间隔调度。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docs/usage/integrations/github.mdx#L15-L60",
+          "locator": "docs/usage/integrations/github.mdx",
+          "lines": "L15-L60",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "全部官方入口",
+          "note": "连接 GitHub App 后，PR CI 失败与代码评审反馈等外部事件可自动唤醒代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "所选入口（Docker Compose 默认网页界面）直接开放的仅 user_interaction。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "local_service",
+      "unknown_reason": null,
+      "value_note": "容器运行时托管：官方 docker-compose/deploy/docker-compose.yml 为主服务 lobe（以及 gateway、postgresql、redis、searxng）均配置了 restart: always，由 Docker 容器运行时负责保活与重启。continues_after_ui_exit 为 yes：Compose 默认启用 Gateway Mode（ENABLE_AGENT_GATEWAY=1），Agent 主循环在 lobe 容器服务端执行，关闭浏览器页面仅断开客户端 WebSocket，服务端任务继续运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/docker-compose/deploy/docker-compose.yml#L1-L50",
+          "locator": "docker-compose/deploy/docker-compose.yml：lobe 服务",
+          "lines": "L1-L50",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Docker Compose 部署",
+          "note": "lobe 服务配置 ENABLE_AGENT_GATEWAY=1（服务端执行 Agent）与 restart: always（容器运行时托管重启）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F34 容器编排规则，编排文件带 restart: always 记 local_service。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "value_note": "Gateway 模式下运行中提交的后续消息写入 Redis 队列（steerQueue），运行步骤检查点亦写入 Redis；但默认 Compose 未配置 QSTASH_TOKEN 与外部队列触发器（StaleOperationReaper 的 redrive 依赖 QStash 定时扫表且 opportunisticSweep 未接入主流程），服务器进程崩溃重启后在途运行与排队消息不会自动恢复执行，客户端重连后若运行已中止则把未消费的排队消息退回输入框（serverSteerQueue.ts）。按口径“丢的是执行，不是文字”，主取值与 interactive_queue 均记 in_memory。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/aiAgent/steerQueue/index.ts#L1-L50",
+          "locator": "apps/server/src/services/aiAgent/steerQueue/index.ts",
+          "lines": "L1-L50",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Gateway 模式",
+          "note": "运行中提交的后续消息保存在 Redis steerQueue 中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/src/store/chat/slices/agentRun/actions/transports/gateway/serverSteerQueue.ts#L20-L50",
+          "locator": "src/store/chat/slices/agentRun/actions/transports/gateway/serverSteerQueue.ts",
+          "lines": "L20-L50",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Gateway 模式",
+          "note": "原运行失败或停止后，未消费的排队消息会退回客户端而非由服务端重启后自动执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/apps/server/src/services/agentRuntime/StaleOperationReaper.ts#L100-L120",
+          "locator": "apps/server/src/services/agentRuntime/StaleOperationReaper.ts",
+          "lines": "L100-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 Docker Compose 部署",
+          "note": "StaleOperationReaper 仅经 HTTP 定时端点调用，默认无 QStash 调度不会在进程重启后自动恢复运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "虽数据落盘在 Redis AOF，但进程重启后框架不会自动接着执行或重入队列。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo",
+        "structured_handoff"
+      ],
+      "unknown_reason": null,
+      "value_note": "blocking_approval：默认 manual 审批模式下，lobe-skills 的 runCommand/execScript 及 lobe-agent 的 createPlan/createTodos/clearTodos 需人工批准（permission），lobe-agent 与 lobe-user-interaction 的 askUserQuestion 始终停下等待回答（question）。resumable_todo 与 structured_handoff：模型通过 lobe-activator 自行启用 lobe-task 后（总则 R3 第一档），任务运行结束由框架合成固定字段的 Brief（type、priority、title、summary、artifacts、actions）存入 PostgreSQL briefs 表交给人查看（structured_handoff），其中需人决策/处理的 Brief 持久化等待人在 Inbox/Brief 界面选择操作并恢复或解决（resumable_todo）。网页端默认无浏览器系统通知、提示音、标签页注意力标题或跨页主动弹窗，故不记 message_notification。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/types/src/tool/intervention.ts#L130-L148",
+          "locator": "packages/types/src/tool/intervention.ts：UserInterventionConfig",
+          "lines": "L130-L148",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 manual 审批模式",
+          "note": "默认 manual 模式按工具 humanIntervention 策略暂停等待用户批准或回答。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/builtin-tool-user-interaction/src/manifest.ts#L1-L40",
+          "locator": "packages/builtin-tool-user-interaction/src/manifest.ts：askUserQuestion",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认入口",
+          "note": "默认 inbox 注入的 lobe-user-interaction（与 lobe-agent）提供 askUserQuestion，humanIntervention='always'。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/lobehub/lobehub/blob/69f8dcdfae1c59a5ffb703b3a0187223987bcd56/packages/database/src/schemas/task.ts#L294-L330",
+          "locator": "packages/database/src/schemas/task.ts：briefs",
+          "lines": "L294-L330",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "模型自行启用 lobe-task 后",
+          "note": "briefs 表持久保存结构化交接字段（type、priority、title、summary、artifacts、actions、resolvedAction），供用户在界面查看与决策恢复。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 src/ 下 Notification 与 document.title 用法：WorkspaceMentionNotifier 与 useDesktopDocumentTitle 仅限 Electron 桌面端，网页端 InboxButton 仅显示未读数徽标，无主动提醒。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

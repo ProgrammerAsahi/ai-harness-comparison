@@ -1,0 +1,1535 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A08__opencode__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认 CLI 入口运行 TUI，通过 SessionRunnerLLM.drain 循环调用模型并执行工具，直到无需继续或被中断。Code Mode execute 在单次工具调用内跑完并返回结果，不接管后续轮次；/goal 仅在用户显式输入命令后通过 experimental.idle 自动续跑，外层仍为模型循环。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/llm.ts#L215-L223",
+          "locator": "packages/core/src/session/runner/llm.ts: drain",
+          "lines": "L215-L223",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 入口主循环",
+          "note": "while(true) 循环调用 advanceToStep 与 runStep，直到无需继续。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/commands/commands.ts#L49-L595",
+          "locator": "packages/cli/src/commands/commands.ts: Commands",
+          "lines": "L49-L595",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 命令与子命令清单",
+          "note": "默认入口与 run/mini/serve/acp 均共享同一模型循环，其余为管理或诊断命令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/command.ts#L28-L55",
+          "locator": "packages/core/src/plugin/command.ts: Plugin",
+          "lines": "L28-L55",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置斜杠命令",
+          "note": "/init 与 /review 均通过 ctx.session.prompt 注入提示，不切换控制方式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 CLI 命令表（commands.ts：根命令、run、mini、acp、serve、api、auth、mcp、plugin、models、stats、session、service、reload、pair、debug、upgrade、uninstall）及内置斜杠命令（command.ts 的 /init、/review 与 goal.ts 的 /goal），均未引入显式工作流、事件调度或用户逐步驱动。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "默认系统提示未要求先输出计划；todowrite 受实验开关 todo 控制，在正式发行版默认关闭、不注册给模型。可选：配置 experimental.todo: true 或 OPENCODE_FLAGS=todo 可启用 todowrite（结构化任务表）；可选：用户显式切换到内置 plan 主代理可进入只读规划模式（仅可编辑 ~/.opencode/plan/*）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/prompt/system.txt#L1-L15",
+          "locator": "packages/core/src/session/runner/prompt/system.txt",
+          "lines": "L1-L15",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认系统提示",
+          "note": "默认系统提示只提供通用工具与代码库工作规范，未要求先制定计划。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/todo.ts#L52-L59",
+          "locator": "packages/core/src/tool/plugin/todo.ts: TodoTool.Plugin",
+          "lines": "L52-L59",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具注册",
+          "note": "todowrite 仅在 todo 实验开关开启时注册，正式版默认关闭。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/plan.ts#L27-L42",
+          "locator": "packages/core/src/plugin/plan.ts: PlanPlugin.Plugin",
+          "lines": "L27-L42",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置模式列表",
+          "note": "plan 为独立主代理（mode: primary），默认主代理为 build，需用户手动切换。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已查验默认系统提示（system.txt）、内置工具注册（internal.ts、todo.ts）及内置代理/模式列表（agent.ts、plan.ts）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型不再发起非托管工具调用时结束当前回合；用户可随时中断会话执行。未计入 budget（默认代理 build/general/explore 未设 steps 上限，单次输出截断续写与失败只计 F12）与 verification_condition（experimental.idle 仅由 /goal 插件监听，属于可选命令路径）。可选：/goal 模式下默认最多续跑 50 轮（MAX_ROUNDS=50）并由评审模型判定完成。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/step.ts#L303-L305",
+          "locator": "packages/core/src/session/runner/step.ts: SessionStep.attempt",
+          "lines": "L303-L305",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环结束判定",
+          "note": "无待继续的工具调用时返回 Outcome.Completed({ needsContinuation: false }) 结束回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/publish-llm-event.ts#L592-L601",
+          "locator": "packages/core/src/session/runner/publish-llm-event.ts: record",
+          "lines": "L592-L601",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环结束判定",
+          "note": "needsContinuation 仅在存在非提供方托管工具调用或已结算工具时为 true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/session.ts#L328-L331",
+          "locator": "packages/core/src/session/session.ts: interrupt",
+          "lines": "L328-L331",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "用户中断",
+          "note": "Session.interrupt 调用 execution.interrupt 中止当前执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：ModelRetry 对限流、超时、网络不可达与中断流自动退避重试，上下文超长失败时自动压缩后重试；model_self_repair：工具执行错误与输入校验错误作为工具失败结果交回模型改写重试；framework_input_repair：ToolInputRepairPlugin 在 execute.before 自动解析字符串化 JSON、转换数字/布尔类型、清理空占位符并把 bash 别名映射为 shell。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/model-retry.ts#L25-L89",
+          "locator": "packages/core/src/model-retry.ts: policy",
+          "lines": "L25-L89",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型调用重试",
+          "note": "对可重试错误按指数退避与抖动自动重试（常规最多 10 次，超时最多 3 次，不可达窗口 1 小时）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/step.ts#L135-L177",
+          "locator": "packages/core/src/session/runner/step.ts: SessionStep.attempt",
+          "lines": "L135-L177",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具错误回传与溢出压缩重试",
+          "note": "Tool.Error 经 publisher.failTool 回传模型；上下文溢出时调用 recoverOverflow 压缩后重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/tool-input-repair.ts#L24-L72",
+          "locator": "packages/core/src/plugin/tool-input-repair.ts: ToolInputRepairPlugin.Plugin",
+          "lines": "L24-L72",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "框架输入修正",
+          "note": "默认加载的插件在 execute.before 修正工具别名（bash->shell）与参数 JSON/类型格式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "默认 CLI 入口通过 ServerConnection.resolve 连接或拉起本机后台服务（opencode serve --service），界面退出后后台服务继续存活。可选：--standalone 参数启动随 CLI 结束的私有服务进程。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/commands/handlers/default.ts#L35-L52",
+          "locator": "packages/cli/src/commands/handlers/default.ts",
+          "lines": "L35-L52",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 入口",
+          "note": "默认调用 ServerConnection.resolve 连接托管后台服务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/services/server-connection.ts#L55-L65",
+          "locator": "packages/cli/src/services/server-connection.ts: resolve",
+          "lines": "L55-L65",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "服务发现与拉起",
+          "note": "未指定 --standalone 或 --server 时发现或拉起独立于 CLI 存活的后台 HTTP 服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "文件读写（read/write/edit/patch）、网络请求（webfetch/websearch）与 Code Mode execute 在执行核心进程内运行；shell 命令与基于 ripgrep 的 grep/glob 通过 spawner 派生子进程执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/read.ts#L136-L147",
+          "locator": "packages/core/src/tool/plugin/read.ts",
+          "lines": "L136-L147",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件工具执行位置",
+          "note": "read 工具在核心进程内直接通过 FileSystem 服务读取文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/shell.ts#L344-L347",
+          "locator": "packages/core/src/shell.ts",
+          "lines": "L344-L347",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "shell 工具执行位置",
+          "note": "shell 工具通过 environment.spawner.spawn(ChildProcess.make(...)) 派生子进程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/ripgrep.ts#L120-L123",
+          "locator": "packages/core/src/ripgrep.ts",
+          "lines": "L120-L123",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "grep/glob 执行位置",
+          "note": "ripgrep 服务通过 ChildProcess.make 派生 rg 子进程执行检索。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "执行核心（server/core 进程）持有并读写本地 SQLite 数据库中的会话消息与运行状态，TUI 前端通过 HTTP/SSE 与其同步。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/database/database.ts#L14-L54",
+          "locator": "packages/core/src/database/database.ts: Service",
+          "lines": "L14-L54",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "核心存储",
+          "note": "core 使用 SQLite（EffectDrizzleSqlite）作为会话持久化存储。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/server-process.ts#L114-L116",
+          "locator": "packages/cli/src/server-process.ts: processEffect",
+          "lines": "L114-L116",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "核心服务数据库配置",
+          "note": "后台服务端启动时直接挂载本地 SQLite 数据库路径。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "不同会话通过分配唯一的 SessionSchema.ID 在同一 SQLite 数据库中按 session_id 隔离历史与运行状态，默认共用同一工作目录与后台服务进程。可选：opencode run --worktree 或 opencode.worktree_create 工具可按需创建独立 Git 工作树。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/session.ts#L155-L165",
+          "locator": "packages/core/src/session/session.ts: prompt",
+          "lines": "L155-L165",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话隔离",
+          "note": "会话消息与运行队列按 sessionID 逻辑标识区分存放。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/commands/commands.ts#L422-L425",
+          "locator": "packages/cli/src/commands/commands.ts: run --worktree",
+          "lines": "L422-L425",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作目录隔离（可选）",
+          "note": "--worktree 为 run 子命令的可选参数，默认会话不创建独立工作树。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行核心内置 AI SDK 与原生协议适配器层，将统一的 LLMRequest 转换为 Anthropic、OpenAI、Google、Bedrock 等多种不同厂商接口协议（钉住环境下使用 opencode 提供方的免费模型接口）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/aisdk-native.ts#L55-L75",
+          "locator": "packages/core/src/aisdk-native.ts: PACKAGES",
+          "lines": "L55-L75",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "协议适配层",
+          "note": "核心内映射并支持 @ai-sdk/anthropic、@ai-sdk/amazon-bedrock、@ai-sdk/azure、@ai-sdk/alibaba 等多种协议。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/provider.ts#L33-L64",
+          "locator": "packages/core/src/plugin/provider.ts: ProviderPlugins",
+          "lines": "L33-L64",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置提供方插件",
+          "note": "内置 30 个模型提供方插件随核心默认加载。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：通过模型接口原生 tools 字段传入结构化定义并接收 tool-call 事件；protocol_translation：ConfigMcpPlugin 默认开放，只需在配置中添加 MCP 服务即可把外部 MCP 工具转成模型可调工具；script_dispatch：默认启用 Code Mode execute 工具，模型可编写 JavaScript 调用 catalog 中的宿主工具。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/step.ts#L128-L141",
+          "locator": "packages/core/src/session/runner/step.ts: SessionStep.attempt",
+          "lines": "L128-L141",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "原生结构化调用",
+          "note": "从模型流接收原生 tool-call 事件并派发本地工具执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/config/plugin/mcp.ts#L10-L56",
+          "locator": "packages/core/src/config/plugin/mcp.ts: ConfigMcpPlugin.Plugin",
+          "lines": "L10-L56",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "MCP 协议转换",
+          "note": "默认加载配置中的 mcp.servers 并注册为可调用工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool.ts#L263-L282",
+          "locator": "packages/core/src/tool.ts: snapshot",
+          "lines": "L263-L282",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Code Mode 脚本分派",
+          "note": "默认规则下 codeModeEnabled 为 true，向模型注册 execute 工具执行脚本内工具调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主代理 build 与内置子代理 general、explore 默认未设独立型号，子代理默认继承父会话型号；但默认注册的 subagent 工具允许主模型通过 model 参数（providerID/modelID#variant）为子代理指定型号或推理强度，且未登录免费目录下仍有多个免费型号（PREFERRED_FREE 列 4 个，以服务端目录为准）。辅助调用：标题生成（SessionContext.selectTitle）优先取同提供方的 model.small 或更低推理变体（per_role，依赖服务端免费目录是否含对应小型号/变体）；压缩（compaction）默认沿用主型号；生成类工具 image_generate 仅在目录含图像模型时注册。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L37-L40",
+          "locator": "packages/core/src/tool/plugin/subagent.ts: Input.model",
+          "lines": "L37-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理型号参数",
+          "note": "subagent 工具提供可选 model 参数允许模型指定 providerID/modelID#variant。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/model.ts#L327-L341",
+          "locator": "packages/core/src/model.ts: PREFERRED_FREE",
+          "lines": "L327-L341",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "未登录免费型号目录",
+          "note": "未登录时启用免费 OpenCode 型号列表（含多个首选免费型号），主模型可从中挑选。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/context.ts#L99-L115",
+          "locator": "packages/core/src/session/context.ts: selectTitle",
+          "lines": "L99-L115",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "标题生成辅助调用",
+          "note": "标题生成优先选择同提供方 model.small 或降低推理变体。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：标题生成（per_role：selectTitle 取 model.small 或 lowerVariant，若服务端免费目录中无匹配 small 族或更低变体则回落主型号）、上下文压缩（使用主型号：compaction.ts L283-292）、动作审核分类（无）、联网搜索与网页抓取（无本地模型调用，直接请求外部接口）、媒体理解（无，直接交主模型）、生成类工具（image_generate 仅在目录存在图像模型时注册，未登录免费目录是否包含图像模型快照不可见）。因可用型号列表与 small 匹配依赖服务端目录，confidence 取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "SessionModelRequest.outputLimit 默认给每次请求设置输出上限（按目录 limit.output 或默认 32,000，最高 256,000，并受剩余上下文窗口约束），触发 length 截断后最多自动续写 2 次，第 3 次仍截断则以 output-limit 错误停止。build/general/explore 默认不设 steps 上限；UsageLimits 仅在登录 OpenCode Console 时查询工作区额度，未登录默认不生效。可选：可在配置中为代理设置 steps；/goal 模式默认上限 MAX_ROUNDS=50。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/model-request.ts#L53-L103",
+          "locator": "packages/core/src/session/model-request.ts: outputLimit",
+          "lines": "L53-L103",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "单次输出上限",
+          "note": "默认计算每次请求的输出 Token 上限（回落 32,000，上限 256,000，最低 1,024）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/llm.ts#L348-L378",
+          "locator": "packages/core/src/session/runner/llm.ts: OutputLimit",
+          "lines": "L348-L378",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "输出截断续写与截止",
+          "note": "遇到 stop reason length 时注入续写提示，连续 3 次仍截断则报错停止。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每步主请求调用 SessionContext.load -> SessionHistory.entriesForRunner 从 SQLite session_message 表按最新已完成的 compaction 边界定位起点（latestCompaction，若遇到不兼容当前模型的原生压缩边界则退回更早边界），再经 toLLMMessages 按消息顺序一对一转为请求消息列表（compaction 边界行转为 <conversation-checkpoint> 摘要用户消息）。仅在跨模型切出不兼容的原生压缩边界时，该边界之前的 system 指令增量条目会被跳过；默认单一模型路径下控制条目只用来定位起点并一对一转换。layers 只有 sequential_messages 一层，因为每步都从存储现读现转、不跨轮保留。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/llm.ts#L243-L275",
+          "locator": "packages/core/src/session/runner/llm.ts: runStep",
+          "lines": "L243-L275",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 主执行循环",
+          "note": "每步先调用 context.load 加载历史消息，再调用 SessionModelRequest.baseTranscript 与 context.request.primary 构造请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/history.ts#L182-L223",
+          "locator": "packages/core/src/session/history.ts: messageEntries",
+          "lines": "L182-L223",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认历史读取",
+          "note": "按 latestCompaction 定位起始 seq 读取 session_message，遇到不可重放的原生压缩边界时退回更早边界。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/to-llm-message.ts#L273-L300",
+          "locator": "packages/core/src/session/runner/to-llm-message.ts: toLLMMessage / toLLMMessages",
+          "lines": "L273-L300",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "请求消息转换",
+          "note": "将每条会话消息及已完成的 compaction 记录一对一转换为请求消息数组。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认启用两类缩减：（1）truncation：ToolOutput.truncate 对超过 2000 行或 50 KiB 的工具输出截断，完整内容写入 tool-output 目录并保留文件路径提示；read 工具对大文件按页截断；SessionModelRequest.boundImages 在请求图片总字节数超过 25 MiB 时丢弃最旧图片至 15 MiB 以下并替换为 IMAGE_REMOVED 占位文本。（2）summarization：自动压缩默认开启（compaction.auto=true，默认保留约 15000 tokens 最近对话），在接近上下文上限或上下文溢出时调用模型生成结构化摘要替换较早历史。未见工具结果按条替换或按相关性分段挑选。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool-output.ts#L13-L92",
+          "locator": "packages/core/src/tool-output.ts: ToolOutput.truncate",
+          "lines": "L13-L92",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "所有工具输出默认管道",
+          "note": "超过 2000 行或 50 KiB 的工具输出默认截断，完整内容落盘并在输出末尾附加文件路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/model-request.ts#L213-L239",
+          "locator": "packages/core/src/session/model-request.ts: boundImages",
+          "lines": "L213-L239",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主请求图片裁剪",
+          "note": "请求中图片总字节数超过 25 MiB 时按顺序丢弃最旧图片并替换为 IMAGE_REMOVED。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/compaction.mdx#L7-L28",
+          "locator": "services/site/src/docs/content/compaction.mdx: How it works / Start",
+          "lines": "L7-L28",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认自动摘要压缩",
+          "note": "说明自动摘要压缩默认开启（auto: true，keep.tokens: 15000），接近上下文上限时用摘要替换旧对话。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认提供 user_specified（TUI 支持 @ 路径提及与文件附件，附入用户消息）与 keyword（内置注册 grep 与 glob 工具进行正则与路径模式搜索）。未内置语义向量检索或代码结构索引工具。模型亦可通过 shell 运行命令行搜索程序，以及使用 websearch/webfetch 与按需读取的技能目录，均按 F15 范围规则不计入取值。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/tui/src/prompt/attachment.ts#L36-L54",
+          "locator": "packages/tui/src/prompt/attachment.ts: deduplicatePromptImages / preserveMentionlessPromptAttachments",
+          "lines": "L36-L54",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI TUI 输入提及与附件",
+          "note": "TUI 输入支持 @ 提及文件及文件附件，经提示构造流程进入会话消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/internal.ts#L266-L267",
+          "locator": "packages/core/src/plugin/internal.ts: pre",
+          "lines": "L266-L267",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具",
+          "note": "GlobTool 与 GrepTool 默认编入核心插件列表并注册给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/grep.ts#L14-L36",
+          "locator": "packages/core/src/tool/plugin/grep.ts: Input",
+          "lines": "L14-L36",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "grep 工具",
+          "note": "内置 grep 工具支持按字面文本或正则表达式匹配文件内容。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次新会话默认从全局配置目录（~/.config/opencode/AGENTS.md）和工作区路径层级自动发现并载入用户维护的 AGENTS.md 说明文件。未提供内置跨会话自动摘要记忆、结构化记忆条目或记忆检索库。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/instructions.mdx#L12-L44",
+          "locator": "services/site/src/docs/content/instructions.mdx: Scope / Discovery",
+          "lines": "L12-L44",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "新会话默认指令加载",
+          "note": "说明新会话默认按全局到项目根目录的顺序自动加载 AGENTS.md，并在读取子目录时按需发现下级 AGENTS.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/instruction-discovery.ts#L10-L45",
+          "locator": "packages/core/src/instruction-discovery.ts: InstructionDiscovery",
+          "lines": "L10-L45",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "指令文件发现服务",
+          "note": "InstructionDiscovery 服务在会话上下文构造时加载全局与项目说明文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）event_log：会话持久化在 SQLite（session_v2、session_message、session_part 表），其中 session_message 除普通消息外还保存独立条目类型 compaction（压缩边界与摘要），回放时据它决定读取起点并用它取代早先内容，按 F17 范围规则记 event_log。（2）state_snapshot：每步模型调用前后由 Snapshot.capture 拍摄 Git 树对象快照，用于 /undo、/redo 与回退恢复工作区文件。（3）external_reference：超限工具输出（超过 2000 行或 50 KiB）另存为 tool-output 目录下的独立文件（默认保留 7 天），消息记录中仅保存截断前缀和文件路径；媒体附件亦存为独立 blob 并以 media: 引用关联。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/sql.ts#L28-L90",
+          "locator": "packages/core/src/session/sql.ts: SessionTable / SessionMessageTable",
+          "lines": "L28-L90",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认会话持久化存储",
+          "note": "会话元数据、消息行（含 compaction 控制条目）及分片持久保存在 SQLite 表中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/runner/step.ts#L76",
+          "locator": "packages/core/src/session/runner/step.ts: attempt",
+          "lines": "L76",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "每步快照捕获",
+          "note": "每步模型请求并发执行 snapshots.capture() 记录工作区内容寻址树快照，供回退恢复读取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool-output.ts#L13-L92",
+          "locator": "packages/core/src/tool-output.ts: ToolOutput.truncate",
+          "lines": "L13-L92",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "超限工具输出外部落盘",
+          "note": "超限工具输出写入 tool-output/tool_<id> 持久文件（保留 7 天），消息记录仅保留路径引用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "CLI 通过 --continue / -c 或 --session / -s 恢复会话，从 SQLite 读回历史消息重建上下文后等待用户输入或继续运行；后台服务重启时 SessionRestart.resumeSuspendedSessions 对中断回合写入“Continuing after restart”合成提示并重新发起模型调用，运行中被打断的 shell/工具调用会被标记为已取消，交由模型重新决定后续动作，而非不经模型直接续跑断点。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/commands/commands.ts#L56-L65",
+          "locator": "packages/cli/src/commands/commands.ts: Root",
+          "lines": "L56-L65",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 会话恢复参数",
+          "note": "提供 --continue (-c) 与 --session (-s) 参数恢复已有会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/execution/restart.ts#L93-L125",
+          "locator": "packages/core/src/session/execution/restart.ts: prepareResume / restartMessage",
+          "lines": "L93-L125",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "服务重启恢复路径",
+          "note": "中断的后台命令标记为 cancelled，并注入合成恢复提示后重建对话继续执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时自动带回：（1）conversation：从 SQLite 读回最近压缩边界之后的全部对话消息及摘要；（2）tool_results：已完成工具调用的输入与输出结果保存在 session_part 中并随历史重建进上下文；（3）subagent_links：父会话可通过 subagent 工具传入原 child sessionID 带着原上下文继续子代理，且服务重启时 SessionRestart.recoverSubagent 会恢复未完成子代理或将已完成子代理结果送回父会话。关于 task_plan：todowrite 默认关闭，/goal 虽持久化但服务重启后因 boot 变化会自动暂停（需用户手动 /goal resume），不自动继续驱动代理，故不计。工作区文件不会在恢复时自动还原。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/history.ts#L95-L123",
+          "locator": "packages/core/src/session/history.ts: withParts",
+          "lines": "L95-L123",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复时工具结果与对话加载",
+          "note": "从 session_part 表加载工具调用与结果并拼回助手消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L152-L196",
+          "locator": "packages/core/src/tool/plugin/subagent.ts",
+          "lines": "L152-L196",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理会话续接",
+          "note": "subagent 工具支持传入已有 child sessionID，带着原历史上下文继续向同一子代理发送指令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/execution/restart.ts#L164-L213",
+          "locator": "packages/core/src/session/execution/restart.ts: recoverSubagent",
+          "lines": "L164-L213",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "重启后子代理结果投递",
+          "note": "进程重启后恢复运行中的子代理并将结果投递回父会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/goal.ts#L299-L331",
+          "locator": "packages/core/src/plugin/goal.ts",
+          "lines": "L299-L331",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "/goal 重启行为",
+          "note": "进程重启后 boot ID 变化，活跃的 /goal 会自动转为 paused 状态而非继续驱动。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）session_branch：TUI 提供 /fork（session.fork）及 --fork 参数，可从当前或任意历史消息分叉出新会话，原会话保留在会话列表中可随时切回。（2）workspace_snapshot：每步模型调用前拍摄 Git 树快照，/undo（SessionRevert.stage）可同时回退对话并按快照恢复受影响的工作区文件，/redo（SessionRevert.clear）可取消暂存的回退。无内置外部副作用补偿步骤；SessionRestart 注释明确说明恢复为 at-least-once，无持久化幂等去重键来跳过已执行调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/tui/src/routes/session/dialog-fork.tsx#L21-L44",
+          "locator": "packages/tui/src/routes/session/dialog-fork.tsx: fork",
+          "lines": "L21-L44",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI TUI 会话分叉",
+          "note": "从当前或指定消息调用 client.api.session.fork 分叉出独立新会话并保留原会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/snapshots.mdx#L8-L35",
+          "locator": "services/site/src/docs/content/snapshots.mdx: Workflow",
+          "lines": "L8-L35",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作区快照回退",
+          "note": "说明 /undo 暂存回滚并恢复工作区文件，/redo 取消回滚。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/revert.ts#L19-L51",
+          "locator": "packages/core/src/session/revert.ts: SessionRevert.stage",
+          "lines": "L19-L51",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作区快照恢复实现",
+          "note": "依据会话记录的 snapshot.restore 将工作区文件恢复到指定消息点。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "permissions 规则数组支持 {action, resource, effect}（allow/deny/ask，通配符最后匹配生效）：action 可按工具/动作类别区分（tool_category）；action=\"shell\" 按命令文本模式匹配（command_rule）；action=\"read\"/\"edit\"/\"external_directory\" 按路径或目录模式匹配（file_path）；action=\"webfetch\" 按目标 URL 模式匹配（network_target，仅限该工具，不管命令联网）。默认主代理 build 继承基础规则 \"*\" allow（仅读取 *.env / *.env.* 为 ask，*.env.example 允许），故工作区编辑、运行命令、工作区外写入及命令联网默认均为 allow。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/permissions.mdx#L31-L125",
+          "locator": "services/site/src/docs/content/permissions.mdx: Rules / Actions",
+          "lines": "L31-L125",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "权限规则格式与动作表",
+          "note": "记录 action/resource/effect 规则结构及 read、edit、shell、webfetch、external_directory 等资源匹配维度。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/schema/src/agent.ts#L39-L52",
+          "locator": "packages/schema/src/agent.ts: Agent.Info.default",
+          "lines": "L39-L52",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限规则",
+          "note": "默认基础规则为 \"*\" allow，仅 *.env / *.env.* 读取为 ask。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/file-access.ts#L120-L136",
+          "locator": "packages/core/src/file-access.ts",
+          "lines": "L120-L136",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作区外路径默认效果",
+          "note": "external_directory 走标准权限评估，在 build 的 \"*\" allow 下默认放行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下绝大多数工具为 allow，但读取 *.env / *.env.*（*.env.example 除外）命中 ask 规则，在调用执行前通过 Permission.assert 暂停并向用户请求审批，一次批准放行该次调用（ui_layers 与 value 均为 tool_call，approver 为 user）。此外，首次调用 websearch 且未设默认提供方时会弹窗询问用户是否允许搜索；Code Mode execute 内层工具调用亦经 Permission.assert 走调用层审批。若选“本会话允许”会写入会话/项目规则。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/schema/src/agent.ts#L46-L51",
+          "locator": "packages/schema/src/agent.ts: Agent.Info.default",
+          "lines": "L46-L51",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 ask 规则",
+          "note": "默认规则中 read *.env 与 *.env.* 的 effect 为 ask。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/read.ts#L64-L72",
+          "locator": "packages/core/src/tool/plugin/read.ts",
+          "lines": "L64-L72",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "调用层权限拦截",
+          "note": "read 工具在读取文件前调用 permission.assert 并在命中 ask 时等待用户批准。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/websearch.ts#L64-L96",
+          "locator": "packages/core/src/tool/plugin/websearch.ts",
+          "lines": "L64-L96",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "websearch 首次调用询问",
+          "note": "未设默认提供方时，首次调用 websearch 弹表单询问用户是否允许搜索。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "runtime_sandbox"
+      ],
+      "facets": {
+        "prompt_only": "present"
+      },
+      "unknown_reason": null,
+      "value_note": "（1）application_check：Permission.assert / evaluate 在工具执行前按规则集拦截（如默认拦截 *.env 读取、plan 禁止 edit、explore 禁止 edit/subagent 等）。（2）runtime_sandbox：默认注册的 Code Mode execute 工具在正式版使用 legacy 受限 AST 解释器执行模型脚本，脚本无直接文件、进程或网络能力，只能经登记的宿主工具和受 webfetch 规则约束的 fetch 与外界交互（仅约束脚本本身，不管普通 shell 工具）。未启用操作系统隔离或容器策略。prompt_only 为 present（部分兜底）：内置 plan 主代理声明为只读并靠提示禁止修改文件或派子代理，但代码仅对 edit 设 deny、未拦截 shell 与 subagent；内置 explore 子代理同样放开 shell。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/permission.ts#L94-L104",
+          "locator": "packages/core/src/permission.ts: Permission.evaluate",
+          "lines": "L94-L104",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "应用层权限检查",
+          "note": "工具调用执行前由应用层权限引擎按规则评估放行、询问或拒绝。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/codemode/tool.ts#L123",
+          "locator": "packages/core/src/codemode/tool.ts",
+          "lines": "L123",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Code Mode 运行时沙箱",
+          "note": "默认使用 legacy 受限 AST 解释器运行 Code Mode 脚本，仅暴露宿主工具与受控 fetch。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/plan.ts#L14-L41",
+          "locator": "packages/core/src/plugin/plan.ts",
+          "lines": "L14-L41",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "plan 模式只读限制部分兜底",
+          "note": "plan 代理声明为只读并提示不改文件或不让子代理改文件，但代码仅 deny edit，未限制 shell 与 subagent。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单：（1）默认模式 build：仅 *.env 读取受规则检查；（2）可切换内置模式 plan：声明只读但仅 deny edit，shell 与 subagent 仍放行，部分靠提示；（3）默认内置子代理：general 代码禁止 question/subagent；explore 放开 shell；（4）限制设置：permissions 规则均有代码检查。因 plan 与 explore 存在部分兜底，记 present。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "无独立审计账本，持久化记录为 SQLite 中的 session_message 与 session_part 表。其中：user 消息及助手推理/文本与工具调用按顺序及 parentID 关联（intent）；AssistantTool 在 session_part 中按调用 id 保存工具名与完整参数 input（actual_operation），并在同一 id 下保存执行结果 content、状态与错误（result）。被拒绝的调用仅存错误文本，不持久区分人工批准与规则自动放行，不计 approval；默认本地未登录配置下不记录多账户身份，不计 identity。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/schema/src/session-message.ts#L171-L183",
+          "locator": "packages/schema/src/session-message.ts: AssistantTool",
+          "lines": "L171-L183",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "持久化的工具调用记录结构",
+          "note": "AssistantTool 按调用 id 持久记录工具名 name、输入与结果 state 及时间戳，无审批方式或账户身份字段。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/sql.ts#L86-L115",
+          "locator": "packages/core/src/session/sql.ts: SessionMessageTable",
+          "lines": "L86-L115",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话消息与分片表",
+          "note": "session_message 与 session_part 按 seq 顺序持久化用户请求、助手推理与工具调用/结果。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认主代理 build 可调用默认注册的 subagent 工具派生子代理（内置 general 与 explore，各自独立子会话并可多步调用工具）；用户也可通过自定义命令设置 subagent: true 或指定 mode: subagent 的代理直接派生后台子会话。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L64-L115",
+          "locator": "packages/core/src/tool/plugin/subagent.ts: SubagentTool.Plugin",
+          "lines": "L64-L115",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "内置 subagent 工具插件默认注册，通过 sessions.create 创建带 parentID 的子会话并运行子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/agent.ts#L52-L94",
+          "locator": "packages/core/src/plugin/agent.ts: AgentPlugin",
+          "lines": "L52-L94",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "内置主代理 build 及两个内置子代理 general、explore（mode: subagent）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "user",
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "main_agent：主代理调用默认注册的 subagent 工具创建子会话。user：用户在命令文件或配置的 commands 中设置 subagent: true（或指定 mode: subagent 的代理），执行斜杠命令时由框架直接创建后台子会话，不经主代理模型决定。TUI 代理选择器过滤 mode === \"subagent\"，不直接供用户手动切换进入；/goal 仅向当前会话注入续跑消息，不创建子代理；schedules 与 console_watches 实验开关在正式发行版默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L185-L219",
+          "locator": "packages/core/src/tool/plugin/subagent.ts: SubagentTool.Plugin execute",
+          "lines": "L185-L219",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "主代理模型调用 subagent 工具创建并启动子会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/config/plugin/command.ts#L74-L98",
+          "locator": "packages/core/src/config/plugin/command.ts: ConfigCommandPlugin",
+          "lines": "L74-L98",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "用户自定义命令",
+          "note": "命令设置 subagent: true 或指向 mode: subagent 的代理时，由命令插件直接创建子会话并交 SubagentJob 后台运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "independent_context：新建子代理使用独立子会话与全新上下文，只带入系统提示与任务说明（start_context 为 task_brief）。messages：父代理可将已有子代理的 sessionID 传回 subagent 工具，向运行中或已完成的子代理续发消息。shared_files：子会话在同一项目工作目录中运行并直接读写同一工作区文件。权限不从父代理继承，子代理按各自代理规则（含基础默认规则）判定；todowrite 与 artifacts 默认关闭，GoalPlugin 存储按 sessionID 隔离，无多代理共享结构化状态。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L55-L62",
+          "locator": "packages/core/src/tool/plugin/subagent.ts: description",
+          "lines": "L55-L62",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "新子会话从全新上下文启动，并返回 sessionID 供后续传回继续同一子代理对话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L153-L219",
+          "locator": "packages/core/src/tool/plugin/subagent.ts: execute",
+          "lines": "L153-L219",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "传入已有子会话 sessionID 时直接向该子会话发送后续提示；新子会话以提示前缀与输入任务说明启动。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/agents.mdx#L118-L119",
+          "locator": "services/site/src/docs/content/agents.mdx: Modes 小节",
+          "lines": "L118-L119",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "子代理以全新上下文运行，使用自身配置的权限而非继承父代理权限。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认委派路径为前台同步等待（jobs.block），子代理完成后把最终文本作为工具结果返回；模型也可传 background=true（或用户触发后台化）转为异步等待，完成后由 SubagentCompletion.deliver 向父会话投递合成通知消息。默认前台路径上，父会话被中断时 jobs.block 的 Effect.onInterrupt 连带调用 sessions.interrupt(child.id) 与 jobs.cancel(child.id)；Session.remove 也会递归删除子会话（Session.archive 不中断任何运行）。默认 experimental.subagent_depth 为 1，代理树最多一层，cancel_depth 记 direct_children；若以 background=true 派生，打断父回合不会连带取消后台子代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L229-L256",
+          "locator": "packages/core/src/tool/plugin/subagent.ts: execute",
+          "lines": "L229-L256",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "默认调用 jobs.block 同步等待并在 Effect.onInterrupt 中连带中断和取消子代理；background=true 时立即返回并在完成时通知。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/subagent.ts#L135-L139",
+          "locator": "packages/core/src/tool/plugin/subagent.ts: execute",
+          "lines": "L135-L139",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "默认 subagent_depth 上限为 1，子代理不能再派孙代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session.ts#L391-L402",
+          "locator": "packages/core/src/session.ts: remove",
+          "lines": "L391-L402",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "删除父会话时中断运行、取消任务并递归删除所有子会话。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "三种取消方式按默认前台委派路径判：1) 打断当前回合（Session.interrupt）通过 jobs.block 的 onInterrupt 连带取消子代理；2) 取消等待中的调用没有独立入口（ctrl+b 是转后台而非取消）；3) 取消父运行（Session.remove）递归移除子会话。因此默认路径记 all_ways。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "all_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code：核心内置工具（read、edit、write、patch、shell、glob、grep、webfetch、websearch、question、skill、subagent 等）编入核心默认加载。plugin_api：支持在 .opencode/plugins/、~/.config/opencode/plugins/ 或 opencode.json(c) 的 plugins 中添加插件注册新工具；核心内部插件（含内置工具）虽走插件接口但编入核心，不计入 plugin_api 的 in_use_by_default；独立包 @opencode/plugin-browser 默认注册但依赖桌面端宿主，纯 CLI 下不可用，按总则 R2 不计入 in_use_by_default。external_protocol_service：支持在配置或通过 opencode mcp add 添加 MCP 服务器。@opencode/sdk 通过插件接口自定义工具，不单独按会话声明 embedder_declared 工具。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/plugin/internal.ts#L244-L305",
+          "locator": "packages/core/src/plugin/internal.ts: pre/post",
+          "lines": "L244-L305",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "核心内置工具与插件",
+          "note": "内置工具编入 core 的 pre 列表默认加载；@opencode/plugin-browser 在 post 列表。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/plugins.mdx#L45-L66",
+          "locator": "services/site/src/docs/content/plugins.mdx: Discover 小节",
+          "lines": "L45-L66",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件扩展面",
+          "note": "自动发现 .opencode/plugins/ 与 ~/.config/opencode/plugins/ 或配置 plugins 数组加载插件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/tools.mdx#L295-L302",
+          "locator": "services/site/src/docs/content/tools.mdx: Extensions 小节",
+          "lines": "L295-L302",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "MCP 扩展面",
+          "note": "MCP 服务器向模型提供外部工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "project_rules：自动加载全局及项目各级 AGENTS.md（与 instructions 配置）。skill_directory：扫描 .opencode/skills、~/.config/opencode/skills 及 .claude/skills、.agents/skills，由模型按需通过 skill 工具加载（也可通过 /<skill> 调用）。role_template：从 .opencode/agents/<name>.md、~/.config/opencode/agents/ 及配置 agents 节加载可复用代理定义。prompt_template：从 .opencode/commands/<name>.md、~/.config/opencode/commands/ 及配置 commands 节加载斜杠命令模板，展开为一条用户提示；其中支持 !`shell command` 嵌入块在提交前由框架直接用 shell 执行并插入输出，故 prompt_template 计入 executable_items。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/instructions.mdx#L17-L40",
+          "locator": "services/site/src/docs/content/instructions.mdx: Scope 小节",
+          "lines": "L17-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "指令文件装载",
+          "note": "自动加载全局与工作区层级的 AGENTS.md。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/skills.mdx#L39-L51",
+          "locator": "services/site/src/docs/content/skills.mdx: Discovery 小节",
+          "lines": "L39-L51",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "技能目录装载",
+          "note": "自动扫描全局与项目 .opencode/skills、.claude/skills、.agents/skills。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/agents.mdx#L32-L46",
+          "locator": "services/site/src/docs/content/agents.mdx: Locations 小节",
+          "lines": "L32-L46",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "角色模板装载",
+          "note": "从全局与项目 .opencode/agents/ 发现可复用代理角色。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/commands.mdx#L141-L165",
+          "locator": "services/site/src/docs/content/commands.mdx: Shell 小节",
+          "lines": "L141-L165",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "命令模板装载与执行",
+          "note": "命令模板支持 !`...` 在提交前由框架运行 shell 并插入输出。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": [
+          "prompt_template"
+        ]
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "插件 API 开放可干预钩子：input（session.hook(\"prompt\")）、model_call（context/model.request/http.request/http.response/retry）、tool_before_after（tool.hook execute.before/execute.after、permission.hook evaluate、shell.hook create.before）、end（session.hook(\"experimental.idle\")，见插件 README，可注入 synthetic 继续运行；事件流另有 session.execution.succeeded 等）、context_compaction（session.hook(\"compaction\")，可设 result 跳过模型请求）。session_start 仅通过 ctx.event.subscribe 订阅 session.created 事件，属于 observe_only。未见专门的会话保存/快照事件点。核心内置插件（如 GoalPlugin、SubagentTool）虽内部调用钩子，但编入 core 而非独立扩展包，按总则 R2 不计入 in_use_by_default。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/build/plugins/server.mdx#L1365-L1624",
+          "locator": "services/site/src/docs/content/build/plugins/server.mdx: Hooks › Sessions",
+          "lines": "L1365-L1624",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件钩子接口",
+          "note": "文档化 prompt、context、compaction、model.request、http.request/response、retry 等会话钩子。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/build/plugins/server.mdx#L1707-L1805",
+          "locator": "services/site/src/docs/content/build/plugins/server.mdx: Permissions / Shell / Tools hooks",
+          "lines": "L1707-L1805",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件钩子接口",
+          "note": "文档化 permission.evaluate、shell.create.before、tool.execute.before/after 钩子。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/plugin/src/README.md#L126-L140",
+          "locator": "packages/plugin/src/README.md",
+          "lines": "L126-L140",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件钩子接口",
+          "note": "文档化 experimental.idle 钩子，允许在会话准备空闲时注入输入继续执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/build/plugins/server.mdx#L1319-L1346",
+          "locator": "services/site/src/docs/content/build/plugins/server.mdx: Events",
+          "lines": "L1319-L1346",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "事件订阅接口",
+          "note": "ctx.event.subscribe 可订阅公开事件流（含 session.created）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 7 个阶段：input/model_call/tool_before_after/end/context_compaction 均有可干预钩子；session_start 仅通过公开事件流 session.created 观察（observe_only）；save 无对应写入事件或钩子。默认开放的本地插件目录无需改设置即可挂载，故上述 6 项均在 via_default_entry。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "public_protocol",
+        "cli_subprocess",
+        "library",
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "public_protocol：opencode acp 子命令通过 stdin/stdout 运行 ACP 服务端。cli_subprocess：opencode run 子命令提供非交互模式及 --format json 结构化输出。library：另装官方包 @opencode/sdk（OpenCode.create()）可在调用方进程内直接托管并运行核心服务与会话循环。service_api：opencode serve / opencode service 提供有文档的 HTTP API 与 SSE 事件流（可用 @opencode/client 连接）。默认 CLI 虽自动拉起后台服务，但该服务默认启用随机生成的密码保护且文档未提供免密或供外部程序直接使用的固定凭据（需经 opencode pair、opencode service get/set password 等另取或设置），按总则 R5 不计入 via_default_entry。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/cli/acp.mdx#L6-L18",
+          "locator": "services/site/src/docs/content/cli/acp.mdx",
+          "lines": "L6-L18",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版全部入口",
+          "note": "opencode acp 作为 Agent Client Protocol 服务端运行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/cli/commands.mdx#L8-L52",
+          "locator": "services/site/src/docs/content/cli/commands.mdx: run 小节",
+          "lines": "L8-L52",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版全部入口",
+          "note": "opencode run 提供非交互模式与 --format json 输出。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/build/sdk/index.mdx#L5-L35",
+          "locator": "services/site/src/docs/content/build/sdk/index.mdx: Create a host",
+          "lines": "L5-L35",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "独立官方包",
+          "note": "@opencode/sdk 在进程内托管 OpenCode 服务并通过内存路由调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/services/site/src/docs/content/cli/web.mdx#L6-L24",
+          "locator": "services/site/src/docs/content/cli/web.mdx: Access 小节",
+          "lines": "L6-L24",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认后台服务凭据边界",
+          "note": "后台服务默认启用密码保护，外部连接需通过 opencode pair 或服务密码配置。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": [
+          "library"
+        ]
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_interaction：用户在 CLI TUI（或配对后的 Web UI）交互输入新任务，为所选入口直接开放。api：通过 F32 的 opencode run、opencode acp、opencode serve / HTTP API 与 @opencode/sdk 提交新任务；F32 via_default_entry 为空，故 api 不进 via_default_entry。原生定时任务（schedules）与外部事件监视（console_watches）均受实验开关控制，正式发行版默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/commands/handlers/default.ts#L96-L100",
+          "locator": "packages/cli/src/commands/handlers/default.ts",
+          "lines": "L96-L100",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 入口",
+          "note": "默认命令启动 TUI 接收用户交互输入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/schema/src/config/flag.ts#L11-L21",
+          "locator": "packages/schema/src/config/flag.ts: registry",
+          "lines": "L11-L21",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "实验开关",
+          "note": "schedules 与 console_watches 均为正式发行版默认关闭的实验特性开关。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "background_daemon",
+      "unknown_reason": null,
+      "value_note": "默认 CLI 启动时通过 ServerConnection.resolve / Service.ensure 以 detached: true 拉起或复用本机后台服务进程（opencode serve --service），由工具自己脱离终端常驻，而非注册给操作系统服务管理器。执行核心运行在后台服务内，退出 TUI 界面不会停止正在执行的任务（continues_after_ui_exit 为 yes）。可选：传入 --standalone 时改为随当前进程起停的私有服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/cli/src/services/server-connection.ts#L55-L66",
+          "locator": "packages/cli/src/services/server-connection.ts: resolve",
+          "lines": "L55-L66",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 启动",
+          "note": "默认连接或自动拉起本机后台托管服务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/client/src/service-contender.ts#L16-L24",
+          "locator": "packages/client/src/service-contender.ts: spawnServiceContender",
+          "lines": "L16-L24",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "后台服务拉起",
+          "note": "以 detached: true 启动后台服务进程。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "运行中提交的用户后续消息（steer 或 queue）通过 SessionInbox 写入 SQLite 的 SessionInboxTable，同时会话执行占用持久化 claim。后台服务进程崩溃或重启启动时，packages/server/src/process.ts 调用 SessionRestart.resumeSuspendedSessions 自动恢复未释放 claim 的会话（以及后台子代理），并排空持久化的收件箱队列，因此主取值与 interactive_queue 均记 persistent。可选：/goal 设定的目标在进程重启后默认恢复为 paused 状态，不会自动续跑。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/inbox.ts#L320-L340",
+          "locator": "packages/core/src/session/inbox.ts: admit",
+          "lines": "L320-L340",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互输入排队",
+          "note": "提交的 steer/queue 消息持久化写入 SQLite SessionInboxTable。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/session/execution/restart.ts#L221-L259",
+          "locator": "packages/core/src/session/execution/restart.ts: resumeSuspendedSessions",
+          "lines": "L221-L259",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "服务重启恢复",
+          "note": "服务启动时自动恢复挂起会话与后台子代理并继续执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/server/src/process.ts#L250-L252",
+          "locator": "packages/server/src/process.ts",
+          "lines": "L250-L252",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "后台服务启动",
+          "note": "后台服务进程启动时触发 resumeSuspendedSessions。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "persistent"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
+      "unknown_reason": null,
+      "value_note": "blocking_approval：权限策略命中 ask（如读取 .env 或首次未设提供方的 websearch）时暂停等待用户批准或拒绝（permission）；内置工具 question 默认注册且 build 代理允许调用，可暂停等待用户回答（question）。TUI 虽内置 notifications 插件与终端标题更新，但 attention.notifications 与 attention.sound 默认均为 false，终端标题仅显示会话名称而非需注意状态，故 message_notification 仅作可选。可选：在 TUI 配置开启 attention.notifications 或 attention.sound 后发送系统通知/提示音；使用 /goal 命令进入目标循环后可在需要时暂停为人留待恢复目标（todowrite 默认关闭）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/tool/plugin/question.ts#L10-L31",
+          "locator": "packages/core/src/tool/plugin/question.ts: QuestionTool",
+          "lines": "L10-L31",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "默认注册 question 工具在执行中向用户提问并阻塞等待回答。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/schema/src/agent.ts#L39-L52",
+          "locator": "packages/schema/src/agent.ts: Agent.Info.default",
+          "lines": "L39-L52",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限规则",
+          "note": "默认规则对 .env 等敏感读取配置 ask，触发权限审批阻塞。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/tui/src/config/index.tsx#L307-L315",
+          "locator": "packages/tui/src/config/index.tsx: resolve",
+          "lines": "L307-L315",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 TUI 配置",
+          "note": "attention.notifications 与 attention.sound 默认均为 false。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

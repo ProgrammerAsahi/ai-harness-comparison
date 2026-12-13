@@ -1,0 +1,1236 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "D04__swe-agent__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认入口 sweagent run（RunSingle）运行 DefaultAgent.run，在 while not step_output.done 循环中由模型输出决定工具调用并把环境观察交回模型，直到提交（submit）、exit 或异常退出。可选：--agent.type=shell 或 sweagent shell 可在 Ctrl+C 时切换为人机交替，--agent.type=retry 可启用多轮重试选择（均改设置/换子命令）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: DefaultAgent.run / step / forward",
+          "lines": "L1235-L1294",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 默认配置（DefaultAgent）",
+          "note": "主循环在 while not step_output.done 中反复调用 step()，查询模型并执行工具后将观察写回历史。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run.py",
+          "locator": "sweagent/run/run.py: get_cli / main",
+          "lines": "L37-L144",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 子命令分发",
+          "note": "列出全部子命令：run/r、run-batch/b、run-replay、traj-to-demo、run-api、merge-preds、inspector/I、inspect/i、extract-pred、compare-runs/cr、remove-unfinished/ru、quick-stats/qs、shell/sh。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单（sweagent/run/run.py L39-65 全部子命令与 docs/usage/hello_world.md）：run/r 为主入口（model_loop）；run-batch/b 批量执行多实例，单实例仍跑 DefaultAgent（model_loop）；shell/sh（ShellAgent）为实验性半交互模式，仍以 model_loop 为主、按 Ctrl+C 切入人工命令；其余 run-replay、traj-to-demo、merge-preds、inspect/i、inspector/I、extract-pred、compare-runs/cr、remove-unfinished/ru、quick-stats/qs 均为回放或离线处理工具，不构成其他模型控制方式（run-api 入口在快照中无对应 sweagent/api/server.py）。因此 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "config/default.yaml 的 instance_template 只提供通用五步建议（先读代码、写复现脚本、修改、重跑、考虑边界），不要求先产出独立计划；默认工具只有 bash、str_replace_editor、submit，无计划工具或计划模式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/config/default.yaml",
+          "locator": "config/default.yaml: instance_template 与 tools.bundles",
+          "lines": "L8-L66",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 默认配置",
+          "note": "默认提示仅泛泛建议步骤，未要求先输出计划；默认启用工具仅 bash、str_replace_editor、submit。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: AgentConfig",
+          "lines": "L196",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "内置代理模式",
+          "note": "内置代理类型只有 default、retry、shell，无计划模式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已按 absent_rule 核对默认系统/实例提示（config/default.yaml）、默认工具清单（bash、edit_anthropic、review_on_submit_m）和内置代理类型（agents.py），均无独立计划机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "model_end_signal：模型调用 submit（输出 <<SWE_AGENT_SUBMISSION>> 后 handle_submission 置 step.done=True）或输出 exit 命令；budget：per_instance_cost_limit（默认 3.0 美元）和 total_execution_timeout（默认 1800 秒）超限时自动提交并结束；user_interrupt：KeyboardInterrupt 直接向上抛出中止任务。注：review_on_submit_m 在首次调用 submit 时仅输出一次静态复核提示（SUBMIT_REVIEW_MESSAGES），不跑测试或检查文件，第二次 submit 即放行，按码本不计 verification_condition。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: handle_submission / handle_action / forward_with_handling",
+          "lines": "L870-L956",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 默认配置",
+          "note": "handle_submission 检测 <<SWE_AGENT_SUBMISSION>> 后置 step.done=True；handle_action 对 exit 命令置 step.done=True。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: forward_with_handling",
+          "lines": "L1113-L1186",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 默认配置",
+          "note": "KeyboardInterrupt 直接 re-raise；_TotalExecutionTimeExceeded 与 CostLimitExceededError 触发自动提交并置 done=True。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/tools/review_on_submit_m/bin/submit",
+          "locator": "tools/review_on_submit_m/bin/submit: main",
+          "lines": "L33-L46",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 默认工具 review_on_submit_m",
+          "note": "首次 submit 打印 SUBMIT_REVIEW_MESSAGES[0] 静态提醒并递增 SUBMIT_STAGE，不做测试或文件校验；再次 submit 即输出 <<SWE_AGENT_SUBMISSION>>。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "确认 review_on_submit_m 只是“只提醒一次、由模型自己决定继续还是结束”的静态提示，不满足 verification_condition 判定标准。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：LiteLLMModel.query 使用 tenacity.Retrying（默认 retries=20、指数退避 10-120s）重试可恢复的 LM API 异常；model_self_repair：forward_with_handling 捕获 FormatError、_BlockedActionError、BashIncorrectSyntaxError，通过 get_model_requery_history 最多重问 3 次（含首次），内容策略异常重采样，单次命令超时或非零退出码作为 observation 交回模型。不可恢复错误（连续 3 次命令超时、上下文超窗、费用超限、重试耗尽等）自动提取补丁并结束，不升级人工。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/models.py",
+          "locator": "sweagent/agent/models.py: RetryConfig / LiteLLMModel.query",
+          "lines": "L55-L63",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "LiteLLMModel API 调用重试",
+          "note": "默认 retries=20，等待区间 10-120s；query() L809-L835 对认证/上下文/内容策略等之外的 API 异常自动重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: forward_with_handling",
+          "lines": "L1106-L1218",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "DefaultAgent 错误处理",
+          "note": "FormatError/_BlockedActionError/BashIncorrectSyntaxError 注入错误模板重问模型（max_requeries=3）；其余错误自动提交退出。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对了 FunctionCallingParser._parse_tool_call（parsing.py L418-432）：仅将 None 参数转空串（规范化），默认工具无 end_name，未见 framework_input_repair。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "CLI 入口 sweagent run（run_single.py）在同一 Python 进程内构造 RunSingle 与 DefaultAgent，并直接调用 self.agent.run()。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_single.py",
+          "locator": "sweagent/run/run_single.py: RunSingle.from_config / RunSingle.run",
+          "lines": "L165-L208",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 入口",
+          "note": "在同一进程内创建 agent 并直接调用 self.agent.run(...)。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "subprocess",
+        "container"
+      ],
+      "unknown_reason": null,
+      "value_note": "执行核心（DefaultAgent）在宿主机 Python 进程运行；bash、str_replace_editor、submit 等工具通过 SWEEnv.communicate 调用 SWE-ReX 的 DockerDeployment（默认镜像 python:3.11），在本地 Docker 容器内的 bash 会话子进程中执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/swe_env.py",
+          "locator": "sweagent/environment/swe_env.py: EnvironmentConfig / SWEEnv.communicate",
+          "lines": "L24-L30",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Docker 部署后端",
+          "note": "deployment 默认 DockerDeploymentConfig(image='python:3.11')；communicate() L197-L232 通过 runtime.run_in_session 在容器 bash 会话中执行命令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: DefaultAgent.handle_action",
+          "lines": "L962-L967",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "DefaultAgent 工具执行",
+          "note": "模型动作经 self._env.communicate(...) 发送至容器内 bash 会话执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "DefaultAgent 在执行核心内维护 self.history 与 self.trajectory，并在每步后通过 save_trajectory() 写入本地 .traj JSON 文件，无独立客户端历史或外部状态服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: DefaultAgent.messages / _append_history / save_trajectory",
+          "lines": "L540-L559",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "DefaultAgent 状态存储",
+          "note": "执行核心持有 self.history 供 messages 属性构造请求，save_trajectory()（L779-L787）将完整轨迹与历史写入磁盘。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id",
+        "process",
+        "container"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次 sweagent run 在独立 OS 进程中运行单次任务，按 problem_statement.id 区分输出目录与 .traj 文件（logical_id），并由 SWEEnv.start() 启动独立的 Docker 容器隔离工作仓库与命令执行（container）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_single.py",
+          "locator": "sweagent/run/run_single.py: _get_default_output_dir / RunSingle.run",
+          "lines": "L68-L80",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 单次运行隔离",
+          "note": "每次运行为独立 CLI 进程，按 problem_statement.id 建输出目录与轨迹文件；L188-L207 启动并关闭独立 SWEEnv。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/swe_env.py",
+          "locator": "sweagent/environment/swe_env.py: SWEEnv.start / _init_deployment",
+          "lines": "L109-L115",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Docker 容器隔离",
+          "note": "每次运行调用 self._init_deployment() 启动一个 Docker 容器，结束后 close() 停止。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行核心内嵌 LiteLLMModel，将内部消息历史转为多厂商接口协议后通过 litellm.completion 发出请求；钉住环境配置使用 Anthropic（claude-sonnet-4-20250514）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/models.py",
+          "locator": "sweagent/agent/models.py: LiteLLMModel._single_query / _history_to_messages",
+          "lines": "L721-L733",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "LiteLLMModel 模型调用层",
+          "note": "核心内通过 litellm.completion 适配多家模型提供方协议；_history_to_messages（L840-L872）将内部历史转为请求消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured"
+      ],
+      "unknown_reason": null,
+      "value_note": "config/default.yaml 指定 parse_function.type=function_calling，请求携带 tools 列表并使用 FunctionCallingParser 从原生 tool_calls[0] 解析工具名与参数；解析失败抛出 FormatError 后由 forward_with_handling 重问模型。可选：可通过配置切换 thought_action、xml_function_calling 等文本解析器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/config/default.yaml",
+          "locator": "config/default.yaml: parse_function",
+          "lines": "L65-L66",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 默认配置",
+          "note": "默认启用 function_calling 解析方式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/tools/parsing.py",
+          "locator": "sweagent/tools/parsing.py: FunctionCallingParser",
+          "lines": "L371-L454",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认函数调用解析器",
+          "note": "从 model_response['tool_calls'][0] 提取原生函数调用并校验参数。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": []
+      },
+      "unknown_reason": null,
+      "value_note": "DefaultAgentConfig 仅配置一个 model（LiteLLMModel），主执行链全程使用用户指定的单一型号（钉住环境为 claude-sonnet-4-20250514），GenericAPIModelConfig.fallbacks 默认为空列表（可选：配置 fallbacks 可开启失败回退）。无任何辅助模型调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/models.py",
+          "locator": "sweagent/agent/models.py: GenericAPIModelConfig / LiteLLMModel._single_query",
+          "lines": "L71-L117",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "GenericAPIModelConfig 默认配置",
+          "note": "单一必填型号 name，fallbacks 默认 []；_single_query（L723）固定传 self.config.name。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py",
+          "locator": "sweagent/agent/agents.py: DefaultAgentConfig",
+          "lines": "L149-L165",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "DefaultAgentConfig",
+          "note": "仅一个 model 字段，默认 history_processors（cache_control）与工具过滤器均不调用模型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 核对清单（已全库检索 litellm. 调用，仅 models.py 存在）：标题生成：无；上下文压缩或摘要：无；动作审核分类：无（ToolFilterConfig 为正则/字符串匹配）；联网搜索与网页抓取：无；媒体理解：无；生成类工具：无。全部为无，故 auxiliary_models 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit",
+        "time",
+        "money"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit",
+          "time",
+          "money"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "output_limit：钉住型号 claude-sonnet-4-20250514（Anthropic）在 LiteLLMModel.__init__ 中默认设为 64000（除非带 128k beta header），并在 _single_query 传入 completion_kwargs['max_tokens']；time：ToolConfig.total_execution_timeout 默认 1800 秒（累计任务内工具命令执行时长，不含模型等待耗时），超时抛出 _TotalExecutionTimeExceeded 停止任务；money：per_instance_cost_limit 默认 3.0 美元，超限抛出 InstanceCostLimitExceededError 停止任务。可选：per_instance_call_limit 默认 0（不限），配置正整数可限制调用次数。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/models.py",
+          "locator": "sweagent/agent/models.py: LiteLLMModel.__init__ / _single_query / _update_stats",
+          "lines": "L604-L620",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "钉住型号 claude-sonnet-4-20250514（Anthropic）",
+          "note": "对 claude-sonnet-4 默认设 model_max_output_tokens=64000，并在 L712-L713 为 anthropic 提供方设置 max_tokens；L660-L665 检查 per_instance_cost_limit（默认 3.0）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/tools/tools.py",
+          "locator": "sweagent/tools/tools.py: ToolConfig.total_execution_timeout",
+          "lines": "L145-L148",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "ToolConfig 默认配置",
+          "note": "total_execution_timeout 默认 1800 秒，在 agents.py L1018-L1019 超限时终止下一步。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "注：total_execution_timeout（1800s）统计的是任务内所有工具命令的累计执行时长（self._total_execution_time），而非含模型网络等待在内的挂钟总时长，已在 value_note 说明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "DefaultAgent 在内存中维护列表 self.history，每步通过 messages 属性按 agent 过滤并运行 config/default.yaml 配置的 CacheControlHistoryProcessor（仅清除旧标记并为最近 2 条 user 或 tool 消息添加 ephemeral cache_control），再由 LiteLLMModel._history_to_messages 转为请求消息。message_type、agent 等字段属于消息元数据，无控制条目。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L540-L560",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.messages 与 _append_history",
+          "lines": "L540-L560",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认配置 config/default.yaml（DefaultAgent）",
+          "note": "每轮从内存 self.history 按 agent 过滤并顺序执行 history_processors，无事件重建或状态投影。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/history_processors.py#L261-L303",
+          "locator": "sweagent/agent/history_processors.py：CacheControlHistoryProcessor",
+          "lines": "L261-L303",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认历史处理器 cache_control",
+          "note": "默认唯一的 history_processor 仅调整最近 last_n_messages（2）条 user/tool 消息的 cache_control 标记。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/models.py#L840-L872",
+          "locator": "sweagent/agent/models.py：LiteLLMModel._history_to_messages",
+          "lines": "L840-L872",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认模型调用链路",
+          "note": "将过滤后的 history 逐条映射为模型 API 的 messages 数组。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 DefaultAgent.step、messages、CacheControlHistoryProcessor 与 LiteLLMModel._history_to_messages，无控制条目解释或独立状态投影。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation"
+      ],
+      "unknown_reason": null,
+      "value_note": "包含三处默认截断/提纲缩减：1) DefaultAgent.add_step_to_history 对超过 TemplateConfig.max_observation_length（默认 100000 字符）的观察按前 100000 字符截断并附省略提示；2) str_replace_editor 输出超过 MAX_RESPONSE_LEN（16000 字符）截断；3) default.yaml 设 USE_FILEMAP=true，查看超过 16000 字符的 .py 文件改给符号大纲。可选：history_processors.py 另有 last_n_observations 与 closed_window，但默认未启用；上下文超限时直接触发 ContextWindowExceededError 自动提交退出，无摘要、整条替换或分段选择。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L69-L83",
+          "locator": "sweagent/agent/agents.py：TemplateConfig.max_observation_length 与截断模板",
+          "lines": "L69-L83",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认模板配置",
+          "note": "默认 max_observation_length=100000 字符，超长观察在 add_step_to_history（L733-L735）被截断。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/tools/edit_anthropic/bin/str_replace_editor#L27-L63",
+          "locator": "tools/edit_anthropic/bin/str_replace_editor：MAX_RESPONSE_LEN 与 maybe_truncate",
+          "lines": "L27-L63",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认加载工具包 tools/edit_anthropic",
+          "note": "编辑器输出超过 16000 字符时截断并附 <response clipped> 提示；L493-L509 在 USE_FILEMAP 为真时对超长 .py 文件改为输出大纲。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/config/default.yaml#L45-L69",
+          "locator": "config/default.yaml：USE_FILEMAP 与 history_processors",
+          "lines": "L45-L69",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认配置 config/default.yaml",
+          "note": "启用 USE_FILEMAP: 'true'，history_processors 仅含 cache_control。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 TemplateConfig、add_step_to_history、forward_with_handling（ContextWindowExceededError 直接自动提交退出）、history_processors.py 与 str_replace_editor。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认配置（config/default.yaml）仅向模型注册 bash、str_replace_editor（view/create/str_replace/insert/undo_edit）与 submit。用户仅通过 CLI 参数提供问题描述文本与仓库位置，对话中无 @文件引用或附件注入机制；框架未自带关键词、语义或结构检索工具（模型经 bash 自行运行 grep 等命令行搜索不计入；str_replace_editor 对超长 .py 文件给符号大纲归 F14）。仓库中的 tools/search 等工具包默认未加载。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/config/default.yaml#L41-L66",
+          "locator": "config/default.yaml：bundles 与 enable_bash_tool",
+          "lines": "L41-L66",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认配置 config/default.yaml",
+          "note": "仅加载 tools/registry、tools/edit_anthropic、tools/review_on_submit_m 与 bash，未加载 search 或任何检索工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/problem_statement.py#L68-L120",
+          "locator": "sweagent/agent/problem_statement.py：TextProblemStatement 与 FileProblemStatement",
+          "lines": "L68-L120",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "问题描述输入",
+          "note": "仅将任务描述文本传入 instance_template，无对话内文件/目录引用或附件注入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对默认工具清单（bash、edit_anthropic、review_on_submit_m、registry）与 problem_statement 输入机制，确认无框架自带检索或用户对话引用语法。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "DefaultAgent.setup 仅依次添加 system_template、demonstrations（默认空列表）与 instance_template，不自动读取工作区或用户主目录中的说明文件（如 AGENTS.md、CLAUDE.md），也没有跨会话自动摘要、结构化记忆或记忆检索库。每次运行保存的 .traj 文件无内置流程在新会话中读回作记忆。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L603-L621",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.setup 与 add_demonstrations_to_history",
+          "lines": "L603-L621",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "DefaultAgent 初始化",
+          "note": "仅加载 system_template、配置的 demonstrations（默认空）与 instance_template，无跨会话记忆或说明文件自动读入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "在 sweagent/ 与 docs/ 中检索 memory、AGENTS.md、CLAUDE.md 均无跨会话记忆机制，且已核对 DefaultAgent.setup 与 TemplateConfig。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次 step() 后通过 DefaultAgent.save_trajectory 将 history（消息及 role、agent、message_type 等元数据）、trajectory（每步 action、observation、response、thought、query、state 等）、info 与 replay_config 写入宿主机 <instance_id>.traj；RunSingle 另写 config.yaml、*.log、preds.json 与 <instance_id>.patch。记录中无压缩边界、检查点、审批等控制条目，不记 event_log；容器内 /root/.swe-agent-env 的 file_history 仅在容器生命周期内供 undo_edit 使用，随 env.close() 结束，不构成进程退出后供恢复读取的 state_snapshot。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L762-L788",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.get_trajectory_data 与 save_trajectory",
+          "lines": "L762-L788",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认运行持久化",
+          "note": "将 trajectory、history、info 与 replay_config 以 JSON 写入 <instance_id>.traj，并在 run() 每步后调用（L1286）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_single.py#L141-L208",
+          "locator": "sweagent/run/run_single.py：RunSingle 日志、config.yaml、preds.json 与 env.close",
+          "lines": "L141-L208",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 入口",
+          "note": "同时写入 trace/debug/info 日志、config.yaml、preds.json，并在结束后关闭环境 env.close()。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/usage/trajectories.md#L5-L58",
+          "locator": "docs/usage/trajectories.md：Trajectories 与 Other output files",
+          "lines": "L5-L58",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "官方轨迹文档",
+          "note": "说明默认产出 <instance_id>.traj、config.yaml 与 *.log。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 .traj 结构、RunSingle 产出与 SaveApplyPatchHook，无控制条目或进程退出后用于恢复的状态快照。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known_absent",
+      "value": "unsupported",
+      "unknown_reason": null,
+      "value_note": "sweagent run（RunSingleConfig）没有继续或恢复已有会话的命令行参数或内置入口，每次运行均新建环境并从第 1 步开始。另有 sweagent run-replay 子命令，但仅用 ReplayModelConfig 按 .traj 中的动作重放以生成演示或调试环境输出，不能在重放后接续真实模型继续运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_single.py#L83-L98",
+          "locator": "sweagent/run/run_single.py：RunSingleConfig",
+          "lines": "L83-L98",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 入口参数",
+          "note": "RunSingleConfig 仅含 env、agent、problem_statement、output_dir、actions、env_var_path，无会话恢复参数。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_replay.py#L1-L22",
+          "locator": "sweagent/run/run_replay.py：RunReplay 说明与 ReplayModelConfig（L120）",
+          "lines": "L1-L22",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "run-replay 子命令",
+          "note": "run-replay 仅用 ReplayModelConfig 重放轨迹动作，不向真实模型恢复继续。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已在 sweagent/ 与 docs/ 中核对子命令清单与 RunSingleConfig，确认无会话恢复入口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "F18 为 unsupported，sweagent run 无恢复原会话的内置入口，进程退出后不自动带回任何会话状态。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_single.py#L83-L98",
+          "locator": "sweagent/run/run_single.py：RunSingleConfig",
+          "lines": "L83-L98",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "sweagent run 入口",
+          "note": "无会话恢复入口，适用 F19 absent_rule。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "依 F19 absent_rule，F18 为 unsupported 时写 known_absent 与 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "workspace_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认加载的 tools/edit_anthropic 工具 str_replace_editor 在 str_replace 与 insert 修改文件前，将原文件内容写入容器内 /root/.swe-agent-env 的 file_history（create_file 存入新文件内容），模型可调用 str_replace_editor undo_edit 按路径恢复上一次编辑前的内容。该快照仅覆盖 str_replace_editor 编辑过的文件且生命周期限于当次容器运行，不覆盖 bash 命令的文件修改。无会话分支、外部补偿或调用去重幂等键（forward_with_handling 仅对未执行的格式/拦截/语法错误重问，API 重试仅重发模型请求）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/tools/edit_anthropic/bin/str_replace_editor#L356-L363",
+          "locator": "tools/edit_anthropic/bin/str_replace_editor：_file_history 属性与 undo_edit（L634-L643）",
+          "lines": "L356-L363",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认加载工具包 tools/edit_anthropic",
+          "note": "将修改前文件内容保存在 REGISTRY['file_history']（/root/.swe-agent-env），并在 L634-L643 通过 undo_edit 恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/tools/edit_anthropic/bin/str_replace_editor#L576-L578",
+          "locator": "tools/edit_anthropic/bin/str_replace_editor：str_replace 保存历史（insert 见 L621）",
+          "lines": "L576-L578",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认加载工具包 tools/edit_anthropic",
+          "note": "str_replace 与 insert 在写入新内容后将修改前原文追加进 _file_history[path]。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "str_replace_editor 默认通过 config/default.yaml 的 tools/edit_anthropic 加载，模型无需用户额外命令即可调用 undo_edit，符合 F20 workspace_snapshot 判定。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "可配置规则维度：ToolConfig.enable_bash_tool 与 ToolConfig.bundles 可开关或增删工具（记 tool_category）；ToolFilterConfig（blocklist、blocklist_standalone、block_unless_regex）可按命令前缀、精确匹配或正则拦截命令（记 command_rule）。未见 file_path 或 network_target 规则配置项（env.deployment.docker_args 为透传给 SWE-ReX 的未点名参数）。默认配置下无人工审批：工作区内编辑、非拦截列表 shell 命令、容器内工作区外路径写入（str_replace_editor 仅校验绝对路径且父目录存在，bash 以 root 运行）及容器联网均直接放行；宿主机原仓库默认不受改动。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/tools/tools.py#L29-L118",
+          "locator": "sweagent/tools/tools.py：ToolFilterConfig 与 ToolConfig",
+          "lines": "L29-L118",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认工具与过滤配置",
+          "note": "定义 blocklist、blocklist_standalone、block_unless_regex（command_rule）以及 bundles、enable_bash_tool（tool_category）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/tools/edit_anthropic/bin/str_replace_editor#L406-L429",
+          "locator": "tools/edit_anthropic/bin/str_replace_editor：validate_path",
+          "lines": "L406-L429",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认文件编辑工具",
+          "note": "仅检查路径为绝对路径及存在性，不限制工作区内外路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/swe_env.py#L24-L35",
+          "locator": "sweagent/environment/swe_env.py：EnvironmentConfig",
+          "lines": "L24-L35",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Docker 部署配置",
+          "note": "默认 DockerDeploymentConfig(image='python:3.11')，无网络目标限制配置。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "四个默认效果均按容器内执行环境判定：默认无审批且无路径/网络阻断，故四项均为 allow；宿主机文件隔离效果在 F23 container_policy 反映。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认入口 sweagent run 使用 DefaultAgent，handle_action 在通过命令过滤器后直接调用 _env.communicate 执行动作，不存在任务层、调用层或操作层的审批暂停，无界面审批提示，也无人工或自动审核器批准者（交互式确认仅存在于单独的实验性 shell 子命令中）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L936-L968",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.handle_action",
+          "lines": "L936-L968",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限模式",
+          "note": "仅做 should_block_action 过滤与 exit 判断，随后直接执行命令，无审批暂停。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 DefaultAgent.handle_action 与 forward_with_handling，确认无逐次审批流。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "container_policy"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "默认路径同时存在 application_check（DefaultAgent.handle_action 调用 ToolHandler.should_block_action，按 ToolFilterConfig 的命令前缀、精确匹配与正则在执行前拒绝交互式命令，但仅防挂起而非安全边界）与 container_policy（SWEEnv 默认通过 SWE-ReX 的 DockerDeploymentConfig(image='python:3.11') 在 Docker 容器内执行命令，仅将目标仓库上传或克隆到容器内 /<repo_name>，默认不改动宿主机文件；容器内具体用户与网络默认参数由外部依赖 swe-rex 决定）。无 os_isolation、runtime_sandbox，也无只靠提示落实的限制模式或角色。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/tools/tools.py#L353-L368",
+          "locator": "sweagent/tools/tools.py：ToolHandler.should_block_action",
+          "lines": "L353-L368",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认命令过滤检查",
+          "note": "在执行前按 ToolFilterConfig 规则拒绝匹配命令，触发 _BlockedActionError。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/swe_env.py#L27-L30",
+          "locator": "sweagent/environment/swe_env.py：EnvironmentConfig.deployment 默认 DockerDeploymentConfig",
+          "lines": "L27-L30",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认执行容器",
+          "note": "默认在 Docker 容器（python:3.11）中运行全部命令；sweagent/environment/repo.py L109-L120 仅上传目标仓库到容器 /<repo_name>。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/config/default.yaml#L4-L32",
+          "locator": "config/default.yaml：system_template 与 instance_template",
+          "lines": "L4-L32",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认提示模板",
+          "note": "仅含任务要求与一般建议，无只读/只计划等限制模式或角色。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单：1) 默认模式为全自动编码 DefaultAgent，无只读或计划限制模式；2) 无不改设置可切换的内置模式；3) 无默认调用的内置子代理或角色（subagents_enabled=false）；4) 限制动作的设置（tools.filter、timeout、cost_limit、actions.apply_patch_locally/open_pr）均有对应代码检查，故 prompt_only=absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认持久化 <instance_id>.traj 与 <instance_id>.{trace,debug,info}.log（无专门审计账本）：.traj 的 trajectory[] 每步同条记录 thought、action 与 observation；history[] 按顺序保存初始问题描述（observation/instance_template）以及通过 tool_calls[].id 与 tool_call_ids 关联的 thought/thinking_blocks、tool_calls（工具名与参数）及观察结果，可关联 intent、actual_operation 与 result。默认无逐次审批记录，不计 approval；输出路径中的 getpass.getuser() 仅为本机操作系统用户名，不计 identity。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L714-L746",
+          "locator": "sweagent/agent/agents.py：add_step_to_history",
+          "lines": "L714-L746",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认轨迹记录 history",
+          "note": "将 thought、thinking_blocks、action、tool_calls 与带 tool_call_ids 的 observation 顺序写入 history。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L1220-L1233",
+          "locator": "sweagent/agent/agents.py：add_step_to_trajectory",
+          "lines": "L1220-L1233",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认轨迹记录 trajectory",
+          "note": "每步将 thought、action、observation、response 等同条存入 trajectory 并由 save_trajectory 落盘。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 .traj 写入字段及 RunSingle 默认输出目录命名（getpass.getuser() 仅本地用户名），确认无审批或账户身份关联。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known_absent",
+      "value": "absent",
+      "unknown_reason": null,
+      "value_note": "默认入口 sweagent run 不带 --config 时加载 config/default.yaml，不指定 agent.type，按 AgentConfig 联合类型匹配为 DefaultAgent；工具仅包含内建 bash 与 tools/registry、tools/edit_anthropic（str_replace_editor）、tools/review_on_submit_m（submit），DefaultAgent.run 仅维持单个 while not step_output.done 循环，无子代理或委派工具。可选：RetryAgent（agent.type: retry）会顺序重跑多个尝试并可配合审阅/选择器，但默认不启用且仍非委派子代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/config/default.yaml#L33-L69",
+          "locator": "config/default.yaml：agent.tools 与默认代理配置",
+          "lines": "L33-L69",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认配置",
+          "note": "默认配置仅启用 bash 工具与 registry、edit_anthropic、review_on_submit_m 工具包，未配置 agent.type=retry 或任何子代理/委派工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L149-L196",
+          "locator": "sweagent/agent/agents.py：DefaultAgentConfig 与 AgentConfig",
+          "lines": "L149-L196",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认配置",
+          "note": "AgentConfig 联合类型默认优先匹配 DefaultAgentConfig。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L1265-L1294",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.run",
+          "lines": "L1265-L1294",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "主循环",
+          "note": "DefaultAgent.run 仅运行单一的 step() 循环直至 step_output.done，不创建或跟踪其他代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 config/default.yaml、sweagent/run/run.py、sweagent/agent/agents.py 及默认加载的 tools/*/config.yaml，确认无子代理创建路径。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": null
+      }
+    },
+    "F28": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "F25 为 absent，本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "user_script"
+      ],
+      "unknown_reason": null,
+      "value_note": "内建 bash 工具（BASH_COMMAND）直接在核心代码实现并默认启用；工具包（Bundle）机制通过目录内的 config.yaml 与 bin/ 可执行脚本将自定义工具注册为模型可按名调用的独立工具。默认配置通过 bundles 加载独立工具包 tools/edit_anthropic（str_replace_editor）与 tools/review_on_submit_m（submit），故 user_script 也在默认在用之列；但用户自定义工具包需通过 --config 或修改 agent.tools.bundles 传入，不经所选默认入口自动发现，故 via_default_entry 仅含 internal_code。未发现插件 API、MCP 等外部协议服务或嵌入方声明工具接口。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/tools/tools.py#L168-L195",
+          "locator": "sweagent/tools/tools.py：ToolConfig.commands 与 ToolConfig.tools",
+          "lines": "L168-L195",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "全发行版工具边界",
+          "note": "enable_bash_tool 为真时先在核心代码加入内建 BASH_COMMAND，再从各 Bundle 读取 config.yaml 中的工具定义注册给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/tools/bundle.py#L17-L57",
+          "locator": "sweagent/tools/bundle.py：Bundle",
+          "lines": "L17-L57",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "全发行版工具边界",
+          "note": "每个工具包目录通过 config.yaml 声明工具并在容器 PATH 中放入 bin/ 可执行脚本。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/usage/adding_custom_tools.md#L9-L117",
+          "locator": "docs/usage/adding_custom_tools.md：Understanding Tool Structure 与 Step 1-3",
+          "lines": "L9-L117",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "自定义工具文档",
+          "note": "官方文档指导用户创建 tools/<bundle>/bin/<script> 与 config.yaml，并通过自定义配置文件的 bundles 列表加载。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/config/default.yaml#L53-L59",
+          "locator": "config/default.yaml：agent.tools.bundles 与 enable_bash_tool",
+          "lines": "L53-L59",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认配置",
+          "note": "默认配置加载 tools/registry、tools/edit_anthropic、tools/review_on_submit_m 且 enable_bash_tool 为 true。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "Bundle（config.yaml + bin/ 可执行脚本）由框架上传至容器 PATH 并按 config.yaml 注册为模型可按名调用的独立工具，归为 user_script（非进程内代码模块 plugin_api）。默认加载的 tools/edit_anthropic 与 tools/review_on_submit_m 走同一 Bundle 边界且可单独移除，故记入 in_use_by_default；但用户自写工具包需另传 --config 才能加载，不进 via_default_entry。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "user_script"
+        ],
+        "via_default_entry": [
+          "internal_code"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "DefaultAgent.setup 仅按配置文件渲染 system_template、demonstrations 与 instance_template；不自动扫描或装载项目目录/用户目录中的规则文件、技能目录、角色模板、工作流定义或用户按名调用的提示模板。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L600-L620",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.setup、add_system_message_to_history、add_demonstrations_to_history",
+          "lines": "L600-L620",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "提示与指导装载",
+          "note": "初始化历史仅渲染配置中的 system_template、demonstrations 和 instance_template，不扫描项目或用户目录装载规则、技能或模板。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/config/templates.md#L1-L18",
+          "locator": "docs/config/templates.md：Configuring templates",
+          "lines": "L1-L18",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "模板文档",
+          "note": "文档说明模板均为配置文件中的轮次消息模板，无用户按名调用的提示模板、技能目录、角色模板或工作流定义。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 DefaultAgent.setup、TemplateConfig、docs/config/config.md 及 docs/config/templates.md，确认无五类可复用指导装载机制；executable_items 因状态非 known 写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": null
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "model_call",
+        "tool_before_after",
+        "end",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "API 参考文档（docs/reference/agent.md 与 docs/reference/env.md）公开了 DefaultAgent.add_hook(AbstractAgentHook) 与 SWEEnv.add_hook(EnvHook) 回调接口，属于 Python 库入口能力，命令行默认入口不开放挂接，故 via_default_entry 为 []；RunSingle 默认加载的 SaveApplyPatchHook 属核心 runner 内置逻辑，非用户扩展内容，故 in_use_by_default 为 []。AbstractAgentHook 提供 on_run_start（session_start）、on_model_query（model_call）、on_actions_generated / on_action_started / on_action_executed（tool_before_after）、on_step_done / on_run_done（end）。各钩子均无返回值拦截机制，其中 on_run_start 与 on_run_done 无法影响执行流（observe_only）；on_model_query 与 tool_before_after 钩子接收可变的 messages 列表和 step 对象，后续会用于模型请求或命令执行。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/reference/agent.md#L1-L9",
+          "locator": "docs/reference/agent.md：The agent class（DefaultAgent）",
+          "lines": "L1-L9",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Python API 参考文档",
+          "note": "官方文档公开 DefaultAgent 类及其 add_hook(hook: AbstractAgentHook) 方法。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/hooks/abstract.py#L10-L54",
+          "locator": "sweagent/agent/hooks/abstract.py：AbstractAgentHook",
+          "lines": "L10-L54",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "代理钩子接口",
+          "note": "定义了 on_run_start、on_model_query、on_actions_generated、on_action_started、on_action_executed、on_step_done、on_run_done 等回调。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L959-L1052",
+          "locator": "sweagent/agent/agents.py：handle_action 与 forward 中的钩子调用点",
+          "lines": "L959-L1052",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "代理钩子调用点",
+          "note": "on_model_query 在 model.query(history) 前传入 history；on_actions_generated 与 on_action_started 在执行 step.action 前传入可变 step。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L1281-L1288",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.run 中的运行起止钩子",
+          "lines": "L1281-L1288",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "代理钩子调用点",
+          "note": "on_run_start 无参，on_run_done 在主循环退出后调用，均无法阻断或改写主循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 docs/reference/agent.md、env.md 及 AbstractAgentHook / EnvHook。注意：on_model_query 与 tool_before_after 回调虽设计为返回 None 的事件通知，但传入的 messages 与 step 为可变 Python 对象且后续会被直接使用，故未将 model_call 与 tool_before_after 列入 observe_only；如仅按设计意图判，这两项也可能被视为 observe_only。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [],
+        "observe_only": [
+          "end",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library"
+      ],
+      "unknown_reason": null,
+      "value_note": "所选入口 sweagent run 本身即非交互命令行模式，可作为子进程由外部程序经参数与配置文件驱动（cli_subprocess，且属于 via_default_entry）；同时官方 API 参考文档（docs/reference/agent.md、env.md、run_single_config.md）公开了 DefaultAgent、SWEEnv、RunSingleConfig 等类及调用方式（library，同一 sweagent 包，无需另装独立官方包）。注：sweagent/run/run.py 中虽列有 run-api 子命令，但仓库快照中不存在 sweagent/api/server.py，文档亦未收录，故不记 service_api。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/usage/cli.md#L7-L11",
+          "locator": "docs/usage/cli.md：Running SWE-agent",
+          "lines": "L7-L11",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 入口",
+          "note": "文档列出 sweagent run 与 sweagent run-batch 命令行入口，非交互执行任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/reference/agent.md#L1-L9",
+          "locator": "docs/reference/agent.md：The agent class",
+          "lines": "L1-L9",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Python 库接口",
+          "note": "官方文档公开 RetryAgent 与 DefaultAgent 类；DefaultAgent 文档说明可调用 self.run() 或 self.setup() 加 self.step() 循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L457-L460",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.__init__ docstring",
+          "lines": "L457-L460",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Python 库接口",
+          "note": "明确说明外部调用者可通过 self.run 或 self.setup + self.step 循环驱动代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/swe_env.py#L84-L89",
+          "locator": "sweagent/environment/swe_env.py：SWEEnv.from_config",
+          "lines": "L84-L89",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Python 库接口",
+          "note": "文档化推荐通过 SWEEnv.from_config 创建环境实例以配合代理使用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "sweagent/run/run.py L116 引用了 sweagent.api.server，但快照中无 sweagent/api 目录，docs/usage/cli.md 亦未记录 run-api；inspector 仅用于查看轨迹，不接受任务提交。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "cli_subprocess"
+        ],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可在终端运行 sweagent run 提交任务（user_interaction，默认入口直接开放）；同时对应 F32 的 cli_subprocess 与 library 入口可由外部程序提交任务（api，因 F32 的 via_default_entry 含 cli_subprocess，故 api 也进 via_default_entry）。无原生定时器（schedule）或外部事件推送接收/监视机制（external_event）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/usage/hello_world.md#L15-L35",
+          "locator": "docs/usage/hello_world.md：sweagent run 示例",
+          "lines": "L15-L35",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "任务触发入口",
+          "note": "用户在命令行通过 sweagent run 及 --problem_statement 参数发起单个任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/reference/agent.md#L1-L9",
+          "locator": "docs/reference/agent.md：The agent class",
+          "lines": "L1-L9",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "API 入口",
+          "note": "配合 F32（cli_subprocess 与 library），外部程序可通过 CLI 子进程或 Python 库接口提交任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索整个仓库的 cron/schedule/webhook/daemon 相关关键字，确认无原生定时调度或外部事件订阅机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "api"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "sweagent run 在前台终端进程中同步执行 RunSingle.run()：启动 SWE-ReX Docker 容器后在同一前台进程内运行 DefaultAgent.run() 循环，结束时调用 self.env.close() 关闭容器。退出或关闭前台终端进程时，主循环随之终止，任务不继续（continues_after_ui_exit=no）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_single.py#L188-L208",
+          "locator": "sweagent/run/run_single.py：RunSingle.run",
+          "lines": "L188-L208",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口生命周期",
+          "note": "RunSingle.run 在前台进程中依次启动环境、同步运行 agent.run()，并在结束后调用 env.close()。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/swe_env.py#L168-L173",
+          "locator": "sweagent/environment/swe_env.py：SWEEnv.close",
+          "lines": "L168-L173",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口生命周期",
+          "note": "任务结束后同步调用 deployment.stop() 关停容器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "sweagent run 启动时接收单一 problem_statement 并运行至结束或出错退出，运行期间不接受新的交互输入，也不存在内存或持久的任务排队、定时队列或崩溃后自动续跑队列。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L1265-L1288",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.run",
+          "lines": "L1265-L1288",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "主循环与输入处理",
+          "note": "主循环仅持续执行 self.step() 直至 step_output.done，无后续消息队列或任务队列读取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/run_single.py#L188-L208",
+          "locator": "sweagent/run/run_single.py：RunSingle.run",
+          "lines": "L188-L208",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "单任务运行入口",
+          "note": "每次运行只处理单个 problem_statement，无队列或崩溃自动恢复逻辑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 RunSingle.run、DefaultAgent.run 及 cli 子命令（remove-unfinished 仅清理未完成目录，run-replay 为回放轨迹），确认无排队机制，interactive_queue 为 none。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "none"
+      }
+    },
+    "F36": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认入口 sweagent run 全自动运行：无工具权限审批或阻塞提问（达费用、超时或重试上限时直接 autosubmit 并退出）；无系统通知、提示音、终端标题/状态序列或外部推送（仅终端日志与保存补丁后的 Rich 面板输出）；无等人处理的持久待办；.traj、.patch 与 preds.json 属运行轨迹、补丁文本与评测预测产物，非面向人的固定字段交接单。可选：将 agent.model.name 设为 human/human_thought 时会经 input() 读取人工动作，或使用 sweagent shell 交互模式，均非默认配置。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py#L1076-L1218",
+          "locator": "sweagent/agent/agents.py：DefaultAgent.forward_with_handling",
+          "lines": "L1076-L1218",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认错误处理与上限退出",
+          "note": "遇到格式错误超限、费用超限、总时长超限、连续超时等情况时直接调用 handle_error_with_autosubmission 结束运行，不停下询问用户。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/run/hooks/apply_patch.py#L36-L95",
+          "locator": "sweagent/run/hooks/apply_patch.py：SaveApplyPatchHook",
+          "lines": "L36-L95",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "结果保存与输出",
+          "note": "默认仅保存 .patch 文件并在当前终端打印成功面板与 git apply 说明，不发外部通知、不创建持久待办或结构化交接单。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 DefaultAgent.forward_with_handling、SaveApplyPatchHook、docs/usage/trajectories.md 及全部 Prompt.ask/input() 调用（仅存在于 HumanModel/HumanThoughtModel 与 run_shell），确认默认入口无这四种交还机制；block_kind 为 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": null
+      }
+    }
+  }
+}

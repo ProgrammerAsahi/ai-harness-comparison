@@ -1,0 +1,1392 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "B10__factory-droid__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "推断：默认交互式 droid（Normal Mode）由模型在循环中决定下一步工具调用并等待用户审批或输入，直到模型结束回复。可选：Spec Mode（Shift+Tab 或 --use-spec）与 Mission Mode（/missions 或 droid exec --mission）在内部仍由模型或编排代理决定下一步（Missions 文档明确“The orchestrator is an agent, and you can talk to it”）；! 切换的 Bash 模式不经过模型，不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#droid-cli-quickstart",
+          "locator": "Droid CLI Quickstart：Step 3: run your first reviewable change 与 Essential controls",
+          "lines": "L1165-L1230",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认交互式 CLI 入口",
+          "note": "说明 droid 启动后进入全屏终端界面，按模型查看代码、提出变更、等待批准并执行检查的循环运作。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#interaction-modes",
+          "locator": "Interaction Modes：Choose a mode 与 Use Spec Mode",
+          "lines": "L29961-L29975",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "交互模式与默认 Normal Mode",
+          "note": "说明 Normal Mode 为默认模式，Spec Mode 为只读规划后通过 ExitSpecMode 请求批准，Mission Mode 启动编排器会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#factory-missions",
+          "locator": "Factory Missions：Troubleshooting",
+          "lines": "L21623-L21640",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Mission Mode（可选模式）",
+          "note": "明确 Mission 编排器本身是代理（The orchestrator is an agent），可由模型动态重规划和调整里程碑，非固定显式工作流。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，按官方文档推断。secondary_modes 核对清单（Droid CLI Quickstart、Droid CLI Reference 命令表与标志表、Interaction Modes）：droid / droid \"query\" / droid exec 均为 model_loop；--use-spec / Shift+Tab（Spec Mode）为只读规划后退出回 Normal Mode，仍属 model_loop；/missions / --mission（Mission Mode）为代理编排器，仍属 model_loop；/review、/readiness-report、/readiness-fix、/btw、/side 均在模型循环或附带提问内；!（Bash mode）不经模型，不计入。因此 secondary_modes 判为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "推断：默认内置 TodoWrite 工具供主代理与所有内置／自定义子代理跟踪结构化任务条目，并由 TUI 展示进度（settings 中 todoDisplayMode 可配置显示方式），但不强制按表顺序拦截执行。可选：Spec Mode（Shift+Tab 或 --use-spec）可先产出只读计划并由 ExitSpecMode 请求批准（总则 R3 第二档）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#settings",
+          "locator": "Settings：Display and UI（todoDisplayMode）",
+          "lines": "L1561-L1563",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 TUI 设置",
+          "note": "说明终端界面内置 todo list 展示配置 todoDisplayMode。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#custom-droids-subagents",
+          "locator": "Custom droids (subagents)：Configuration 与 Foreground and background",
+          "lines": "L31877-L31956",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "内置与自定义子代理默认工具",
+          "note": "明确 TodoWrite 始终包含在每个 droid 中用于跟踪任务，Task 前台运行时实时流式输出 TodoWrite 更新。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：AskUser tool improvements / Tool format tolerance",
+          "lines": "L54921,L55531",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "主会话与子代理工具",
+          "note": "确认 TodoWrite 为内置工具，可与 AskUser 并行调用。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，无默认系统提示原文可查，按官方设置与子代理文档推断默认带 TodoWrite 结构化任务表。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：模型完成回复（不再请求工具）后结束本轮；用户可通过 Ctrl+C 中断当前操作（通知 Hooks 的 idle_prompt 亦注明用户取消回合后等待输入）。可选：hooksDisabled 默认 false，用户可自行配置 Stop／SubagentStop 钩子返回 decision: \"block\" 或退出码 2 阻止结束，但默认安装无预置钩子；Mission Mode 含验证工作流，需经 /missions 或 --mission 进入；文档未涉及是否存在内部默认步数或轮数上限（budget 未确认）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#droid-cli-reference",
+          "locator": "Droid CLI Reference：Keyboard shortcuts（Ctrl+C）",
+          "lines": "L2310",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认交互式 CLI",
+          "note": "Ctrl+C 取消当前操作／中断代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#hooks",
+          "locator": "Hooks：Notification types（idle_prompt）与 PostToolUse, prompt, and stop control",
+          "lines": "L33152-L33157,L33236",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "回合结束与用户取消行为",
+          "note": "说明用户取消回合后触发 idle_prompt 通知而非 Stop 钩子；正常结束时触发 Stop（未配置用户钩子时直接结束）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：CLI v0.239.0（Responses with no output）与 CLI v1.2.0（Stopping during turn wrap-up）",
+          "lines": "L51059,L51484",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "主循环结束判定",
+          "note": "证实模型结束响应且无工具输出时由框架结束或给出引导，且用户在回合收尾时停止不会再开新一轮。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，按官方文档与发布说明推断 model_end_signal 与 user_interrupt；是否存在默认内部轮数/步数上限（budget）在文档中未见说明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair"
+      ],
+      "facets": {
+        "unresolved": [
+          "framework_input_repair"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "推断：call_retry 表现为请求超时、流中断（cut off mid-stream）及重复输出恢复时框架自动重试（并有重连次数上限）；model_self_repair 表现为 Droid Shield 拦截含密钥的 git commit/push 后报告检出结果、Hooks（PreToolUse deny／PostToolUse block／退出码 2）将拦截理由或 stderr 交回模型，以及运行期被拒绝请求的恢复。文档未涉及 workflow_branch 与认证/额度失败后暂停原地续跑的 escalate_to_human（限额报错后需用户运行 /limits 再重试）。疑似 framework_input_repair：发布说明提到对 AskUser 与 TodoWrite 响应格式变体的容错，但不确定是否属于通用入参模式修正。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：CLI v0.241.0、v0.239.0、v0.250.0、v1.3.0",
+          "lines": "L51038,L51167,L51382,L51389,L51417,L51487",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 请求与流式恢复",
+          "note": "记录请求超时自动重试、流中断响应自动重试、重复输出恢复重试、被拒请求恢复及重连次数上限。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#hooks",
+          "locator": "Hooks：Hook output 与 PreToolUse / PostToolUse control",
+          "lines": "L33199,L33225,L33234",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "钩子拦截与反馈",
+          "note": "说明 PreToolUse deny、PostToolUse block 及退出码 2 会将原因或 stderr 交回 Droid 供其改写继续。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#droid-shield",
+          "locator": "Droid Shield：How Droid Shield works",
+          "lines": "L30102-L30108",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认开启的 git 安全检查",
+          "note": "检测到密钥时阻止 git 操作并报告发现位置。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：Tool format tolerance",
+          "lines": "L54921",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "AskUser 与 TodoWrite 工具解析",
+          "note": "改进对 AskUser 与 TodoWrite 工具响应格式变体的容错（作为 framework_input_repair 疑似迹象）。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依赖官方发布说明与 Hooks/Droid Shield 文档推断。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "subprocess_protocol",
+      "unknown_reason": null,
+      "value_note": "推断：交互式 TUI（droid）在本机拉起一个 daemon 进程承载代理会话，并在 TUI 退出时停止该 daemon；代理循环与工具执行整体在所拉起的本机 daemon 进程一侧运行。因核心进程由前端拉起且不比前端应用活得久，按判定归为 subprocess_protocol。可选：独立运行 droid daemon --remote-control 可作为常驻服务连接远端。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：v0.60.0（TUI daemon shutdown）、v0.105.0（TUI daemon session switching）、v0.111.0（Faster /new and /clear）",
+          "lines": "L54081,L54272,L55239",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "交互式 TUI 与本机 daemon 生灭关系",
+          "note": "证明 TUI 会拉起本机 daemon 会话，并在 TUI 关闭时停止该 TUI 拉起的 daemon。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#data-flows-and-privacy",
+          "locator": "Data Flows & Privacy：Code and file access",
+          "lines": "L33917",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "执行核心运行位置",
+          "note": "说明代理循环与运行时完全在运行 Droid 的本机执行。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，文档正文未详细说明 TUI 与 daemon 的进程间通信协议细节（端口或管道），按生灭关系推断为 subprocess_protocol。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：文件读写直接在运行 Droid 的本机执行核心进程内访问本地文件系统（main_process）；Shell 命令通过 Execute 工具在本地子进程中运行（subprocess）。默认安装未开启 OS 级沙箱（sandbox.enabled 未设）；可选：用户可在设置中开启 sandbox（macOS Seatbelt / Linux bubblewrap），或使用本地/远端容器与 MCP 外部服务。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#data-flows-and-privacy",
+          "locator": "Data Flows & Privacy：Code and file access",
+          "lines": "L33912-L33918",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认本地文件读写与运行时",
+          "note": "说明 Droid 直接从本地文件系统读写文件并应用补丁，代理循环与运行时完全在本机执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#autonomy-level",
+          "locator": "Autonomy Level：Choose a level",
+          "lines": "L29591",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "命令执行工具",
+          "note": "说明 Execute 工具用于执行 shell 命令。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：Background command cleanup 与 Command cleanup with worker threads",
+          "lines": "L51162,L51440",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "命令子进程生命周期",
+          "note": "证实命令以子进程方式运行并在 Droid 进程退出时清理停止。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#sandbox",
+          "locator": "Sandbox（via Settings）",
+          "lines": "L1760",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认沙箱状态",
+          "note": "sandbox 设置默认未启用（unset）。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，按 Data Flows & Privacy 与 CLI 命令清理说明推断为 main_process 与 subprocess。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "推断：会话历史由本机执行核心（TUI 拉起的 daemon 会话侧）持久化为本地 ~/.factory/projects/.../session.jsonl 文件，并通过 droid --resume 或 droid search 从本地读回恢复。cloudSessionSync 默认为 true，会将 CLI 会话镜像同步到 Factory web，但本地存储为主副本、关闭同步仍可工作，故不计入 state_service。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#hooks",
+          "locator": "Hooks：Hook input（transcript_path 示例）",
+          "lines": "L33166,L33179",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "会话本地持久化路径",
+          "note": "显示会话记录以 session.jsonl 形式保存在本机 ~/.factory/projects/.../ 目录。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#droid-cli-reference",
+          "locator": "Droid CLI Reference：Droid CLI commands（--resume、search）",
+          "lines": "L2153,L2160",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "本地会话恢复与检索",
+          "note": "支持从本地会话恢复（--resume）及跨本地会话检索（droid search）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#settings",
+          "locator": "Settings：Available settings（cloudSessionSync）与 Cloud session sync",
+          "lines": "L1323,L1381-L1388",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "云端会话镜像默认开关",
+          "note": "cloudSessionSync 默认 true 将会话镜像到 Factory web，设为 false 时仅保留本地。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，按本机 JSONL 持久化与 daemon 会话管理推断权威副本在 execution_core。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：每个会话分配独立的 session_id 并对应各自本地 session.jsonl 记录文件；/new、/clear 与会话切换可在 TUI daemon 内进行，默认不强制每会话独立进程、专用工作目录、覆盖文件系统或容器。可选：通过 -w / --worktree 参数可为会话创建独立 Git 工作树（working_directory）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#hooks",
+          "locator": "Hooks：Hook input（session_id 与 transcript_path）",
+          "lines": "L33165-L33179",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "会话标识与存储",
+          "note": "每个会话具备唯一 session_id 与对应的 transcript_path。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#droid-cli-reference",
+          "locator": "Droid CLI Reference：Git worktrees（可选隔离）与 --resume / -s",
+          "lines": "L2153,L2158,L2492-L2503",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "会话标识与可选工作树隔离",
+          "note": "默认按 session_id 区分会话，-w/--worktree 为需显式传入的可选参数。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：v0.105.0（TUI daemon session switching）与 v0.111.0（/new and /clear）",
+          "lines": "L54081,L54272",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "TUI daemon 内会话切换",
+          "note": "同一 TUI daemon 可切换或新建会话，说明默认非每会话独立进程。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，按 session_id 与 daemon 会话切换行为推断仅 logical_id。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "推断：CLI 默认安装即内置对四种不同接口协议的适配实现（anthropic Messages API、openai Responses API、generic-chat-completion-api Chat Completions API、bedrock-converse AWS Bedrock Converse API），用户仅需在 settings.json 的 customModels 中添加配置即可启用且密钥保留本地。在当前配置钉住的 Factory 账户登录前提下，默认模型 gpt-5.6-sol 经 Factory 托管推理服务调用。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#custom-models-byok",
+          "locator": "Custom Models (BYOK)：Understanding providers",
+          "lines": "L29122-L29124,L29475-L29485",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 内置多协议适配能力",
+          "note": "明确 CLI 原生支持 anthropic、openai、generic-chat-completion-api、bedrock-converse 四种不同 API 协议格式，且密钥保留在本地。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#data-flows-and-privacy",
+          "locator": "Data Flows & Privacy：LLM requests and model-specific guarantees",
+          "lines": "L33926-L33930",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Factory 托管模型请求路由",
+          "note": "说明 Droid 可直连各家官方或自定义端点，在托管配置下经 Factory 托管推理服务路由。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "按 F09 scope_rule 协议能力口径，CLI 默认安装内置四种不同协议适配器，故取 adapter_layer，并注明钉住环境使用 Factory 托管推理。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：1) native_structured：模型通过各提供方原生结构化工具调用字段（tool_use / tool_call，含 name、tool_use_id、input）发起调用；2) protocol_translation：默认开放 MCP 扩展点（/mcp 或 droid mcp add，支持 stdio/http/sse），将外部 MCP 工具登记为 mcp__<server>__<tool> 供模型调用；3) script_dispatch：默认内置 Script 工具，模型可在脚本中批量或条件调用其他工具（如 WebSearch、图像工具等），由框架在执行前请求权限并回传结果。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#droid-python-sdk",
+          "locator": "Droid Python SDK：Message types（ToolCall、ToolResult）与 Full Changelog（parallel tool calling）",
+          "lines": "L11284-L11285,L55473",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "SDK 事件模型与并行工具调用记录证实工具调用使用结构化的 tool_use_id、name 与 input。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#model-context-protocol-mcp",
+          "locator": "Model Context Protocol (MCP) 与 Hooks（MCP 工具命名）",
+          "lines": "L31202,L33073",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认开放的 MCP 协议转换",
+          "note": "支持通过 droid mcp add 或 /mcp 接入 stdio/http/sse MCP 服务，工具以 mcp__<server>__<tool> 形式暴露。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：Script 相关条目与 Enterprise Controls（webSearchDisabled）",
+          "lines": "L36116,L51414,L51528,L51533,L51552",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "内置 Script 工具分派",
+          "note": "证实 Script 工具可在内部调用 WebSearch 等其他工具，并由框架进行运行前/运行中权限审批与结果展示。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，结合文档与发布说明推断三项取值。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role",
+          "failover"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "推断：主执行链默认使用产品默认型号 gpt-5.6-sol，内置子代理（worker 为 medium 复杂度、explorer 为 light 复杂度）的 subagentModelSettings 各档默认均为 inherit，Task 工具本身无直接指定 model 的参数，modelFallbacks 默认为 {}。可选：用户可通过 /model 切换型号或选用 Factory Router（Auto Model）、在 settings.json 配置 subagentModelSettings 或 modelFallbacks、或在自定义 droid 中指定 model。auxiliary_models：图像生成默认开启（imageGenerationEnabled: true），GenerateImage 工具固定使用独立图像型号 GPT Image 2.5 Sunburst（per_role）并在被拒或失败时按 Sunburst -> Flare -> Gemini 3 Pro Image 顺序自动回退（failover）；上下文压缩 compactionModel 默认 same（与主型号相同）。子维度未确认：标题生成、联网搜索与网页抓取（WebSearch/FetchUrl）未见文档说明是否使用独立辅助模型。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#settings",
+          "locator": "Settings：Available settings（model）、Subagent model settings、Context and compaction",
+          "lines": "L1317,L1669-L1683,L1697-L1704",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "主模型、子代理模型与压缩/回退默认值",
+          "note": "model 默认 Product default，subagentModelSettings 默认 inherit，compactionModel 默认 same，modelFallbacks 默认 {}。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#custom-droids-subagents",
+          "locator": "Custom droids (subagents)：Invoking custom droids 与 Model selection",
+          "lines": "L31941-L31950,L31987-L31997",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Task 工具参数与子代理模型解析",
+          "note": "Task 工具接受 complexity 参数而不接受直接 model 参数，内置 worker/explorer 默认 inherit。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#image-generation",
+          "locator": "Image generation：Choose a model 与 Automatic fallback",
+          "lines": "L1819-L1821,L1860,L1920-L1925",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "GenerateImage 辅助模型与自动回退",
+          "note": "图像生成默认开启，使用独立于会话主模型的 GPT Image 2.5 Sunburst，并在失败或拒答时自动回退至 Flare 和 Gemini 3 Pro Image。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "auxiliary_models 核对清单：1) 标题生成：文档未见说明是否调用模型或用何型号（未确认）；2) 上下文压缩或摘要：compactionModel 默认 same；3) 动作审核分类：Droid Shield 2.0 分类模型属 Private Preview 默认不开启（总则 R10），无其他默认审核分类模型；4) 联网搜索与网页抓取：有 WebSearch/FetchUrl，未见文档说明内部型号（未确认）；5) 媒体理解：图像附件直接随请求发给主模型（无独立辅助模型）；6) 生成类工具：GenerateImage 默认开启，per_role + failover。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "unknown",
+      "value": null,
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": "closed_source",
+      "value_note": "文档（Settings）仅列出单次请求超时 llmRequestTimeout、子代理无活动超时 subagentInactivityTimeout（均不计入总时长）及压缩触发阈值 compactionTokenLimit（属上下文管理），Individual Plans 列出 5 小时/7 天/30 天订阅限额（属服务商/订阅侧限额）；客户端是否对单任务轮数、调用次数、总时长或默认输出上限（output_limit）设有硬编码默认阈值在闭源文档中未作说明。注：发布说明 CLI v0.241.0（L51389）提到“Long responses cut short - A response cut off mid-stream is now retried so the turn can finish”，可能涉及流中断或输出截断重试，但无法确认是否属于 output_limit 截断恢复。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#settings",
+          "locator": "Settings：Context and compaction 与 Infrastructure",
+          "lines": "L1690-L1696,L1730-L1737",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "超时与上下文阈值设置",
+          "note": "仅记录单次请求超时 llmRequestTimeout、子代理停滞超时 subagentInactivityTimeout 与压缩阈值，未见任务级调用次数、总时长或默认输出上限设置。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/#full-changelog",
+          "locator": "Full Changelog：CLI v0.241.0（Long responses cut short）",
+          "lines": "L51389",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "流中断/截断重试线索",
+          "note": "提到流中途截断的响应会重试，但闭源无法确认是否属于 output_limit 默认上限及截断恢复。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "闭源产品，设置参考未说明任务级内部预算或默认 output_limit，按总则 R6 记 unknown（closed_source）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": null
+      },
+      "unknown_reason": null,
+      "value_note": "推断：官方 BYOK 与 SDK 文档说明 Droid 按轮累积对话历史并在超过 compactionTokenLimit（默认 250,000）时自动压缩旧历史，使请求不超过模型上下文窗口，据此推断主循环每次构造请求使用顺序消息（sequential_messages）。闭源实现不可见，请求构造内部是否经多层折叠未在文档中说明。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Settings — Context and compaction (compactionTokenLimit)",
+          "lines": "L1685-L1705",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "说明 Droid 按 compactionTokenLimit 阈值自动压缩当前会话以保持在上下文窗口内。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Custom Models (BYOK) — maxContextLimit",
+          "lines": "L29212-L29225",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "说明 Droid 在默认 250,000 token 阈值触发压缩以留在上下文窗口内，不会发送超长消息。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid TypeScript SDK — Token usage",
+          "lines": "L13310-L13332",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同执行核心（SDK 驱动本地 droid 进程）",
+          "note": "说明后续回合会把先前对话历史再次作为输入发送，并在接近阈值时触发压缩。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：docs-llms-full.txt 仅说明对话历史逐轮累积与达阈值自动压缩，未公开每次请求构造在内存/存储间经过的内部层（layers 写 null）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：Settings 与 SDK 文档说明达到 compactionTokenLimit 时自动摘要压缩旧对话历史（summarization），更新日志亦记请求过大时自动压缩并重试；早期 CLI 更新日志说明对 @ 引用文件、MCP 工具结果和 Task 工具结果按字符或上限截断以防溢出（truncation）。可选：用户可通过 /compress 手动触发压缩。文档未涉及：tool_result_replacement、segment_selection。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Settings — Context and compaction",
+          "lines": "L1685-L1705",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "compactionTokenLimit 与 compactionModel 控制达到阈值时的自动摘要压缩。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid Python SDK — Compact & Full Changelog (Oversized request recovery)",
+          "lines": "L12379-L12389",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同执行核心",
+          "note": "说明 Compaction 将较早对话历史摘要以释放上下文窗口空间。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Full Changelog — Oversized request recovery & tool/file truncation",
+          "lines": "L52015, L53711, L55832, L56371",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置（含早期发布说明延续）",
+          "note": "记录请求过大时自动压缩并重试，以及对 Task、MCP 工具结果和 @ 引用文件的截断限制。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：当前参考文档未详述各工具输出截断阈值，依据 Full Changelog 早期条目按总则 R6 推断 truncation 延续。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：CLI 支持在输入中用 @ 模糊补全并引用文件（user_specified），且默认内置 Grep 内容搜索工具供模型直接按关键词/正则检索文件（keyword）。另内置 WebSearch、FetchUrl（网页检索不计入）与 Skills（说明常驻、正文按需加载，不计入）。文档未涉及：semantic_retrieval、structural_index。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid CLI Reference — Keyboard shortcuts (@ file autocomplete, Ctrl+V)",
+          "lines": "L2319-L2322",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "说明用户输入 @ 可触发文件路径自动补全与引用，Ctrl+V 可粘贴图片附件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Sandbox — Coverage and enforcement & Custom droids — Tool categories",
+          "lines": "L30401, L31860",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "列出内置文件与检索工具 Read、LS、Grep、Glob。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：官方未给出完整的默认工具清单，Grep 与 @ 引用有明确文档依据；语义检索与结构索引未在文档中出现。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：Droid 在每次会话启动与工作目录切换时自动发现并读入项目与用户目录中的 AGENTS.md（及兼容文件名 CLAUDE.md 等）作为持久指导（user_maintained_files）。另存在 droid search 命令供用户在终端检索本地历史会话，但无内置流程在新会话启动时自动注入，不计入 retrieval_store。文档未涉及：auto_summary、structured_records、retrieval_store。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "AGENTS.md — Choose the right instruction surface & Discovery and precedence",
+          "lines": "L30563-L30630",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "说明 Droid 在启动和动态发现时自动读入项目根目录、嵌套目录及 ~/.factory/ 等个人目录下的 AGENTS.md 及兼容文件。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "配置记录钉住的工作区当前不含 AGENTS.md，但按总则 R2/F16 口径，框架支持在启动时自动读入用户维护的 AGENTS.md 文件，因此计入 user_maintained_files。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "state_snapshot"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：Hooks 示例与 CLI 搜索、SDK 文档说明本地将对话消息及工具调用/结果持久化为 session.jsonl 会话记录（messages，文档未公开 JSONL 内是否含独立控制条目类型，按 F17 unknown_rule 记 messages）；SDK rewind_info/rewind 与更新日志说明会保存并在重载会话时初始化文件快照（RewindFileSnapshot，含内容哈希与大小）以支持回退恢复（state_snapshot）。文档未涉及：external_reference。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Hooks (transcript_path) & Droid CLI Reference (droid search)",
+          "lines": "L2549, L33179",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "说明会话记录持久化在 ~/.factory/projects/.../session.jsonl，包含 message_text、document、tool_use、tool_result。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid Python SDK — Rewind & Full Changelog — Session load file snapshots",
+          "lines": "L12391-L12429, L53648",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同执行核心",
+          "note": "说明会话维护可供 rewind 恢复的文件快照（RewindFileSnapshot），且在重新加载已保存会话时会初始化文件快照。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：session.jsonl 的内部行类型未公开，按 F17 unknown_rule 推断为 messages；/tree 虽显示压缩摘要、更新日志提恢复待批状态，但无法确认其是否为独立控制条目类型（event_log）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "推断：CLI 提供 droid --resume [sessionId] 与 /sessions 恢复已保存会话；SDK resumeSession() 文档说明恢复时载入保存的对话历史、工作目录与会话设置，更新日志另说明恢复时会还原待回答问题与待批准请求而不重复回放，未说明从运行中工具调用断点直接续跑，按 F18 判定记 rebuild_and_rerun。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid CLI Reference — Droid CLI commands (--resume) & Slash commands (/sessions)",
+          "lines": "L2153, L2433",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "提供 droid --resume 与 /sessions 恢复历史会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid TypeScript SDK — What persists & Full Changelog — Resumed session state",
+          "lines": "L13067, L13150-L13165, L52404",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同执行核心",
+          "note": "说明恢复时还原对话历史、工作目录、标题、会话设置以及待处理的问题与审批。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：依据 SDK resumeSession() 与 CLI --resume 文档推断为重建对话再运行。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：恢复会话时还原保存的对话历史（含先前轮次的 tool_use 与 tool_result，可由 droid search 检索且作为历史上下文供后续回合使用），同时还原工作目录路径、标题、会话设置及待处理问题/审批。恢复命令本身不自动回滚工作区文件（文件回退归 F20 /rewind-conversation）。文档未涉及：task_plan、subagent_links（文档提到 Task 的 resume=task_id 可续接子代理上下文，但未明确说明父进程重启经 droid --resume 恢复后是否仍可按原 task_id 续接）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid TypeScript SDK — What persists",
+          "lines": "L13150-L13165",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同执行核心",
+          "note": "明确列出恢复时从已保存会话还原 Conversation history、Working directory、Title 与 Session settings。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid CLI Reference — droid search flags",
+          "lines": "L2549",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "本地会话存储包含 message_text、tool_use 与 tool_result。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "TodoWrite 与 Task(resume) 在进程重启后经 droid --resume 恢复时的行为未在文档中明确交代，故不计入 task_plan 与 subagent_links。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：CLI 提供 /fork、droid --fork <id> 与 /tree 从任意消息节点分叉出新会话并保留原会话在列表中可切换（session_branch）；同时提供 /rewind-conversation（及连按三次 Esc 打开回退菜单），结合 SDK rewind_info/rewind 文档说明可将对话退回早期消息并按文件快照还原修改或删除新建文件（workspace_snapshot）。文档未涉及：compensation、idempotency_key（更新日志 v0.203.x 提恢复时不重复回放，但未说明是否按调用编号存储去重）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid CLI Reference — Slash commands (/fork, /tree, /rewind-conversation) & Session tree",
+          "lines": "L2324, L2413, L2432, L2460-L2477",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "说明 /fork、/tree 可从历史消息分叉会话，/rewind-conversation 与三次 Escape 可撤销近期改动。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Droid Python SDK — Rewind",
+          "lines": "L12391-L12429",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同执行核心",
+          "note": "说明 rewind 可将对话退回早期消息并依据文件快照恢复或删除之后变更的文件。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：工作区文件快照的容量上限与逐出策略（evicted_files）在文档中未给出具体数值。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "review",
+        "default_command": "review",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "推断：支持按工具/动作类别控制（autonomyLevel 分级、--only-tools/--remove-tools、mcpPolicy 见 tool_category）、按命令前缀匹配（permissionRules 及兼容的 commandAllowlist/Denylist/Blocklist 见 command_rule）、按路径限制读写（sandbox.filesystem.allowWrite/denyWrite/denyRead 见 file_path）及按域名限制出站网络（sandbox.network.allowedDomains 见 network_target）。默认 Normal + Autonomy Off 且未开 sandbox 时，内置读工具与策略允许的只读命令免批，文件编辑（Edit/Create/ApplyPatch）、非白名单命令（Execute，含写工作区外及联网命令）均先请求用户批准（四项默认效果均为 review）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Autonomy Level — Choose a level & How approvals work",
+          "lines": "L29589-L29615",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Normal 模式 + Autonomy Level Off",
+          "note": "说明 Off 档仅免批内置读工具和策略允许命令，文件编辑与其余命令均需批准。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Permission rules & Sandbox — Full settings reference",
+          "lines": "L29715-L29760, L30355-L30385",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置（可配置规则维度）",
+          "note": "说明 permissionRules 按命令前缀配置 allow/ask/block，sandbox 配置 filesystem 路径规则与 network.allowedDomains。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：内置默认 commandAllowlist 的完整命令清单未全部列出，但文档明确其仅含只读安全命令（如 ls、pwd、git status），构建脚本与联网命令在 Off 档下均需批准。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "推断：默认 Normal + Autonomy Off 下，需要批准的动作（Edit/Create/ApplyPatch/Execute/WebSearch/FetchUrl/MCP）在每次工具调用执行前暂停并在 TUI 提示用户逐次批准或拒绝（tool_call；UI 层为 tool_call，批准者为 user）。可选：经 Shift+Tab 或 --use-spec 进入 Spec Mode 后，ExitSpecMode 可在计划批准时一并选择后续实施的 Autonomy Level（whole_task）；开启 sandbox.enabled: true 后，Execute 运行时联网违规可弹出实时域名确认。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Autonomy Level — How approvals work & Droid Python SDK — Interaction contracts",
+          "lines": "L12045-L12090, L29593-L29615",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Normal 模式 + Autonomy Level Off",
+          "note": "说明每次需批准的工具调用在执行前暂停并由用户选择 PROCEED_ONCE 等选项放行。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "Spec Mode 需用户按 Shift+Tab 或加 --use-spec 显式进入，按总则 R3 第二档与 F22 scope_rule 记入 value_note 可选项。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": null
+      },
+      "unknown_reason": null,
+      "value_note": "推断：默认配置下由 Harness 应用层在执行前强制检查：Autonomy Level 风险分级比较、permissionRules/旧命令列表检查、内置破坏性操作安全检查，以及默认开启的 Droid Shield（enableDroidShield 默认 true，在 git commit/push 前扫描密钥并阻断）。可选：sandbox.enabled: true 可开启 macOS Seatbelt / Linux bubblewrap 操作系统隔离（os_isolation），默认未开启。子维度未确认：闭源文档未交代 Spec Mode（“should not edit files, change configuration, make commits, start services”）等只读限制是否全部由代码拦截或部分仅靠提示，prompt_only 写 null。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Agent Safety & Controls & Droid Shield & Sandbox",
+          "lines": "L30094-L30111, L30341-L30353, L34045-L34087",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置（sandbox 未开启，Droid Shield 默认开启）",
+          "note": "说明默认由权限规则、Autonomy 检查、运行时安全检查与 Droid Shield 在应用层拦截；OS 沙箱需显式设置 sandbox.enabled: true 才开启。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：核对清单中默认模式与内置 explorer 子代理有工具策略限制（tools: read-only），但 Spec Mode 的部分行为限制（如禁止启动服务、更改配置）文档只写“should not”，未说明是否全部在 Execute 等路径上由代码检查，按 F23 prompt_only 闭源规则写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：默认在本地 ~/.factory/projects/.../session.jsonl 持久化会话记录（无单独的本地逐次审批审计账本；企业 Audit Log 仅记录组织管理事件）。按顺序写入的会话记录包含用户消息（intent）、tool_use 调用及参数（actual_operation）与对应 tool_result 输出/错误（result），可通过 droid search 检索且在 SDK 中以 tool_use_id 关联。文档未涉及：approval、identity（SDK listSessions() 返回 owner 字段但未说明是登录账户还是本机用户，云端同步默认开启但未说明动作级身份落盘格式）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com/llms-full.txt",
+          "locator": "Hooks (transcript_path), Droid CLI Reference (droid search), Droid Python SDK (ToolCall/ToolResult)",
+          "lines": "L2549, L11284-L11285, L11442, L33179",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 CLI 配置",
+          "note": "说明会话持久化在 session.jsonl，包含消息文本、tool_use、tool_result 及对应的 tool_use_id。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品：session.jsonl 中是否落盘逐次审批决定（approval）或登录账户标识（identity）未在文档中说明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "推断：默认路径上主代理可通过内置 Task 工具派生内置子代理（worker、explorer）及自定义子代理（默认开启），各自在独立上下文窗口中多步调用工具。可选：通过 /missions 命令进入 Mission Mode 多代理编排。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom droids (subagents)：开头说明、Built-in droids、Invoking custom droids",
+          "lines": "L31768-L31783",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理（默认开启）",
+          "note": "说明内置子代理 worker、explorer 与自定义子代理默认开启，主代理经 Task 工具在独立上下文窗口中派生。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom droids (subagents)：Built-in droids",
+          "lines": "L31922-L31969",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理（默认开启）",
+          "note": "说明 Task 工具支持同步与 run_in_background 后台运行，配套 TaskOutput 与 TaskStop 管理生命周期。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。主代理通过默认可用工具 Task 派生多步子代理，满足 F25 present。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：主代理通过 Task 工具主动决定何时派生子代理（worker、explorer 或自定义 droid）。虽然任意会话均可用 CreateAutomation 工具创建定时任务，但本地定时任务文档写明需通过 Factory Desktop App 运行，远端则运行在 Droid Computers，不属本 CLI 入口的本地调度。文档未涉及：framework_internal（闭源无法确认框架内部是否自动派生多步辅助代理）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom droids (subagents)：Invoking custom droids",
+          "lines": "L31937-L31950",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认主代理委派路径",
+          "note": "主代理模型通过 Task 工具（传 subagent_type、prompt 等参数）创建子代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom Automations：Manage an automation、Create automations from a Droid session",
+          "lines": "L15916-L15920",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "自动化运行宿主边界",
+          "note": "本机定时自动化需通过桌面应用（Factory App）运行，不由 Droid CLI 独立调度。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。用户用自然语言请主代理委派时仍由主代理调 Task，记 main_agent；/missions 为可选命令路径，不计入默认路径。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：每个子代理在全新独立上下文窗口中运行（L31768-L31774）；可通过 Task 的 resume 参数传入已有 task_id 续发消息并保留完整上下文（L31949、L31967）；子代理继承父会话工作目录并在同一项目目录读写文件（L31928、L31939、发布说明 L54516）。权限继承：subagentAutonomyLevel 默认 inherit，继承父会话当前档位（本配置为 Off）。文档未涉及：shared_state。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom droids (subagents)：开头说明与 Resuming and parallel runs",
+          "lines": "L31768-L31777",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理上下文隔离与启动输入",
+          "note": "说明每次调用都在全新上下文窗口运行，只带任务说明，仅交回最终消息。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom droids (subagents)：Invoking custom droids、Autonomy level",
+          "lines": "L31943-L31985",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理续派与权限继承",
+          "note": "Task 的 resume 参数向已有子代理会话续发后续轮次；subagentAutonomyLevel 默认 inherit 继承父会话档位。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Full Changelog：CLI v0.101 / subagent working directory fix",
+          "lines": "L54516",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理工作目录",
+          "note": "说明子代理默认继承父会话工作目录，在同一工作区读写文件。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。start_context 取 task_brief，因为默认调用 Task 不传 resume 时子代理在全新上下文窗口中接收父代理传入的 prompt 任务说明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：默认前台 Task 调用阻塞等待子代理完成并返回最终消息（L31955）；模型可选 run_in_background: true 立即返回 task_id 并异步运行，通过 TaskOutput 等待或轮询、TaskStop 终止（L31956-L31963）。取消传播依据旧版发布说明（L56363）写明“Fixed task subagents to properly terminate on abort”及 CLI 退出清理后台进程（L54166）。cancel_depth 为 direct_children（子代理无法再派子代理，L31782）。cancel_coverage 写 null：仅查到中止/abort 时连带终止，未见取消等待调用或取消父会话等其他方式的说明。文档未涉及：shared_board。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom droids (subagents)：Foreground and background",
+          "lines": "L31953-L31969",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理同步与异步等待",
+          "note": "说明前台 Task 阻塞等待结果返回，run_in_background=true 异步返回 task_id 并用 TaskOutput/TaskStop 管理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Full Changelog：Fixed task subagents to properly terminate on abort",
+          "lines": "L56363",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理取消传播",
+          "note": "发布说明写明修复了 Task 子代理在父代理中止（abort）时正确终止。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档与发布说明推断。cancel_coverage 逐项判：用户打断/abort 当前回合有材料证明连带；取消等待中的调用、取消父运行（不退出程序）未见文档说明，按规则闭源有材料的都连带、其余无材料写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：内置工具（Read、Edit、Execute、Task 等）在核心内实现（internal_code，默认在用且所选入口直接开放）；用户可通过 /mcp 或 mcp.json 添加外部 MCP 服务（external_protocol_service，所选入口直接开放）；官方 TypeScript/Python SDK 支持通过 createSdkMcpServer/create_sdk_mcp_server 与 tool() 在会话中声明进程内工具（embedder_declared，需另装 SDK，不进 via_default_entry）。插件仅打包技能、命令、droid、输出样式、钩子与 MCP 配置，不含独立工具注册 API。子维度未确认：文档提及存在 Factory 默认插件（L36430）但未列出其内容，无法确认是否含默认 MCP 服务。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Model Context Protocol (MCP)：Quick start、Configuration file",
+          "lines": "L31198-L31203",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "外部协议服务",
+          "note": "支持通过 /mcp、droid mcp add 或 mcp.json 接入 stdio/http/sse MCP 服务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Droid TypeScript SDK / Droid Python SDK：In-process MCP tools",
+          "lines": "L13874-L13917",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "SDK 嵌入方声明工具",
+          "note": "SDK 提供 tool() 与 createSdkMcpServer()，由嵌入方为会话声明工具并在调用方进程执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Plugins：What plugins contain",
+          "lines": "L32575-L32585",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "插件边界核对",
+          "note": "插件仅含 skills、commands、droids、output-styles、hooks、mcp.json，不含代码级工具注册 API。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。已核对内置工具、插件（无工具注册 API）、MCP（外部协议）、自定义命令/脚本（不注册为模型工具）及官方 SDK（嵌入方声明工具）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：AGENTS.md/CLAUDE.md/DESIGN.md 在每次会话自动装载（project_rules）；.factory/skills/ 等目录按描述按需装载 SKILL.md，也支持 /skill-name 调用（skill_directory）；.factory/droids/*.md 定义可按名分派的子代理角色，output-styles/*.md 定义可按名切换的输出风格（role_template）；.factory/commands/ 另有独立目录装载 .md 提示模板或 #! 可执行脚本作为自定义斜杠命令（prompt_template），其中可执行脚本由框架直接运行并将输出交回会话（记入 executable_items）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "AGENTS.md：Choose the right instruction surface、Discovery and precedence",
+          "lines": "L30563-L30612",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "项目规则",
+          "note": "自动发现并加载 AGENTS.md、CLAUDE.md、DESIGN.md 等项目与个人说明文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Skills：Discovery and loading、Where skills live",
+          "lines": "L32238-L32299",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "技能目录",
+          "note": "按需发现与加载 SKILL.md，并支持 /skill-name 用户调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Custom Slash Commands：Discovery and naming、Executable commands",
+          "lines": "L32462-L32516",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "提示模板与可执行命令",
+          "note": ".factory/commands/ 装载 .md 提示模板与 #! 可执行脚本，脚本由 CLI 直接执行并把输出放回会话。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。未见按定义自动推进多步的文件型 workflow_definition。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": [
+          "prompt_template"
+        ]
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：Hooks 配置（hooks.json / settings.json，默认开启 hooksDisabled=false）支持 UserPromptSubmit（input）、PreToolUse/PostToolUse（tool_before_after）、Stop/SubagentStop/SessionEnd（end）、PreCompact（context_compaction）、SessionStart（session_start）。均可通过退出码或 JSON（如 continue: false）阻断或注入上下文，故 observe_only 均为空。SDK 流事件里的 TextDelta/ThinkingDelta 等增量块不标出阶段起止，不计 model_call。子维度未确认：文档提及存在 Factory 默认插件（L36430）但未说明是否预置了钩子，in_use_by_default 暂记 []。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Hooks：Hook events、Hook output",
+          "lines": "L33133-L33239",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "生命周期钩子（默认开启）",
+          "note": "列出 9 个钩子事件及各自通过 exit code 2、decision: block、continue: false、additionalContext 干预的能力。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。PreCompact 虽未在 L33232 列出 decision: block，但 L33202 写明所有钩子均支持 JSON continue: false 停止后续处理，故不列入 observe_only；未见 model_call 与 save 对应事件。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": []
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：同一发行版支持 droid exec 非交互子进程与 stream-jsonrpc（cli_subprocess）；支持 droid exec --output-format acp 作为 Agent Client Protocol 服务端供 JetBrains/Zed 接入（public_protocol）；官方 TypeScript SDK（@factory/droid-sdk）文档写明可连接本地 droid daemon 服务（L12856、L12889），而该本地 daemon 服务没有公开的线协议文档，按 library 例外规则记 library 且需另装官方包。所选默认入口 droid 启动交互式 TUI，不直接开放程序化嵌入，故 via_default_entry 为 []。云端 Droid Sessions API 不属本地发行版。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Droid Exec (Headless)：Execution model、Build custom flows on raw JSON-RPC",
+          "lines": "L9220-L9259",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 子进程与 ACP",
+          "note": "droid exec 支持 text/json/stream-json/stream-jsonrpc 及 acp 输出格式，支持多轮 JSON-RPC 子进程控制。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "IDE Integrations：JetBrains IDEs、Zed",
+          "lines": "L15360-L15426",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "公共协议服务端",
+          "note": "通过 droid exec --output-format acp 作为 ACP 服务端接入编辑器。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Droid TypeScript SDK：Overview、Install and authenticate",
+          "lines": "L12856-L12890",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "官方 SDK 连接本地 daemon",
+          "note": "文档写明 @factory/droid-sdk 可连接本地已有的 droid daemon，且快照中无该 daemon 的公开线协议文档。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。Python SDK 仅启动 droid 子进程，归 cli_subprocess；TS SDK 除子进程外还可连无公开线协议的本地 daemon，按 library 例外记 library 并入 needs_official_package。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": [
+          "library"
+        ]
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：终端交互界面由用户输入发起任务（user_interaction，所选入口直接开放）；droid exec、ACP 与官方 SDK 提供程序化 API 入口（api，需子命令/参数/SDK，不进 via_default_entry）。CreateAutomation 创建的本地定时自动化文档写明需通过 Factory App 桌面端运行（L15918），Webhook/Slack/GitHub 自动化则运行在 Factory 云端或 Droid Computers，均不属本 CLI 发行版。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Droid CLI Quickstart：Step 1 & Step 2",
+          "lines": "L1142-L1163",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "用户交互触发",
+          "note": "在终端运行 droid 启动交互界面并输入任务提示。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Droid Exec (Headless)：Execution model",
+          "lines": "L9220-L9259",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "API 触发",
+          "note": "通过 droid exec、JSON-RPC、ACP 及 SDK 发起任务。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。未见 CLI 发行版内独立于桌面端与云端的原生定时器或外部事件接收端。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "推断：虽然交互式 droid（TUI）会在本机拉起一个 TUI daemon 进程承载会话，但发布说明明确记录 TUI 退出时停止该 daemon（CLI v0.60.0 L55239），且 CLI 退出时清理后台进程（CLI v0.109.1 L54166），因此执行核心随前台 TUI 进程结束而退出（continues_after_ui_exit 为 no）。可选：手动运行 droid daemon 可作为独立后台进程运行。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Full Changelog：CLI v0.60.0 (TUI daemon shutdown) 与 CLI v0.109.1 (Background process cleanup)",
+          "lines": "L55239",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "交互式 TUI 进程生命周期",
+          "note": "发布说明记明 TUI 退出时停止 TUI 拉起的 daemon 进程。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Full Changelog：CLI v0.109.1 Background process cleanup",
+          "lines": "L54166",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 退出清理",
+          "note": "发布说明记明 CLI 退出时清理后台进程。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方发布说明推断。文档正文未详述 TUI daemon 的进程存活细节，按发布说明条目可推断为随前台 TUI 退出而停止。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "发布说明显示 CLI 支持在运行中排队后续消息（如 Ctrl+Enter 入队 L53313、/compress 期间输入入队 L53773、重启后排队消息投递 L51847），但文档未说明交互输入队列在本地是仅存内存还是写盘并在进程崩溃后自动恢复执行，闭源无源码可查。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Full Changelog：Queue message shortcut、Queued messages during /compress、Queued messages after restart",
+          "lines": "L53313",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "交互输入排队",
+          "note": "仅提及支持在运行中排队消息，未说明进程崩溃后的持久化与自动恢复语义。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "闭源产品且官方文档未说明队列在进程崩溃后的持久化与自动续行语义（仅有一句“session restarts”修复但未明指 CLI 本地崩溃恢复），按总则 R6 记 unknown（closed_source），interactive_queue 留 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": null
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：默认 Autonomy Level Off 下文件编辑、多数命令、联网及 MCP 调用均暂停等待用户批准（blocking_approval，permission），内置 AskUser 工具也会暂停提问等待用户回答（question）；默认开启声音提醒（completionSound 默认 fx-ok01、awaitingInputSound 默认 fx-ack01、soundFocusMode 默认 always），在完成或等待输入时主动发出提示音（message_notification）。文档未涉及：resumable_todo、structured_handoff。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Interaction Modes：Set Autonomy Level separately",
+          "lines": "L29977-L29988",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认权限审批",
+          "note": "默认 Off 档仅免批内置读工具与策略允许命令，其余操作暂停请求批准。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Settings：Available settings 与 Sound notifications",
+          "lines": "L1325-L1327",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认声音通知",
+          "note": "completionSound（fx-ok01）、awaitingInputSound（fx-ack01）与 soundFocusMode（always）默认开启。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.factory.com",
+          "locator": "Full Changelog：CLI v0.151.0 Cancel AskUser prompts",
+          "lines": "L53132",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "AskUser 阻塞提问",
+          "note": "AskUser 工具会暂停等待用户回答，取消提问会中断代理。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品，依据官方文档导出推断。权限审批与 AskUser 提问分别对应 block_kind 的 permission 与 question；TodoWrite 属代理自用清单不计 resumable_todo。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,1513 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "C01__hermes-agent__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "主入口 hermes（display.interface=cli）通过 GatewayAgent 连接本机网关，在 AIAgent.run_conversation 中按模型输出决定工具调用并回传结果循环。其他环境：/moa 默认预设需要 openai-codex 与 openrouter 凭据（本配置只有 Nous Portal OAuth），需另配凭据或改预设；/plan 注入计划提示后仍走同一模型循环；/goal 与 /loop 属于回合间自动续跑/定时唤醒的外层，每轮内部仍为模型循环；execute_code 在单次工具调用内跑完。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/gateway_agent.py#L1-L9",
+          "locator": "hermes_cli/gateway_agent.py（GatewayAgent）",
+          "lines": "L1-L9",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 CLI 入口",
+          "note": "经典 CLI 通过 GatewayAgent 把回合交给共享网关内的 AIAgent.run_conversation 执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L1419-L1427",
+          "locator": "hermes_cli/config_defaults.py（moa.presets.default）",
+          "lines": "L1419-L1427",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "次要模式核对",
+          "note": "默认 MoA 预设使用 openai-codex 与 openrouter，钉住环境未配置对应凭据。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 website/docs/reference/slash-commands.md、website/docs/user-guide/cli.md、hermes_cli/main.py 子命令与 skills/ 目录：/plan、/goal、/loop、/bg、/btw 均不改变任务内部的 model_loop；hermes console 不调用模型；/moa 默认预设需要本配置未提供的 openai-codex/openrouter 凭据；随包技能中无独立工作流/调度器运行时，因此 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "默认工具集 hermes-cli 包含 todo_list（经默认开启的 tool_search 延迟加载桥接暴露给模型，模型无需用户命令即可发现并调用），由 TodoStore 在内存中维护带状态（pending/in_progress/completed/cancelled）的任务表并在上下文压缩后重新注入，但不强制按表顺序执行。系统提示未要求先输出计划；可选：用户输入 /plan 可进入仅写 .hermes/plans/ 的只读计划提示模式（prompt_text_only）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/toolsets.py#L11-L37",
+          "locator": "toolsets.py（_HERMES_CORE_TOOLS）",
+          "lines": "L11-L37",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具集 hermes-cli",
+          "note": "todo_list 列入核心工具集 _HERMES_CORE_TOOLS。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/todo_tool.py#L1-L35",
+          "locator": "tools/todo_tool.py（TodoStore）",
+          "lines": "L1-L35",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认计划工具",
+          "note": "TodoStore 维护带修订号和状态的任务表并在压缩后重注，不强制按顺序执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/plan_prompt.py#L1-L26",
+          "locator": "agent/plan_prompt.py（build_plan_prompt）",
+          "lines": "L1-L26",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "可选 /plan 命令",
+          "note": "/plan 仅在用户显式输入斜杠命令时注入计划提示，无执行器约束。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "verification_condition",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "主循环在模型不再请求工具时结束（model_end_signal），用户可通过中断键或停止请求中止（user_interrupt）。verification_condition 来自默认开放的 delegate_task：模型可在派生时传入 output_schema，子代理最终回复不满足 JSON Schema 时由框架打回并触发一次重试（_validate_child_output_schema）；主循环自身无结束前验证拦截。budget 来自自动派生的子代理与后台审阅：主循环 agent.max_turns 默认 null（不限），delegate_task 子代理默认 delegation.max_iterations=250，默认开启的回合后后台审阅分支 auxiliary.background_review 固定上限 16 步及上下文派生的 max_input_tokens（总则 R4）；可选：/goal 默认 20 轮、/loop 默认 100 次、agent.run_budget_seconds。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/delegate_tool_child_run.py#L547-L591",
+          "locator": "tools/delegate_tool_child_run.py（_validate_child_output_schema）",
+          "lines": "L547-L591",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "子代理结束验证",
+          "note": "子代理结束前校验 output_schema，不通过时触发一次带校验错误的重试回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L1344-L1346",
+          "locator": "hermes_cli/config_defaults.py（delegation.max_iterations）",
+          "lines": "L1344-L1346",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "子代理步数预算",
+          "note": "每个子代理默认独立步数上限为 250。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/background_review.py#L173-L230",
+          "locator": "agent/background_review.py（_REVIEW_MAX_ITERATIONS, _review_input_token_budget）",
+          "lines": "L173-L230",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认后台审阅分支预算",
+          "note": "默认开启的后台审阅多步代理上限 16 步及 75% 上下文窗口（封顶 60 万）输入 Token 预算。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/gateway_agent.py#L587-L603",
+          "locator": "hermes_cli/gateway_agent.py（interrupt）",
+          "lines": "L587-L603",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 CLI 用户中断",
+          "note": "前端通过 session.interrupt 中断正在进行的网关回合。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：API 瞬时错误默认重试（agent.api_max_retries=3，并有 auto_recovery_cycles=5 的带倒计时自动恢复等待及 empty_response_guard）。model_self_repair：工具报错与写保护/黑名单拒绝理由作为工具结果回传模型；agent.stall_guards 默认开启，对连续相同失败（warn_after=2/3）及重复调用循环注入纠正提示（交互模式下 hard_stop_enabled 默认 false）。framework_input_repair：model_tools.handle_function_call 在执行前调用 coerce_tool_args 按工具 JSON Schema 自动转换字符串形态的 JSON 对象/数组/数字/布尔及单值包装列表。认证 401 或账单错误仅提示补救命令并结束本轮，不暂停等待后从原处续跑，故不记 escalate_to_human。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L117-L141",
+          "locator": "hermes_cli/config_defaults.py（api_max_retries, auto_recovery_cycles, empty_response_guard）",
+          "lines": "L117-L141",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 API 重试配置",
+          "note": "API 错默认重试 3 次，瞬时故障另有 5 轮自动等待恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/tool_guardrails.py#L115-L152",
+          "locator": "agent/tool_guardrails.py（ToolCallGuardrailConfig）",
+          "lines": "L115-L152",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认防卡死护栏",
+          "note": "默认开启警告注入（warnings_enabled=True），重复失败/无进展循环注入纠正提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/arg_coercion.py#L21-L86",
+          "locator": "tools/arg_coercion.py（coerce_tool_args）；model_tools.py L914",
+          "lines": "L21-L86",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "工具调用参数修正",
+          "note": "执行前按工具 JSON Schema 自动把字符串化的 JSON/标量转换成目标类型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "经典 CLI（hermes）不在终端进程内运行 AIAgent，而是发现或自动拉起本机网关守护进程，经本地 WebSocket 连接并提交回合；退出 CLI 只断开连接，已接受的回合在网关进程内继续，自动拉起的无托管网关在空闲 600 秒（gateway.unmanaged_idle_exit_seconds=600）后才自行退出。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/cli_agent_setup_mixin.py#L647-L667",
+          "locator": "hermes_cli/cli_agent_setup_mixin.py（_init_agent）",
+          "lines": "L647-L667",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 CLI 启动路径",
+          "note": "固定使用 GatewayAgent 并建立本地网关会话，无进程内执行回退。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/gateway_runtime.py#L414-L432",
+          "locator": "hermes_cli/gateway_runtime.py（ensure_gateway_runtime）；config_defaults.py L2089",
+          "lines": "L414-L432",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "本机网关生命周期",
+          "note": "无托管网关默认空闲 600 秒退出，不随前端断开而立即结束。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "执行核心所在进程为本机网关进程。main_process：默认 terminal.backend=local 时，read_file / write_file / patch / search_files 等文件工具直接在网关进程内执行宿主文件系统读写。subprocess：terminal（subprocess.Popen 跑本机 shell）、execute_code（独立 code_kernel 子进程）、browser_exec（browser-harness 子进程及 Chromium）与 computer_use（cua-driver 子进程）在子进程中执行。云端工具经 Nous Tool Gateway（云服务，不混入本地基线）；可选：配置 docker/modal/daytona/vercel_sandbox 等容器后端或添加外部 mcp_servers。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/file_tools.py#L605-L635",
+          "locator": "tools/file_tools.py（read_file_tool）",
+          "lines": "L605-L635",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "local 后端文件工具",
+          "note": "默认 local 后端下文件工具直接在执行核心宿主路径上执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/environments/local.py#L1150-L1168",
+          "locator": "tools/environments/local.py（subprocess.Popen）",
+          "lines": "L1150-L1168",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "local 后端命令执行",
+          "note": "terminal 工具通过 subprocess.Popen 启动子进程执行命令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/code_execution_tool.py#L1-L12",
+          "locator": "tools/code_execution_tool.py（execute_code）",
+          "lines": "L1-L12",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认代码执行工具",
+          "note": "execute_code 在本机持久会话内核子进程（tools/code_kernel.py）中运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "本机网关进程（执行核心）持有会话历史并写入 ~/.hermes/state.db（SQLite），恢复会话与缓存复用均由网关读回；CLI 前端进程（GatewayAgent）不建代理也不写 state.db。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/gateway_agent.py#L1-L9",
+          "locator": "hermes_cli/gateway_agent.py（模块说明）",
+          "lines": "L1-L9",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 CLI 网关会话",
+          "note": "CLI 进程从不写 state.db，会话状态由网关进程持有与持久化。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/gateway/session_execution.py#L161-L195",
+          "locator": "gateway/session_execution.py（_build_fresh_agent）",
+          "lines": "L161-L195",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关会话执行",
+          "note": "网关中的 AIAgent 绑定 session_id 与 session_db 进行会话状态读写。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认路径下各会话在网关进程内以 session_id（logical_id）区分并按会话编号存入 state.db；同一网关进程缓存多个会话的 AIAgent，CLI 默认复用启动工作目录（不新建独立目录/工作树），也无独立文件系统视图或容器隔离。可选：hermes --worktree 可为会话创建隔离 Git 工作树；设置容器类 terminal.backend。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/gateway/session_execution.py#L130-L150",
+          "locator": "gateway/session_execution.py（_resolve_turn_agent）",
+          "lines": "L130-L150",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关多会话管理",
+          "note": "多个会话的 AIAgent 实例在同一网关进程内按 session_key 缓存运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L284-L291",
+          "locator": "hermes_cli/config_defaults.py（terminal.backend, terminal.cwd）",
+          "lines": "L284-L291",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工作目录与执行后端",
+          "note": "默认 terminal.backend=local，不新建容器或独立文件系统。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行核心内置多种互不相同的接口协议传输/适配实现（agent/transports/ 下的 chat_completions、anthropic、codex、bedrock 以及 gemini_native_adapter），在核心内部把统一消息与工具表示转为对应提供方协议。钉住环境（Nous Portal）使用 OpenAI 兼容 chat_completions 协议连接 https://inference-api.nousresearch.com/v1。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/transports/__init__.py#L1-L30",
+          "locator": "agent/transports/（chat_completions, anthropic, codex, bedrock）",
+          "lines": "L1-L30",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "核心内置协议适配层",
+          "note": "执行核心内置多种协议传输层，无需另装插件即可按提供方切换。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/plugins/model-providers/nous/__init__.py#L64-L68",
+          "locator": "plugins/model-providers/nous/__init__.py（NousProfile）",
+          "lines": "L64-L68",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "钉住环境提供方 Nous Portal",
+          "note": "Nous Portal 默认端点为 https://inference-api.nousresearch.com/v1。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：默认经模型接口原生结构化 tool_calls 字段发出并流式组装。protocol_translation：内置 MCP 客户端默认开放，用户在 config.yaml 的 mcp_servers 添加服务定义即可把 MCP 工具转为模型可调用函数并翻译调用（总则 R2）。script_dispatch：核心工具 execute_code 默认启用，模型可编写 Python 脚本通过 RPC 批量调用 read_file/write_file/patch/search_files/terminal/web_search/web_extract。参数类型不符时由 coerce_tool_args 修正（记在 F04），工具报错回传模型。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/chat_completion_helpers_tool_calls.py#L1-L35",
+          "locator": "agent/chat_completion_helpers_tool_calls.py（_ToolCallAccumulator）",
+          "lines": "L1-L35",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "从模型原生流式 tool_calls 增量组装结构化工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/mcp_tool.py#L1-L15",
+          "locator": "tools/mcp_tool.py（MCP 客户端）",
+          "lines": "L1-L15",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "外部工具协议转换",
+          "note": "内置 MCP 客户端默认可用，只需在 mcp_servers 添加服务条目即可注册外部工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/code_execution_tool.py#L1-L45",
+          "locator": "tools/code_execution_tool.py（execute_code, SANDBOX_ALLOWED_TOOLS）",
+          "lines": "L1-L45",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认脚本分派工具",
+          "note": "execute_code 默认启用，允许模型写 Python 脚本经 RPC 批量调用核心工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主循环、delegate_task 子代理（delegation.provider/model 默认留空即继承父代理，工具参数不含 model）以及默认开启的 background_review（provider=auto、model 留空时继承主型号）在主执行链均使用钉住的主型号。fallback_providers 默认为空。auxiliary_models：标题生成（prefer_fast_model 默认 false）、上下文压缩、动作审核分类均默认走主型号；联网搜索/网页抓取与生成类工具（image_generate/TTS）由 Nous Tool Gateway 托管服务处理，不涉及本框架辅助型号选择；媒体理解（auxiliary.vision）在 Nous Portal 下默认由 _try_nous(vision=True) 从 Portal 推荐接口按档位选取视觉型号槽位（型号由服务端决定），因此记 per_role。可选：/model 切换型号、/moa、或配置 delegation.model / fallback_providers。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L1311-L1325",
+          "locator": "hermes_cli/config_defaults.py（delegation）；config_defaults.py L24",
+          "lines": "L1311-L1325",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "主执行链与子代理型号",
+          "note": "子代理默认继承父代理型号，fallback_providers 默认空。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/auxiliary_client.py#L4395-L4402",
+          "locator": "agent/auxiliary_client.py（_main_route_target）",
+          "lines": "L4395-L4402",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "辅助调用默认路由",
+          "note": "非 prefer_fast 辅助任务（标题默认 false、压缩、审核）默认使用主型号。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/auxiliary_client.py#L5318-L5325",
+          "locator": "agent/auxiliary_client.py（Nous vision 分支）",
+          "lines": "L5318-L5325",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Nous Portal 视觉辅助调用",
+          "note": "Nous + vision 从 Portal /api/nous/recommended-models 按账户档位选取视觉型号。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：标题生成（主型号）、上下文压缩（主型号）、动作审核分类（主型号）、联网搜索与网页抓取（无辅助 LLM，config_defaults.py L746；搜索走托管网关）、媒体理解（Nous Portal 服务端按档位推荐视觉槽位，型号由服务端决定，故 confidence=medium）、生成类工具（托管 Tool Gateway，无客户端辅助型号选择）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit",
+        "total_tokens",
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit",
+          "total_tokens",
+          "call_count"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "output_limit：虽非 Gemini 时 agent.max_tokens 默认 null，但 turn_truncation.py 对 finish_reason==length 有专门的续写提示（最多 4 次）与提升 max_tokens 重试截断工具调用的处理，故计入 value 与 hard_stop。total_tokens：默认开启的多步后台审阅代理 auxiliary.background_review 设有上下文派生的总输入 Token 上限（75% 上下文窗口，封顶 600,000，回退 120,000），达到前停止循环（hard_stop）。call_count：主循环 agent.max_turns 默认 null（不限），但自动派生的 delegate_task 子代理默认 delegation.max_iterations=250，后台审阅分支固定上限 16 步，均强制截止（hard_stop）。agent.budget_warning_ratio 默认 null，无默认软提醒。可选：agent.max_turns、agent.budget_warning_ratio、agent.run_budget_seconds（默认 null；gateway_timeout=1800s 与 turn_liveness.timeout_s=600s 为空闲/无进展看门狗，非总时长上限）、/goal（20 轮）、/loop（100 次）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/turn_truncation.py#L1-L10",
+          "locator": "agent/turn_truncation.py（截断续写与重试）",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "单次输出截断处理",
+          "note": "对 finish_reason==length 自动注入最多 4 次续写提示并放大 max_tokens 重试截断工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/background_review.py#L173-L230",
+          "locator": "agent/background_review.py（_REVIEW_MAX_ITERATIONS, _review_input_token_budget）",
+          "lines": "L173-L230",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认后台审阅分支预算",
+          "note": "默认开启的后台审阅分支同时受 16 步调用上限与总输入 Token 预算约束。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L64-L74",
+          "locator": "hermes_cli/config_defaults.py（agent.max_turns, budget_warning_ratio, run_budget_seconds）",
+          "lines": "L64-L74",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "主循环预算默认配置",
+          "note": "主循环 max_turns、budget_warning_ratio、run_budget_seconds 默认均为 null；子代理 max_iterations=250 在 L1345。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每次向主模型发请求时，build_api_messages 直接取内存中维护的 messages 列表，剥离持久化与记账字段、按需重放最近截图并将临时检索/钩子上下文拼入当前用户消息的传输副本、前置 system 后发出。ContextCompressor.compress 压缩后在同一顺序消息列表里以带元数据标志的摘要消息（_compressed_summary）替换中间轮次，无独立控制条目解释层。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/turn_context.py",
+          "locator": "agent/turn_context.py (build_api_messages)",
+          "lines": "L1421-L1534",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认主循环请求构造",
+          "note": "从顺序列表 messages 克隆每条消息、剥离持久化字段并注入当前轮临时上下文后构造 api_messages。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/context_compressor.py",
+          "locator": "agent/context_compressor.py (_assemble_compressed)",
+          "lines": "L5535-L5566",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认上下文压缩",
+          "note": "压缩后将摘要作为带元数据标志的消息放入同一消息列表（或合并进尾部首条消息），没有独立控制条目。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "truncation：终端输出超限按 40/60 首尾截断并将全文落盘到 cache/terminal-output，read_file 超字符预算截断并提示 next_offset，execute_code 标准输出超 50KB 截断并落盘；summarization：默认开启 compression.enabled=true，超阈值或溢出时由 ContextCompressor.compress 调辅助模型对中间轮次生成摘要；tool_result_replacement：compress 默认先执行 _prune_old_tool_results（去重与将较早长工具结果替换为单行摘要占位）及 lean 模式下的 demote_stale_tail_tools（将较旧尾部工具结果替换为恢复占位提示）。proactive_prune_tokens 默认为 0（关闭）；无自动按相关性挑片段的 segment_selection。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/environments/base_output.py",
+          "locator": "tools/environments/base_output.py (_BoundedOutputCollector)",
+          "lines": "L30-L79",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认终端工具输出",
+          "note": "终端输出超限时保留 40/60 首尾窗口并将完整内容写入 spill_path。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/file_tools.py",
+          "locator": "tools/file_tools.py (_apply_char_budget)",
+          "lines": "L95-L115",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认读文件工具",
+          "note": "read_file 超出字符预算时按行截断并附带 next_offset 续读提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/context_compressor.py",
+          "locator": "agent/context_compressor.py (ContextCompressor.compress, _prune_old_tool_results)",
+          "lines": "L5422-L5535",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认上下文压缩",
+          "note": "先按阈值执行 _prune_old_tool_results 与 demote_stale_tail_tools 替换旧工具结果，再调用辅助模型对中间历史生成摘要。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py",
+          "locator": "hermes_cli/config_defaults.py (compression)",
+          "lines": "L563-L607",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "compression.enabled 默认 True，tail_mode 默认 lean，proactive_prune_tokens 默认 0。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "user_specified：用户输入里的 @file:、@folder: 等引用由 context_references 展开并内联文件内容或目录列表；keyword：hermes-cli 默认核心工具集注册了 search_files（按字面或正则检索文件内容）。代理也可通过 terminal 自行运行搜索命令，不计；web_search/web_extract/browser_* 不计；session_search 只检索跨会话历史归入 F16；技能目录摘要常驻提示、正文通过 skill_view 按需读取。无内置项目文件语义检索或结构索引工具。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/context_references.py",
+          "locator": "agent/context_references.py (@file/@folder expansion)",
+          "lines": "L313-L342",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认对话输入引用",
+          "note": "解析用户输入中的 @file: 与 @folder: 引用，校验后将文件内容或目录清单内联进消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/file_tools.py",
+          "locator": "tools/file_tools.py (search_files)",
+          "lines": "L1296-L1435",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具集 hermes-cli",
+          "note": "注册默认文本/正则搜索工具 search_files，供模型直接检索项目文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "auto_summary",
+        "retrieval_store"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "user_maintained_files：每次新会话启动时自动发现并加载 AGENTS.override.md/AGENTS.md、CLAUDE.md、.cursorrules/.cursor/rules/*.mdc 与 SOUL.md 进入系统提示；auto_summary：内置 MEMORY.md 与 USER.md 在新会话启动时整份载入系统提示，默认开启的 auxiliary.background_review（每 10 个用户回合）及 memory 工具（写审批默认关）以 § 分隔的自由文本条目自动更新并持久化；retrieval_store：核心工具集里的 session_search（默认经 tool_search 延迟加载，模型可自行发现调用）按 SQLite FTS5 全文索引检索过往会话片段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/prompt_builder.py",
+          "locator": "agent/prompt_builder.py (build_context_files_prompt)",
+          "lines": "L1720-L1735",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "新会话启动上下文文件加载",
+          "note": "按仓库根目录到 cwd 链路加载 AGENTS.md、CLAUDE.md、.cursorrules 等用户维护说明文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/memory_tool.py",
+          "locator": "tools/memory_tool.py (Memory Tool)",
+          "lines": "L1-L6",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "内置持久记忆",
+          "note": "MEMORY.md 与 USER.md 在会话开始时载入系统提示，由 memory 工具及默认开启的回合后审阅自动更新。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/session_search_tool.py",
+          "locator": "tools/session_search_tool.py (Session Search Tool)",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具集 hermes-cli",
+          "note": "session_search 基于 state.db 的 SQLite FTS5 全文索引按需检索历史会话消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "MEMORY.md/USER.md 使用 § 分隔条目并通过 old_text 子串匹配更新、启动时整份载入系统提示，按码本归入 auto_summary 而非带独立标识按条检索的 structured_records。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "external_reference"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "messages：state.db 的 sessions 与 messages 表持久化消息行（user/assistant/tool）及元字段（_compressed_summary、active、compacted、token_count、effect_disposition 等），无独立类型化控制条目；external_reference：终端输出超限落盘至 ~/.hermes/cache/terminal-output/out-*.log（按文件年龄清理，跨进程保留）及 execute_code 溢出 stdout 落盘并在消息结果中保留路径引用。可选：checkpoints.enabled=true 或 --checkpoints 开启工作区快照。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_state_common.py",
+          "locator": "hermes_state_common.py (sessions, messages DDL)",
+          "lines": "L467-L569",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "state.db 持久化表结构",
+          "note": "持久化 sessions 与 messages 表，压缩与活跃标记作为消息行字段存储。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/environments/base_output.py",
+          "locator": "tools/environments/base_output.py (_BoundedOutputCollector)",
+          "lines": "L182-L196",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "终端超限输出溢出文件",
+          "note": "超限输出写入 cache/terminal-output 持久文件并在工具结果中保留路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py",
+          "locator": "hermes_cli/config_defaults.py (checkpoints.enabled)",
+          "lines": "L482-L486",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "checkpoints.enabled 默认为 False，需手动开启。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "通过 hermes --resume <id> / -c 或交互命令 /resume，经网关 session.resume 从 state.db 读回历史消息重建对话上下文并等待下一条用户输入，未完成的调用交由模型重新决定，无步骤级检查点续跑。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/main.py",
+          "locator": "hermes_cli/main.py (--resume / --continue)",
+          "lines": "L1427-L1475",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "CLI 恢复入口",
+          "note": "解析 --resume 与 -c 参数为会话编号并恢复工作目录后进入会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/gateway_agent.py",
+          "locator": "hermes_cli/gateway_agent.py (session.resume)",
+          "lines": "L272-L345",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关会话恢复",
+          "note": "向本地网关发起 session.resume 取回会话快照与消息历史重建上下文。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "conversation：从 state.db 恢复历史消息与系统提示；task_plan：恢复时 _hydrate_from_history 及 GatewayAgent 从历史/快照还原 TodoStore 待办清单；tool_results：历史消息里的工具调用与结果随上下文带回；subagent_links：异步委派账本 async_delegations 中未交付的结果在网关启动时由 restore_undelivered_completions 重新入队并在父会话恢复后投递回父会话。不恢复工作区文件（只恢复 cwd）；外部副作用不在恢复范围内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/turn_context.py",
+          "locator": "agent/turn_context.py (_hydrate_from_history)",
+          "lines": "L772-L778",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "会话恢复状态水合",
+          "note": "恢复会话时从 conversation_history 重新水合 TodoStore 任务清单。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/async_delegation.py",
+          "locator": "tools/async_delegation.py (restore_undelivered_completions)",
+          "lines": "L347-L370",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "异步子代理结果恢复投递",
+          "note": "进程重启后从 async_delegations 表重放未交付的子代理完成事件到投递队列。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/gateway/run_notifications.py",
+          "locator": "gateway/run_notifications.py (_deliver_async_delegation_group)",
+          "lines": "L1676-L1715",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "网关通知投递",
+          "note": "将队列中的异步委派结果投递回对应的父会话，未就绪时退避重试。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "session_branch：/branch 复制当前会话建立带 parent_session_id 的新分支会话并保留原会话在 /resume 列表中；Esc Esc 或 /rewind 浏览历史后按 f 可从指定轮次分叉新分支并仅回退子分支。普通 /undo 与编辑重发直接在原会话截断回退，不留分支。可选：--checkpoints 或 checkpoints.enabled=true 开启每轮文件快照与 /rollback（默认关闭）。无补偿操作；session_admissions 仅对用户消息/定时请求入队去重，无工具调用幂等去重。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/cli_commands_mixin.py",
+          "locator": "hermes_cli/cli_commands_mixin.py (_handle_branch_command)",
+          "lines": "L930-L980",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "CLI /branch 命令",
+          "note": "创建保留原会话并复制历史消息的分支子会话，可在会话列表中切回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/cli_backtrack.py",
+          "locator": "hermes_cli/cli_backtrack.py (CLIBacktrackMixin)",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "CLI Esc Esc /rewind 分叉",
+          "note": "历史浏览模式下按 f 复用 /branch 从指定轮次分叉，原会话保持不变。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py",
+          "locator": "hermes_cli/config_defaults.py (checkpoints.enabled)",
+          "lines": "L482-L486",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认配置",
+          "note": "checkpoints.enabled 默认 False，工作区快照与 /rollback 为可选项。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "tool_category：支持 toolsets 与 approvals.mode（smart/manual/off）；command_rule：支持 approvals.deny（fnmatch 拒绝模式）与 command_allowlist；file_path：支持 security.protected_instruction_extra_patterns 与 HERMES_WRITE_SAFE_ROOT；network_target：支持 security.allow_private_urls 与 security.website_blocklist（enabled/domains）。默认效果：普通工作区编辑、一般构建命令、工作区外普通路径写入及命令行联网均直接放行（allow）；其中受保护指令文件（AGENTS.md/CLAUDE.md/SOUL.md/.cursorrules/.hermes/*）与 ~/.ssh/config 写入需人工审批，命中危险模式的命令交由辅助模型与人工审批，web_extract/vision/云端浏览器默认拦截私网与云元数据地址。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py",
+          "locator": "hermes_cli/config_defaults.py (toolsets, approvals, command_allowlist, security)",
+          "lines": "L1659-L1769",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限与规则配置项",
+          "note": "定义 approvals.mode/deny、command_allowlist、protected_instruction_extra_patterns、allow_private_urls、website_blocklist 等规则维度。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/file_tools_write_guards.py",
+          "locator": "tools/file_tools_write_guards.py (_check_protected_instruction_write, _check_approval_required_write)",
+          "lines": "L263-L407",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认文件写入保护",
+          "note": "普通文件写入不拦；受保护指令文件与 ~/.ssh/config 先过审批，硬黑名单直接报错。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user",
+          "auto_reviewer"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认 approvals.mode=smart 下，命中危险模式的 terminal/execute_code 调用在执行前先交由辅助模型（auto_reviewer，approval_smart.py）判断，低风险自动放行、高风险自动拒绝、不确定时升级给用户（user）在调用层确认；写入受保护指令文件或 ~/.ssh/config 时在调用层由用户确认（多文件 patch 整体只弹一次调用级审批）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/approval_smart.py",
+          "locator": "tools/approval_smart.py",
+          "lines": "L102-L144",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 smart 审批模式",
+          "note": "危险命令先由辅助模型进行风险评估，不确定时升级给用户人工审批。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/file_tools_write_guards.py",
+          "locator": "tools/file_tools_write_guards.py (_request_protected_instruction_approval)",
+          "lines": "L263-L359",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认文件写入审批",
+          "note": "写入受保护指令文件时按调用粒度请求一次性人工审批。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": "present"
+      },
+      "unknown_reason": null,
+      "value_note": "application_check：默认通过应用代码在执行前拦截并检查（危险命令审批与硬黑名单、write_file/patch 受保护路径与指令文件检查、web/vision/云浏览器私网与元数据 URL 检查）。默认 terminal.backend=local，无操作系统隔离与容器策略；execute_code 运行本地 Python 子进程（仅清理环境变量，未限制文件/网络能力，不计 runtime_sandbox）。prompt_only=present：内置 /plan 命令向用户交代以只读方式检查工作区并生成计划、不执行修改，但仅通过注入提示词（build_plan_prompt）约束模型，无代码层工具禁用或写拦截。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/browser_url_policy.py",
+          "locator": "tools/browser_url_policy.py",
+          "lines": "L123-L150",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认 URL 安全检查",
+          "note": "应用代码在请求前拦截云元数据及非本地路由的私网 URL。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/cli_commands_mixin.py",
+          "locator": "hermes_cli/cli_commands_mixin.py (_handle_plan_command)",
+          "lines": "L1318-L1322",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "内置 /plan 模式",
+          "note": "/plan 声明只读检查工作区并写计划而不执行，实现上仅通过 _queue_prompt_turn 发送提示词，无代码权限限制。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "逐项核对 prompt_only 清单：（1）默认模式 smart 由 approval.py 与 file_tools_write_guards.py 代码检查执行；（2）内置 /plan 命令（commands.py L166, cli_commands_mixin.py L1318-1322）声明只读检查而不执行，仅靠 build_plan_prompt 提示落实、无代码拦截，故记 present；（3）delegate_task 无只读内置角色；（4）安全配置项如 allow_private_urls、protected_instruction_files 均有对应代码检查。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "普通会话记录（state.db 的 messages 表）按同一会话顺序写入 user 请求（intent）、assistant 消息里的 tool_calls（含调用编号、工具名与参数，actual_operation）以及按 tool_call_id 关联的 tool 结果与 effect_disposition（result）。无专门审计账本持久化关联到 tool_call_id 的审批放行/拒绝决定（smart 审批仅打日志或触发未默认启用的插件钩子）；本地 CLI 默认无多账户登录身份。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_state_common.py",
+          "locator": "hermes_state_common.py (messages table)",
+          "lines": "L537-L569",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "state.db 会话持久化",
+          "note": "同一会话按序持久化 user 消息、assistant tool_calls 与带 tool_call_id 的 tool 结果及 effect_disposition。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/approval_context.py",
+          "locator": "tools/approval_context.py (_fire_approval_hook)",
+          "lines": "L55-L75",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "审批生命周期",
+          "note": "审批决定仅触发可选插件钩子与普通日志，不写入持久化审计表。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认工具集 hermes-cli 含 delegate_task，可由主代理派生带独立上下文的多步子代理并由框架追踪；此外默认开启回合后后台审阅代理（auxiliary.background_review.enabled=true，可多步调用 memory/skill_manage 等白名单工具）、cronjob_manage 定时任务直接创建的独立代理运行，以及用户命令 /review 与 /refine 触发的派生代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/toolsets.py#L11-L37",
+          "locator": "toolsets.py (_HERMES_CORE_TOOLS, hermes-cli)",
+          "lines": "L11-L37",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认工具集 hermes-cli 含 delegate_task",
+          "note": "默认启用的 hermes-cli 工具集包含 delegate_task，且 delegation 不在默认关闭列表中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/delegate_tool.py#L566-L680",
+          "locator": "tools/delegate_tool.py (delegate_task)",
+          "lines": "L566-L680",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认路径委派入口",
+          "note": "delegate_task 创建独立子代理 AIAgent 实例，并在全局注册表与异步队列中跟踪其运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/background_review.py#L173-L251",
+          "locator": "agent/background_review.py (_REVIEW_MAX_ITERATIONS, is_background_review_enabled)",
+          "lines": "L173-L251",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认开启的后台审阅代理",
+          "note": "auxiliary.background_review.enabled 默认 True，回合结束后派生最多 16 步工具迭代的 AIAgent 审阅记忆与技能。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "user",
+        "main_agent",
+        "event_scheduling",
+        "framework_internal"
+      ],
+      "unknown_reason": null,
+      "value_note": "user：CLI/网关命令 /review 直接调用 start_review 经 delegate_task 派生独立审查子代理，/refine 直接触发后台审阅代理，不经主代理决定；main_agent：主代理调用 delegate_task 派生子代理；event_scheduling：默认工具 cronjob_manage 或 hermes cron 创建的定时任务到点后由 cron/scheduler.py 直接构造 AIAgent 运行；framework_internal：回合结束后默认自动派生 background_review 后台代理（多步工具调用）；未见默认启用的工作流编排创建路径（kanban 默认关闭）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/cli_commands_mixin.py#L1682-L1695",
+          "locator": "hermes_cli/cli_commands_mixin.py (_handle_review_command)",
+          "lines": "L1682-L1695",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "用户命令 /review",
+          "note": "用户输入 /review 时直接调用 agent/review_engine.py 的 start_review 派生后台审查子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/delegate_tool.py#L566-L680",
+          "locator": "tools/delegate_tool.py (delegate_task)",
+          "lines": "L566-L680",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "主代理委派",
+          "note": "主代理调用 delegate_task 创建单任务或批量子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/cron/scheduler.py#L2484-L2505",
+          "locator": "cron/scheduler.py (_construct_cron_agent)",
+          "lines": "L2484-L2505",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "定时任务触发",
+          "note": "定时任务触发时调度器直接构造并运行 AIAgent，不经主代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/turn_finalizer.py#L591-L616",
+          "locator": "agent/turn_finalizer.py (background_review trigger)",
+          "lines": "L591-L616",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "框架内部后台审阅",
+          "note": "回合交付后满足间隔条件时框架自动在后台派生 background_review 代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "independent_context：每个子代理有独立对话上下文，默认委派路径启动时只传入 goal/context 任务说明（task_brief）；background_review 复制父对话快照、/review 带最近 10 条消息摘要。messages：主代理可通过 delegate_task(action=\"steer\", subagent_id=..., message=...) 向运行中的子代理追加消息使其在下一迭代边界接收。shared_files：delegation.worktree_isolation 默认 False，子代理与父代理共享同一工作目录读写文件。权限不继承交互审批：子代理在工作线程中默认非交互自动拒绝危险命令（delegation.subagent_auto_approve=false）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/delegate_tool.py#L1-L12",
+          "locator": "tools/delegate_tool.py (module docstring & _build_child_agent)",
+          "lines": "L1-L12",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "独立上下文与任务说明",
+          "note": "子代理以全新对话和 goal+context 系统提示启动，父代理只见摘要结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/delegate_tool_registry.py#L124-L158",
+          "locator": "tools/delegate_tool_registry.py (steer_subagent)",
+          "lines": "L124-L158",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "运行中消息引导",
+          "note": "delegate_task(action=\"steer\") 调用 steer_subagent 向运行中子代理队列投递消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/delegate_tool_config.py#L168-L172",
+          "locator": "tools/delegate_tool_config.py (_get_worktree_isolation)",
+          "lines": "L168-L172",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "共享工作目录",
+          "note": "worktree_isolation 默认 False，子代理默认共享父代理工作目录。"
+        }
+      ],
+      "facets": {
+        "start_context": "task_brief"
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "经典 CLI 经网关会话运行时（\"cli\" 在 NON_MESSAGING_SESSION_SURFACES 中，delegation.gateway_mode=\"auto\"），顶层 delegate_task 默认走后台异步路径（async_wait）：立即返回句柄，可用 action=\"list\" 查询，完成后作为新回合通知主代理；当异步池满（at_capacity）或 -q 单次模式时回退为同步返回（synchronous_return）。取消传播为 some_ways：/stop 命令与会话重置/关闭（/new、viewer_close）会调用 interrupt_for_session 自动取消直接派出的后台子代理（direct_children），但普通回合打断（Ctrl+C/Esc 触发 AIAgent.interrupt）仅取消 _active_children（如 background_review 与同步回退子代理），不取消已分离的后台委派子代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/delegate_tool_dispatch.py#L460-L524",
+          "locator": "tools/delegate_tool_dispatch.py (_run_batch, _dispatch_background)",
+          "lines": "L460-L524",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "异步委派与满载同步回退",
+          "note": "默认后台派发返回句柄并分离 _active_children，池满或不支持异步时回退同步执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/gateway/session_viewer_close.py#L79-L97",
+          "locator": "gateway/session_viewer_close.py (close_viewer_session)",
+          "lines": "L79-L97",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "会话关闭取消传播",
+          "note": "会话关闭或 /new 重置时调用 interrupt_for_session 终止该会话派出的异步子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/agent/interrupt_control.py#L257-L267",
+          "locator": "agent/interrupt_control.py (InterruptControlMixin.interrupt)",
+          "lines": "L257-L267",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "回合打断仅传播到 _active_children",
+          "note": "interrupt() 仅向 _active_children 传播，已分离的后台委派子代理不受普通回合打断影响。"
+        }
+      ],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "some_ways"
+      },
+      "confidence": "high",
+      "coder_note": "三种取消方式判定：1) 用户打断当前回合（Ctrl+C/Esc）：对已分离的后台委派子代理不连带（仅对 _active_children 如 background_review 连带）；2) 取消等待中的调用：默认后台路径立即返回句柄无阻塞等待（同步回退路径会连带，且另有 action='stop' 显式停止）；3) 取消父运行（/new 重置或关闭会话而不退出网关）：通过 interrupt_for_session 连带取消直接子代理。因此 cancel_coverage 为 some_ways。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code：核心工具在 tools/ 与 toolsets.py 注册，默认通过 hermes-cli 工具集在用；external_protocol_service：在 config.yaml 的 mcp_servers 中添加 MCP 服务器定义即可接入工具（默认列表为空，不需额外开关故属 via_default_entry）；plugin_api：支持 ~/.hermes/plugins/ 或 pip entry-point 插件调用 ctx.register_tool 注册新工具，但官方插件机制默认 opt-in，需在 config.yaml 的 plugins.enabled 中填入插件名（或执行 hermes plugins enable）才加载（总则 R2 属改设置，故不入 via_default_entry）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/toolsets.py#L11-L37",
+          "locator": "toolsets.py (_HERMES_CORE_TOOLS)",
+          "lines": "L11-L37",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "内置工具",
+          "note": "内置核心工具在源码中注册并由默认 hermes-cli 工具集启用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/plugins.md#L79-L176",
+          "locator": "website/docs/user-guide/features/plugins.md (register_tool, Plugins are opt-in)",
+          "lines": "L79-L176",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "插件注册工具边界",
+          "note": "插件通过 ctx.register_tool 注册工具，但默认不启用，需将插件名加入 plugins.enabled。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/mcp.md#L1-L40",
+          "locator": "website/docs/user-guide/features/mcp.md",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "MCP 外部协议服务",
+          "note": "在 config.yaml 的 mcp_servers 中配置外部 MCP 服务即可向模型暴露工具。"
+        }
+      ],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "project_rules：每个会话自动加载全局 ~/.hermes/SOUL.md 及工作区 AGENTS.md、CLAUDE.md、.cursorrules（经提示注入扫描）；skill_directory：扫描 ~/.hermes/skills/ 等技能目录，按简介按需通过 skill_view 装载，也可由用户以 /<skill> 调用；role_template：支持在 config.yaml 的 agent.personalities 中自定义命名角色叠加并在会话中用 /personality <name> 按名切换。无独立的命令文件提示模板目录或框架推进的工作流定义文件，以上均不装载由框架执行的代码（executable_items 为空）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/context-files.md#L1-L45",
+          "locator": "website/docs/user-guide/features/context-files.md",
+          "lines": "L1-L45",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "项目与用户规则文件",
+          "note": "自动发现并加载 AGENTS.md、CLAUDE.md、.cursorrules 等上下文说明文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/skills.md#L11-L45",
+          "locator": "website/docs/user-guide/features/skills.md",
+          "lines": "L11-L45",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "技能目录",
+          "note": "从 ~/.hermes/skills 发现技能包，按需装载进上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/personality.md#L212-L230",
+          "locator": "website/docs/user-guide/features/personality.md (Custom personalities in config)",
+          "lines": "L212-L230",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "可复用角色模板",
+          "note": "可在 config.yaml 的 agent.personalities 中自定义角色并通过 /personality <name> 按名切换。"
+        }
+      ],
+      "facets": {
+        "executable_items": []
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "CLI 与网关共用 VALID_HOOKS（可通过插件 ctx.register_hook 或 config.yaml 的 Shell hooks 配置直接添加脚本，首次执行提示确认后生效，故均属 via_default_entry）：input（pre_llm_call 可注入或阻断）、model_call（pre_api_request/post_api_request/api_request_error 均为仅观察）、tool_before_after（pre_tool_call 可阻断/审批/改参，post_tool_call、transform_tool_result）、end（post_llm_call、transform_llm_output 可替换输出、pre_verify 可阻断结束）、context_compaction（post_compaction 仅观察）、session_start（on_session_start/on_session_open 仅观察，另插件 API 的 ctx.register_prompt_section 在新会话开始时注入系统提示，故 session_start 不进 observe_only）。未见 save 阶段钩子。默认无插件或钩子启用（in_use_by_default 为空）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/hooks.md#L449-L492",
+          "locator": "website/docs/user-guide/features/hooks.md (Shipped plugin-hook catalog)",
+          "lines": "L449-L492",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "生命周期钩子目录",
+          "note": "列出 pre_llm_call、pre/post_api_request、pre/post_tool_call、transform_tool_result、post_llm_call、transform_llm_output、pre_verify、post_compaction、on_session_start 等事件及干预/观察语义。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/hooks.md#L1944-L1985",
+          "locator": "website/docs/user-guide/features/hooks.md (Shell Hooks)",
+          "lines": "L1944-L1985",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "CLI 直接开放的 Shell hooks",
+          "note": "在 config.yaml 的 hooks: 下添加 VALID_HOOKS 事件的 shell 命令即可在 CLI 与网关运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/hooks.md#L420-L435",
+          "locator": "website/docs/user-guide/features/hooks.md (register_prompt_section)",
+          "lines": "L420-L435",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "新会话开始注入",
+          "note": "ctx.register_prompt_section 在新会话创建时运行一次并将返回内容注入系统提示。"
+        }
+      ],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "model_call",
+          "context_compaction"
+        ]
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "service_api",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "value_note": "cli_subprocess：hermes chat -q / --query-file - / --output-format stream-json 非交互模式，以及 tui_gateway stdio JSON-RPC；service_api：gateway/platforms/api_server.py 的 /v1/runs、/v1/runs/{id}/events、/steer、/approval 等 HTTP+SSE 接口（需在 .env 配 API_SERVER_KEY），以及 tui_gateway WebSocket JSON-RPC；public_protocol：hermes acp（ACP stdio JSON-RPC 服务端）以及 api_server.py 的 OpenAI 兼容 /v1/chat/completions 与 /v1/responses（背后均运行完整 AIAgent 循环）。默认入口裸 hermes 启动交互式 REPL 且自动拉起的本地网关 WebSocket 凭动态签发票据鉴权，故 via_default_entry 为空；均随主安装包提供，needs_official_package 为空。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/developer-guide/programmatic-integration.md#L1-L38",
+          "locator": "website/docs/developer-guide/programmatic-integration.md",
+          "lines": "L1-L38",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "三种程序化集成协议",
+          "note": "文档列出 ACP（hermes acp stdio）、TUI gateway JSON-RPC（stdio/WebSocket）与 OpenAI 兼容 API Server（HTTP+SSE）三种外部程序驱动方式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/cli.md#L25-L32",
+          "locator": "website/docs/user-guide/cli.md",
+          "lines": "L25-L32",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "非交互 CLI 子进程模式",
+          "note": "hermes chat -q 与 --query-file - 支持非交互单次查询与标准输入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/gateway_runtime.py#L160-L170",
+          "locator": "hermes_cli/gateway_runtime.py",
+          "lines": "L160-L170",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "本地网关 WebSocket 票据鉴权",
+          "note": "本地网关连接通过控制套接字签发票据鉴权，非无凭据或公开固定令牌开放。"
+        }
+      ],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_interaction：CLI/TUI/桌面与消息平台交互输入；api：经 F32 的非交互 CLI、API Server、TUI gateway 与 ACP 提交任务（因 F32 的 via_default_entry 为空，api 不进本字段 via_default_entry）；schedule：默认工具集含 cronjob_manage 且 CLI 支持 /loop，原生 cron 调度器持久化并定时触发任务；external_event：内置 webhook 与 msgraph_webhook 平台及 MCP webhook 订阅可接收外部 HTTP 回调触发新任务（需启用平台或配置路由，不进 via_default_entry）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/toolsets.py#L11-L37",
+          "locator": "toolsets.py (_HERMES_CORE_TOOLS, cronjob_manage)",
+          "lines": "L11-L37",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "原生定时任务工具",
+          "note": "默认工具集 hermes-cli 包含 cronjob_manage，模型与用户均可创建原生定时任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/mcp.md#L1039-L1085",
+          "locator": "website/docs/user-guide/features/mcp.md (MCP webhook delivery)",
+          "lines": "L1039-L1085",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "Webhook 外部事件触发",
+          "note": "网关 webhook 监听器接收外部 POST 事件并为每条事件启动代理运行。"
+        }
+      ],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule"
+        ]
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F34": {
+      "status": "known",
+      "value": "background_daemon",
+      "unknown_reason": null,
+      "value_note": "裸 hermes 经典 CLI 启动时通过 hermes gateway ensure 自动发现或拉起该 profile 的无服务托管后台网关守护进程（空闲 gateway.unmanaged_idle_exit_seconds=600 秒后自行退出），代理循环与工具都在网关进程内运行；关闭终端只是断开 WebSocket，已接受的回合在网关进程内继续完成（continues_after_ui_exit=yes）。可选：运行 hermes gateway install 可将其注册为操作系统服务（local_service）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/cli.md#L175-L177",
+          "locator": "website/docs/user-guide/cli.md (The classic CLI is a gateway client)",
+          "lines": "L175-L177",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "经典 CLI 生命周期",
+          "note": "经典 CLI 自动拉起或连接本地网关进程执行回合，关闭终端仅断开连接，已接受的工作在网关继续。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/gateway_runtime.py#L414-L432",
+          "locator": "hermes_cli/gateway_runtime.py (ensure_gateway_runtime)",
+          "lines": "L414-L432",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "无服务托管守护进程空闲退出",
+          "note": "客户端自动拉起的网关守护进程在空闲 600 秒后自行退出，默认未注册为系统服务。"
+        }
+      ],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "两层均持久：1) 定时任务持久化于 ~/.hermes/cron/jobs.json，网关重启时启动 cron ticker 并自动触发到期与逾期任务；2) 交互排队消息（运行中通过 Tab 或 /queue 提交）持久化于 state.db 的 session_admissions 表（status='queued'），网关重启恢复本地会话时若无 unknown 阻塞头会自动调度执行（interactive_queue=persistent；若前序运行中回合崩溃为 unknown，则需先 /discard 后继续）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/gateway/session_local_recovery.py#L425-L486",
+          "locator": "gateway/session_local_recovery.py (_BOOT_RECEIPTS_SQL, recover_local_sessions)",
+          "lines": "L425-L486",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "交互排队消息崩溃恢复",
+          "note": "重启时从 state.db 读取 queued 状态 admission 记录并在无 unknown 阻塞时自动调度执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/gateway/run.py#L4319-L4535",
+          "locator": "gateway/run.py (fire_overdue_jobs, _start_cron_ticker)",
+          "lines": "L4319-L4535",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "定时任务重启恢复",
+          "note": "网关启动时恢复 cron 调度器并触发持久化在 jobs.json 中的逾期与计划任务。"
+        }
+      ],
+      "facets": {
+        "interactive_queue": "persistent"
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
+      "unknown_reason": null,
+      "value_note": "blocking_approval：1) permission：approvals.mode=smart 默认对危险终端命令升级人工审批，且默认对受保护代理指令文件（AGENTS.md/CLAUDE.md/SOUL.md/.cursorrules/.hermes/*）及 ~/.ssh/config 写入请求审批；2) question：默认工具集含 clarify，模型可暂停并向用户发起结构化提问等待回答。终端响铃与 OSC 9/777 通知（display.bell_on_prompt / bell_on_complete）默认 False（可选：开启后在阻塞提示或完成时发送）；todo_list 为代理自用计划清单不计。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L1637-L1663",
+          "locator": "hermes_cli/config_defaults.py (approvals)",
+          "lines": "L1637-L1663",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认权限审批",
+          "note": "approvals.mode 默认 smart，危险命令升级人工审批，超时 300 秒。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/toolsets.py#L11-L37",
+          "locator": "toolsets.py (_HERMES_CORE_TOOLS, clarify)",
+          "lines": "L11-L37",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认提问工具 clarify",
+          "note": "默认工具集 hermes-cli 包含 clarify，允许模型阻塞等待用户回答。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/hermes_cli/config_defaults.py#L836-L837",
+          "locator": "hermes_cli/config_defaults.py (display.bell_on_prompt)",
+          "lines": "L836-L837",
+          "retrieved_at": "2026-12-06",
+          "configuration_scope": "默认通知开关",
+          "note": "display.bell_on_prompt 默认 False，默认不发送终端响铃或 OSC 通知。"
+        }
+      ],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      },
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    }
+  }
+}

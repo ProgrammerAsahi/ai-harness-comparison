@@ -1,0 +1,1363 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "C09__anythingllm__desktop-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "新建工作区默认 chatMode 为 automatic，OpenAI 默认支持原生工具调用，每条消息自动通过 grepAgents 进入 @agent 代理会话；AIbitat.handleAsyncExecution 循环调用 OpenAI Responses API 并执行 functionCall，直到不再请求工具或达到上限。可选：在工作区设置中将 chatMode 改为 chat 或 query 可切换为单轮问答（user_stepwise）；用户自建并启用 Agent Flow 后可在模型循环内触发显式多步流程（explicit_workflow，默认目录为空）。内置 /reset 仅重置记忆与清空记录，/img 仅在配置图像生成后单次生图，均不构成多步任务控制方式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/chats/agents.js#L66-L127",
+          "locator": "server/utils/chats/agents.js: grepAgents",
+          "lines": "L66-L127",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 automatic 模式与 OpenAI 原生工具调用",
+          "note": "chatMode 为 automatic 且支持原生工具调用时每条消息自动创建代理调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js#L1027-L1177",
+          "locator": "server/utils/agents/aibitat/index.js: handleAsyncExecution",
+          "lines": "L1027-L1177",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认代理执行循环",
+          "note": "流式调用模型并在返回 functionCall 时执行工具、将结果追加到消息后递归循环，无 functionCall 时返回文本响应。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/chats/index.js#L9-L12",
+          "locator": "server/utils/chats/index.js: VALID_COMMANDS",
+          "lines": "L9-L12",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "内置斜杠命令清单",
+          "note": "内置斜杠命令仅有 /reset 与 /img，无改变任务推进模式的命令。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对内置命令表（server/utils/chats/index.js 仅 /reset、/img；websocket.js 仅终止命令与行内 /img）、工作区模式（automatic/chat/query）及 AgentFlows（默认空目录）。AgentFlows 需用户自建流程才注册为工具，未作为原生自带方式计入 secondary_modes。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "默认系统提示（saneDefaultSystemPrompt）仅要求结合上下文回答问题，未要求先输出计划；DEFAULT_SKILLS 仅注册 rag-memory、document-summarizer、web-scraping、web-browsing，无计划或待办工具；无内置计划模式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/models/systemSettings.js#L39-L40",
+          "locator": "server/models/systemSettings.js: saneDefaultSystemPrompt",
+          "lines": "L39-L40",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认系统提示",
+          "note": "默认系统提示未包含任何先写计划或分步规划要求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/defaults.js#L10-L15",
+          "locator": "server/utils/agents/defaults.js: DEFAULT_SKILLS",
+          "lines": "L10-L15",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认注册技能",
+          "note": "默认技能仅包含 rag-memory、document-summarizer、web-scraping、web-browsing，无计划或待办工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对默认系统提示、默认注册技能列表及内置模式（automatic/chat/query）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "model_end_signal：模型响应不再包含 functionCall 时返回文本并交还 USER（USER.interrupt=ALWAYS 触发等待用户输入），或工具设 skipHandleExecution 直接返回结果结束本轮。budget：工具调用深度达到 maxToolCalls（AGENT_MAX_TOOL_CALLS 缺省 10，执行第 11 次工具调用后传空工具表迫使模型生成最终回复），以及会话总轮次达 maxRounds（缺省 100）终止会话。user_interrupt：WebSocket 断开（停止按钮/关页）或收到 exit、/exit、stop、/stop、halt、/halt、/reset 时调用 aibitat.abort() 取消进行中的请求并退出循环。未见结束后自动验证门禁。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js#L88-L120",
+          "locator": "server/utils/agents/aibitat/index.js: defaultMaxToolCalls & constructor",
+          "lines": "L88-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认预算上限",
+          "note": "AGENT_MAX_TOOL_CALLS 缺省为 10，maxRounds 缺省为 100。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js#L1056-L1177",
+          "locator": "server/utils/agents/aibitat/index.js: handleAsyncExecution",
+          "lines": "L1056-L1177",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "模型结束信号与工具调用上限",
+          "note": "reachedToolLimit 后清空下一轮工具表以结束循环；无 functionCall 时返回 textResponse。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/endpoints/agentWebsocket.js#L40-L61",
+          "locator": "server/endpoints/agentWebsocket.js: close & checkBailCommand",
+          "lines": "L40-L61",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "用户中断",
+          "note": "连接关闭或收到 WEBSOCKET_BAIL_COMMANDS 时调用 agentHandler.aibitat?.abort() 中止执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "model_self_repair：调用不存在的工具时向模型回传 'Function \"...\" not found. Try again.'；默认工具（rag-memory、document-summarizer、web-scraping）捕获执行异常并返回错误文本给模型，rag-memory 还通过 Deduplicator 拦截重复调用并回传忽略提示。framework_input_repair：responsesTooled.js 的 toResult 使用 safeJsonParse(arguments, {}) 解析模型参数，内部用 jsonrepair 修复畸形 JSON 或提取对象，失败时有损回退为空对象 {} 后照常执行工具。注：responsesTooled.js 虽抛出 RetryError，但 AIbitat.chat 将所有 APIError 直接转为错误并终止会话，aibitat.retry() 未被调用（openai npm 包 4.95.1 自带默认重试不在本仓库源码中）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js#L1070-L1085",
+          "locator": "server/utils/agents/aibitat/index.js: handleAsyncExecution",
+          "lines": "L1070-L1085",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "未知工具名错误回传",
+          "note": "找不到函数时将 'Function \"...\" not found. Try again.' 作为 function 角色消息回传模型继续循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/memory.js#L64-L83",
+          "locator": "server/utils/agents/aibitat/plugins/memory.js: handler",
+          "lines": "L64-L83",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具异常与重复调用回传",
+          "note": "重复调用返回忽略提示，异常被捕获后返回错误信息给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/providers/helpers/responsesTooled.js#L114-L125",
+          "locator": "server/utils/agents/aibitat/providers/helpers/responsesTooled.js: toResult",
+          "lines": "L114-L125",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具参数解析修复",
+          "note": "使用 safeJsonParse(completion.functionCall.arguments, {}) 解析参数后执行工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/http/index.js#L78-L96",
+          "locator": "server/utils/http/index.js: safeJsonParse",
+          "lines": "L78-L96",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "JSON 参数修复与回退",
+          "note": "JSON.parse 失败时尝试 jsonrepair 与 extract，均失败则回退 fallback（{}）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "openai npm 包（4.95.1）默认可能存在 SDK 内部 HTTP 重试，但源码中无框架级 call_retry 实现（RetryError 未被 AIbitat 重试，aibitat.retry() 无调用方）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "仓库内前端（frontend）通过 HTTP 与 WebSocket（/api/agent-invocation/:uuid）连接核心 Node 服务（server，默认端口 3001）；但桌面版的 Electron 包装层源码不在本仓库（CONTRIBUTING.md 说明另行维护），快照中无文档说明桌面应用退出后 server 进程是否继续存活或随应用结束，无法判定属于 subprocess_protocol、local_service_api 还是 in_process。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/CONTRIBUTING.md#L114-L116",
+          "locator": "CONTRIBUTING.md: Desktop propagation",
+          "lines": "L114-L116",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "桌面版包装层边界",
+          "note": "明言桌面版 Electron 包装层不在核心仓库中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/frontend/src/components/WorkspaceChat/ChatContainer/index.jsx#L384",
+          "locator": "frontend/src/components/WorkspaceChat/ChatContainer/index.jsx",
+          "lines": "L384",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "前端与核心通信方式",
+          "note": "前端通过 WebSocket 连接 /api/agent-invocation/:uuid。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "由于桌面版 Electron 包装层闭源，无法确认前端应用与 server 进程之间的生灭关系。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "local_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "main_process：默认启用的 rag-memory（读写本机 LanceDB）、document-summarizer、web-browsing 均在运行 AIbitat 循环的 server 主进程内执行。local_service：默认启用的 web-scraping 通过 CollectorApi 向独立本地 HTTP 服务 collector（默认端口 8888）的 /util/get-link 端点发起请求抓取网页文本。可选：filesystem-agent、create-files-agent 默认未勾选（且桌面可用性未核实）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/memory.js#L84-L160",
+          "locator": "server/utils/agents/aibitat/plugins/memory.js: search/store",
+          "lines": "L84-L160",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认内置技能执行位置",
+          "note": "rag-memory 直接在 server 主进程内调用向量库接口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/web-scraping.js#L97-L103",
+          "locator": "server/utils/agents/aibitat/plugins/web-scraping.js: scrape",
+          "lines": "L97-L103",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "web-scraping 执行位置",
+          "note": "web-scraping 调用 CollectorApi.getLinkContent。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/collectorApi/index.js#L20-L55",
+          "locator": "server/utils/collectorApi/index.js: CollectorApi",
+          "lines": "L20-L55",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "collector 独立本地服务",
+          "note": "CollectorApi 通过 HTTP 连接 127.0.0.1:8888 上运行的独立 collector Node 服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "执行核心（server 进程）持有并持久化会话状态：chat-history 插件在收到 USER 消息和回复完成时通过 WorkspaceChats 写入本机 SQLite 数据库（server/storage/anythingllm.db），新建会话时由 AgentHandler.#chatHistory(20) 从数据库读回历史；前端仅负责展示并发送新输入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/chat-history.js#L50-L123",
+          "locator": "server/utils/agents/aibitat/plugins/chat-history.js: _store",
+          "lines": "L50-L123",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话历史持久化",
+          "note": "执行核心通过 chat-history 插件在数据库创建占位并在回复完成后 upsert 完整对话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js#L903-L914",
+          "locator": "server/utils/agents/index.js: createAIbitat",
+          "lines": "L903-L914",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话历史读取",
+          "note": "核心在构建 AIbitat 时通过 #chatHistory(20) 从数据库加载历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "各次代理调用由 WorkspaceAgentInvocation 生成独立 uuid，会话历史按数据库 workspace_id 与 thread_id 逻辑隔离，内存中各自持有 AIbitat 实例；所有交互会话均在同一 server Node 进程内运行，无每会话独立进程、工作目录、文件系统或容器隔离。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/chats/agents.js#L75-L80",
+          "locator": "server/utils/chats/agents.js: grepAgents",
+          "lines": "L75-L80",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话逻辑标识",
+          "note": "每次代理调用创建带唯一 uuid 且关联 workspace 与 thread 的 WorkspaceAgentInvocation。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/endpoints/agentWebsocket.js#L28-L67",
+          "locator": "server/endpoints/agentWebsocket.js: agentWebsocket",
+          "lines": "L28-L67",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "同进程处理多会话",
+          "note": "WebSocket 连接在同一 server 进程内实例化 AgentHandler 并启动 AIbitat。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行核心内置多种不同接口协议的适配器（AIbitat.#buildProviderForConfig 与 providers/ 目录，含 OpenAI Responses API、OpenAI Chat Completions、Anthropic Messages、Google Gemini、AWS Bedrock、Ollama 等），将统一内部消息与函数格式转为各家接口。钉住环境使用 OpenAI 提供方，走 OpenAI Responses API（responsesTooled.js）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js#L1471-L1597",
+          "locator": "server/utils/agents/aibitat/index.js: #buildProviderForConfig",
+          "lines": "L1471-L1597",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "核心内置多协议适配器",
+          "note": "核心按提供方标识实例化 OpenAIProvider、AnthropicProvider、GeminiProvider、AWSBedrockProvider、OllamaProvider 等不同协议适配器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/providers/openai.js#L63-L91",
+          "locator": "server/utils/agents/aibitat/providers/openai.js: stream/complete",
+          "lines": "L63-L91",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "钉住环境 OpenAI 协议",
+          "note": "OpenAIProvider 通过 responsesTooledStream/Complete 调用 OpenAI Responses API。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：OpenAIProvider 将函数映射为 Responses API 原生 type=function 工具定义，并从结构化 function_call 输出提取调用与参数（畸形 JSON 经 safeJsonParse 修复或回退 {}）。protocol_translation：MCPCompatibilityLayer 默认开放（WORKSPACE_AGENT.getDefinition 直接加载 activeMCPServers），用户只需添加 MCP 服务器配置即可将 MCP 工具转换为代理函数并转发调用。其他环境：不支持原生工具调用的提供方或设置 PROVIDER_DISABLE_NATIVE_TOOL_CALLING 时走 untooled.js 文本解析。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/providers/helpers/responsesTooled.js#L82-L125",
+          "locator": "server/utils/agents/aibitat/providers/helpers/responsesTooled.js: formatResponsesTools/toResult",
+          "lines": "L82-L125",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "通过 Responses API 原生 tools 字段声明函数并解析 function_call。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/defaults.js#L92-L101",
+          "locator": "server/utils/agents/defaults.js: WORKSPACE_AGENT.getDefinition",
+          "lines": "L92-L101",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "MCP 默认开放",
+          "note": "默认加载 MCPCompatibilityLayer().activeMCPServers()。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/MCP/index.js#L39-L90",
+          "locator": "server/utils/MCP/index.js: activeMCPServers/convertServerToolsToPlugins",
+          "lines": "L39-L90",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "MCP 协议转换",
+          "note": "将 MCP 服务器工具列表转换为 AIbitat 函数并代理执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链仅注册 USER 与 @agent，从头到尾使用工作区/系统选定的同一型号（OpenAI 未设偏好时代码回退 gpt-4.1-nano）。辅助调用中，document-summarizer 与 web-scraping 超长摘要调用 summarizeContent，继承同一 provider 与 model（single_fixed）；标题改名为 22 字符截断不调模型，普通聊天超窗为截断式压缩不调模型，web-browsing 调外部搜索接口；记忆提取默认关闭。可选：配置模型路由（anythingllm-router）后可按请求路由。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js#L328-L331",
+          "locator": "server/utils/agents/index.js: providerDefault",
+          "lines": "L328-L331",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "主执行链默认型号",
+          "note": "代理未单设型号时沿用工作区/系统默认，OpenAI 回退 gpt-4.1-nano。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/web-scraping.js#L137-L142",
+          "locator": "server/utils/agents/aibitat/plugins/web-scraping.js: scrape",
+          "lines": "L137-L142",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "辅助摘要调用型号",
+          "note": "summarizeContent 直接传入 this.super.provider 与 this.super.model。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 核对清单：标题生成（无，22 字符截断）；上下文压缩或摘要（single_fixed，summarizeContent 沿用主型号；普通聊天压缩为截断不调模型）；动作审核分类（无，仅人工审批）；联网搜索与网页抓取（web-browsing 调托管搜索，web-scraping 摘要沿用主型号）；媒体理解（无，随主请求发）；生成类工具（无，generate-image 默认未启用）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "call_count"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "call_count（hard_stop）：AGENT_MAX_TOOL_CALLS 缺省为 10，depth >= maxToolCalls 时记录警告并执行最后一次工具调用，随后向下一轮传空工具表迫使模型给出最终回复；此外 AIbitat 构造函数默认 maxRounds=100，达到后终止会话。OpenAI Responses API 请求体（buildRequest）未设置 max_output_tokens；SOCKET_TIMEOUT_MS（5 分钟）与 TOOL_APPROVAL_TIMEOUT_MS（2 分钟）分别为空闲等待与审批超时，不计为任务/轮次总时长上限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js#L88-L120",
+          "locator": "server/utils/agents/aibitat/index.js: defaultMaxToolCalls & maxRounds",
+          "lines": "L88-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认调用次数与轮次上限",
+          "note": "AGENT_MAX_TOOL_CALLS 缺省 10，maxRounds 缺省 100。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js#L1059-L1084",
+          "locator": "server/utils/agents/aibitat/index.js: handleAsyncExecution",
+          "lines": "L1059-L1084",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "到达工具调用上限的强制截止",
+          "note": "reachedToolLimit 为真时下一轮传空工具列表 [] 停止继续调工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/providers/helpers/responsesTooled.js#L96-L108",
+          "locator": "server/utils/agents/aibitat/providers/helpers/responsesTooled.js: buildRequest",
+          "lines": "L96-L108",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "单次输出上限检查",
+          "note": "OpenAI Responses API 请求体未携带 max_output_tokens 或 max_tokens。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每次向主模型发请求时，AgentHandler 在初始化阶段通过 #chatHistory(20) 从 workspace_chats 读入最近 20 条已完成对话写入 aibitat._chats，reply() 调用 getOrFormatNodeChatHistory 将 _chats 映射为顺序消息列表，再把 #fetchParsedFileContext() 取回的 <attached_documents> 追加到最后一条用户消息，并在 handleAsyncExecution 递归中按序追加 function 消息（tool call 与结果）及工具返回的图片附件，由 formatToResponsesInput 转为 Responses API 的 input 数组发出；无控制条目。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js",
+          "locator": "server/utils/agents/aibitat/index.js: getOrFormatNodeChatHistory / reply / handleAsyncExecution",
+          "lines": "L837-L977",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "桌面版默认 @agent 对话主循环",
+          "note": "reply() 从 _chats 构造系统提示加历史消息的顺序数组，注入 <attached_documents> 后交由 handleAsyncExecution 递归调用模型并在每次工具调用后按序追加 function 消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/providers/helpers/responsesTooled.js",
+          "locator": "server/utils/agents/aibitat/providers/helpers/responsesTooled.js: formatToResponsesInput",
+          "lines": "L25-L75",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "OpenAI 默认提供方 Responses API 请求构造",
+          "note": "将顺序消息数组逐条映射为 input 列表（function 消息转为 function_call 与 function_call_output 配对），无控制条目解释。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation"
+      ],
+      "unknown_reason": null,
+      "value_note": "AgentHandler 通过 #chatHistory(20) 在载入历史时按预设条数上限（20 条 workspace_chats 记录）直接丢弃更早的对话历史；web-browsing 技能内部也会将搜索结果摘要截短至 500 字符（slice(0, 500)）。单次代理运行循环（handleAsyncExecution）内对主对话消息数组不做动态超窗截断或历史摘要（普通聊天的 cannonball 压缩仅用于非代理聊天）；document-summarizer 与 web-scraping 对超长文档/网页调用 summarizeContent 属工具内部辅助调用，不计入主对话历史摘要。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js",
+          "locator": "server/utils/agents/index.js: #chatHistory / createAIbitat",
+          "lines": "L89-L127",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 @agent 历史载入上限",
+          "note": "#chatHistory(limit = 10) 在 L908 以 limit=20 调用，仅取最近 20 条已完成对话记录，更早历史按数量直接丢弃。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/index.js",
+          "locator": "server/utils/agents/aibitat/index.js: handleAsyncExecution",
+          "lines": "L1027-L1165",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 @agent 主执行循环",
+          "note": "单次运行循环内直接将全部 messages 传给 provider.stream，无动态截断、摘要或工具结果替换。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "#chatHistory(20) 在会话启动载入历史时按固定条数截断，而非运行中按模型窗口动态缩减；按“预设上限时直接去掉较早历史”归入 truncation，置信度记 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "semantic_retrieval"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户上传到对话/工作区并解析或固定的文档由 #fetchParsedFileContext 每轮自动以 <attached_documents> 注入最后一条用户消息，用户也可附带图片附件或让默认技能 document-summarizer 列出并读取指定工作区文档（user_specified）；默认技能 rag-memory 的 search 动作对工作区向量库（默认 LanceDB + 本地嵌入模型）执行语义相似度检索（semantic_retrieval）。默认技能 web-browsing 与 web-scraping 属联网搜索与网页抓取，不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js",
+          "locator": "server/utils/agents/index.js: #fetchParsedFileContext",
+          "lines": "L804-L863",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 @agent 每轮用户指定文档注入",
+          "note": "每轮获取用户上传的 WorkspaceParsedFiles 与工作区 pinnedDocs，拼接为 <attached_documents> 追加到最后一条用户消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/memory.js",
+          "locator": "server/utils/agents/aibitat/plugins/memory.js: search",
+          "lines": "L84-L124",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认技能 rag-memory 语义检索",
+          "note": "默认注册的 rag-memory 技能通过 vectorDB.performSimilaritySearch 对工作区嵌入文档与已存记忆执行向量检索。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认技能 rag-memory 的 store 动作可将文本写入工作区向量库（LanceDB，标题 agent-memory.txt），供后续新会话通过 search 按语义检索取回（工具说明限定“仅在明确要求记住时调用 store”，按总则 R3 第一档计入默认）。系统级自动记忆提取与每轮注入（memory_enabled）默认关闭（可选：开启 memory_enabled 后由后台 extract-memories 作业每 3 小时用模型提取记忆并每轮注入）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/defaults.js",
+          "locator": "server/utils/agents/defaults.js: DEFAULT_SKILLS",
+          "lines": "L10-L15",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认启用的代理技能注册表",
+          "note": "rag-memory（AgentPlugins.memory.name）列于默认启用的 DEFAULT_SKILLS。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/memory.js",
+          "locator": "server/utils/agents/aibitat/plugins/memory.js: search / store",
+          "lines": "L84-L160",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认技能 rag-memory 写入与检索",
+          "note": "store 调用 vectorDB.addDocumentToNamespace 存入工作区向量库，search 调用 performSimilaritySearch 跨会话按语义检索取回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/models/systemSettings.js",
+          "locator": "server/models/systemSettings.js: memoriesEnabled",
+          "lines": "L773-L791",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "自动记忆系统默认开关",
+          "note": "memory_enabled 需显式设为 true 才开启，默认关闭。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages"
+      ],
+      "unknown_reason": null,
+      "value_note": "chat-history 插件在用户发送消息时于 SQLite 数据库（workspace_chats 表）创建 include=false 占位记录，回复正常完成后 upsert 为 include=true，持久化 prompt 与 response（包含 text、sources、attachments、metrics 等），无控制条目。event_logs 表仅记录系统与管理事件（如登录、工作区/线程操作），不记录代理运行轨迹或工具调用；默认不生成状态快照或生成文件外部引用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/chat-history.js",
+          "locator": "server/utils/agents/aibitat/plugins/chat-history.js: onMessage / _store",
+          "lines": "L50-L131",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认 @agent 对话持久化",
+          "note": "使用 WorkspaceChats.new 与 WorkspaceChats.upsert 将每轮用户提示与最终文本回复及引用/用量写入 workspace_chats 表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/prisma/schema.prisma",
+          "locator": "server/prisma/schema.prisma: workspace_chats",
+          "lines": "L182-L196",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "数据库持久化结构",
+          "note": "workspace_chats 以 prompt 与 response 字符串保存消息对，无控制条目类型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "进程重启或重开工作区/线程并继续发送消息时，AgentHandler 通过 #chatHistory(20) 从 SQLite workspace_chats 表读回已完成（include=true）的历史消息重建上下文，再由模型继续响应；中断或未完成回复时仅留 include=false 占位记录且无执行状态检查点，不会从中断的工具调用处直接接续。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js",
+          "locator": "server/utils/agents/index.js: #chatHistory / createAIbitat",
+          "lines": "L89-L127",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话恢复加载历史",
+          "note": "新建 AgentHandler 时从 workspace_chats 读取 include=true 的历史对话重建 aibitat._chats。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/chat-history.js",
+          "locator": "server/utils/agents/aibitat/plugins/chat-history.js: onAbort / _store",
+          "lines": "L18-L122",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "中止与落盘条件",
+          "note": "仅在回复正常完成时才将记录更新为 include=true，中止则跳过保存，不保留中断点检查点。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation"
+      ],
+      "unknown_reason": null,
+      "value_note": "#chatHistory(20) 恢复时仅从 workspace_chats 读回用户 prompt、助手最终 response.text 及图片附件，重建对话历史；workspace_chats 不持久化中间工具调用与工具结果（仅存最终文本与引用），故不带回 tool_results，也无内置计划、工作区文件回滚或子代理关联。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js",
+          "locator": "server/utils/agents/index.js: #chatHistory",
+          "lines": "L89-L127",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "恢复读回的状态",
+          "note": "#chatHistory 仅将每条记录映射为 USER->@agent（prompt 与 attachments）和 @agent->USER（response.text）两条消息，不含工具调用或工具输出。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "前端历史消息操作菜单提供 forkThread 入口，调用 POST /workspace/:slug/thread/fork 从指定 chatId 处复制截至该消息的对话历史生成新线程，原线程保留在线程列表中可切回继续。web-browsing 与 rag-memory 内的 Deduplicator 仅在单次运行的进程内存中去重，不持久化跨恢复，不计 idempotency_key；默认无工作区文件快照（example/blog-post-coding.js 中的 file-history 插件未在默认配置挂载）或外部副作用补偿。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/endpoints/workspaces.js",
+          "locator": "server/endpoints/workspaces.js: /workspace/:slug/thread/fork",
+          "lines": "L731-L805",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话分叉后端接口",
+          "note": "从指定 chatId 克隆之前的所有对话记录到新建 WorkspaceThread，原线程保持不变。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/frontend/src/components/WorkspaceChat/ChatContainer/ChatHistory/HistoricalMessage/Actions/ActionMenu/index.jsx",
+          "locator": "frontend/src/components/WorkspaceChat/ChatContainer/ChatHistory/HistoricalMessage/Actions/ActionMenu/index.jsx: ActionMenu",
+          "lines": "L5-L13",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话分叉前端界面入口",
+          "note": "历史消息操作菜单提供 forkThread 按钮供用户在任意消息处分叉线程。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "unavailable",
+        "default_command": "unavailable",
+        "default_outside_write": "unavailable",
+        "default_network": "unavailable"
+      },
+      "unknown_reason": null,
+      "value_note": "tool_category：可在系统设置启停技能或子技能（default_agent_skills、disabled_agent_skills 等）、在数据库中将特定技能加入免批白名单（whitelisted_agent_skills）或通过 AGENT_AUTO_APPROVED_SKILLS 自动批准指定技能，以及通过 anythingllm_mcp_servers.json 配置允许连接的 MCP 服务器清单；network_target：仅限 web-scraping 经 collector 抓取网页时的内网字面 IPv4 校验开关（COLLECTOR_ALLOW_ANY_IP），不管命令联网。默认路径仅注册 rag-memory、document-summarizer、web-scraping、web-browsing 四项技能，无文件编辑工具（filesystem-agent 与 create-files-agent 默认未启用且桌面版可用性未核实）亦无 shell 命令执行工具，故四个默认动作效果均为 unavailable；web-scraping 与 web-browsing 默认无需审批即可访问合规 HTTP(S) URL 与搜索服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/defaults.js",
+          "locator": "server/utils/agents/defaults.js: DEFAULT_SKILLS / agentSkillsFromSystemSettings",
+          "lines": "L10-L15",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认工具集与技能开关设置",
+          "note": "默认仅启用 rag-memory、document-summarizer、web-scraping、web-browsing 四项，无文件修改或命令行工具；支持通过 disabled_agent_skills/default_agent_skills 按技能名增删工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/websocket.js",
+          "locator": "server/utils/agents/aibitat/plugins/websocket.js: requestToolApproval",
+          "lines": "L222-L258",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "技能自动批准与白名单规则",
+          "note": "支持通过 AGENT_AUTO_APPROVED_SKILLS 与 AgentSkillWhitelist 按 skillName 自动放行批准请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/collector/utils/url/index.js",
+          "locator": "collector/utils/url/index.js: isInvalidIp / validURL",
+          "lines": "L27-L72",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "网页抓取 IP 校验配置开关",
+          "note": "默认拒绝首段为 192/172/10/127/169 的字面 IPv4（放行 127.0.0.1 与 0.0.0.0），可通过 COLLECTOR_ALLOW_ANY_IP 开关放宽。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认挂载的 websocket 插件提供 requestToolApproval；默认技能 document-summarizer 与 web-scraping 在摘要超过模型上下文上限的长内容时，已完成前 3 段分块摘要后、开始第 4 段前暂停并向前端发送 toolApprovalRequest，一次批准后即放行该次调用剩余全部段落（无需再问），超时（默认 2 分钟）或拒绝则停止继续摘要。普通工具调用默认直接执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/utils/summarize.js",
+          "locator": "server/utils/agents/aibitat/utils/summarize.js: summarizeContent",
+          "lines": "L145-L158",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认技能长内容分块摘要审批点",
+          "note": "在 i === CHUNKS_BEFORE_APPROVAL（3）时调用 aibitat.requestToolApproval 请求用户批准继续，批准后执行完剩余全部段落。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/websocket.js",
+          "locator": "server/utils/agents/aibitat/plugins/websocket.js: requestToolApproval",
+          "lines": "L222-L332",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "WebSocket 审批交互与阻塞控制",
+          "note": "向前端发送 toolApprovalRequest 并阻塞等待 toolApprovalResponse 或 2 分钟超时。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "应用层代码检查包括：（1）websocket 插件的 requestToolApproval 在长内容分块摘要前三段后阻塞等待用户批准或白名单放行；（2）collector 的 validURL / isInvalidIp 在 web-scraping 抓取前校验 HTTP(S) 协议并拒绝部分内网字面 IPv4（源码注释明确说明不检查 DNS 解析且放行 127.0.0.1/0.0.0.0，不构成安全隔离）。无系统级隔离、容器策略或运行时沙箱。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/websocket.js",
+          "locator": "server/utils/agents/aibitat/plugins/websocket.js: requestToolApproval",
+          "lines": "L222-L332",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "应用层审批拦截",
+          "note": "默认挂载的审批机制在工具分块摘要继续前于应用层阻塞并校验批准结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/collector/utils/url/index.js",
+          "locator": "collector/utils/url/index.js: validURL / isInvalidIp",
+          "lines": "L27-L72",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "应用层 URL/IP 范围检查",
+          "note": "对 web-scraping 传入 URL 执行协议与字面 IPv4 首段检查，拒绝内网段地址。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/providers/ai-provider.js",
+          "locator": "server/utils/agents/aibitat/providers/ai-provider.js: systemPrompt",
+          "lines": "L625-L645",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认系统提示构造",
+          "note": "系统提示仅读取工作区提示与变量并按需注入记忆，无只靠提示落实的只读或受限模式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单：（1）默认 automatic 代理模式无只靠提示落实的动作限制；（2）工作区可切换模式（chat/query/automatic）为聊天模式设置，且未通过提示词限制代理工具；（3）默认注册角色仅 USER 与 @agent（defaults.js L52-L92），无只读内置子代理；（4）文档与代码中的限制设置（disabled_agent_skills、COLLECTOR_ALLOW_ANY_IP、requestToolApproval）均有对应代码检查。逐项判过，无仅靠提示落实的限制，故 prompt_only 记 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认路径中，chat-history 仅向 workspace_chats 持久化用户 prompt、助手最终回复文本、引用片段与累计用量，不记录中间工具调用名称、参数、调用编号、工具输出或审批决定；AgentHandler.log 仅输出到标准输出而不落盘；event_logs 表仅记录系统管理与工作区操作事件，不记录代理工具调用；workspace_agent_invocations 仅存调用 UUID 与初始提示。故持久记录中没有任何能对上具体动作（工具调用）的审计关联。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/chat-history.js",
+          "locator": "server/utils/agents/aibitat/plugins/chat-history.js: _store",
+          "lines": "L97-L131",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认对话存储内容",
+          "note": "仅保存 prompt、response.text、sources、attachments、metrics 等最终对话数据，不保存工具调用或结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/models/eventLogs.js",
+          "locator": "server/models/eventLogs.js: EventLogs.logEvent",
+          "lines": "L3-L23",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "系统事件日志表",
+          "note": "event_logs 供管理与账户事件调用，agent 运行模块未调用 EventLogs.logEvent。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js",
+          "locator": "server/utils/agents/index.js: log",
+          "lines": "L46-L48",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "代理运行日志",
+          "note": "AgentHandler.log 仅使用 console.log 输出，无文件持久化。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "单用户模式（桌面版默认）下定时任务功能默认可用且无总开关，用户新建定时任务（enabled 默认 true）后，BackgroundService 到点经独立 worker 进程（run-scheduled-job.js）新起一次带独立上下文与多步工具循环的 EphemeralAgentHandler 运行，并在 scheduled_job_runs 表与 #scheduledJobWorkers 中跟踪；对话内 @agent 本身只注册 USER 与 @agent 两个角色，无通用委派工具（可选：create-files-agent 的 PPTX 生成内部会建章节子代理，默认未启用且桌面可用性因 Electron 包装层闭源未核实）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/jobs/run-scheduled-job.js#L58-L106",
+          "locator": "server/jobs/run-scheduled-job.js：worker 消息处理",
+          "lines": "L58-L106",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务独立代理运行",
+          "note": "定时任务到点在独立 worker 进程中以新 uuid 创建 EphemeralAgentHandler 并运行完整 AIbitat 多步工具循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/BackgroundWorkers/index.js#L269-L289",
+          "locator": "server/utils/BackgroundWorkers/index.js：#bootScheduledJobs",
+          "lines": "L269-L289",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "单用户默认启用",
+          "note": "仅多用户模式跳过定时任务；单用户模式下启动即加载全部已启用定时任务并注册定时器，且用 scheduled_job_runs 与 #scheduledJobWorkers 跟踪运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/index.js#L763-L780",
+          "locator": "server/utils/agents/index.js：#loadAgents",
+          "lines": "L763-L780",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "对话内代理角色",
+          "note": "工作区对话仅注册 USER 与 @agent 两个角色，默认无对话内子代理委派工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "配置记录已注明 subagents_enabled=false 仅指对话内模型派不出子代理，定时任务到点另起独立 EphemeralAgentHandler 运行；按 F25 scope_rule“定时器或外部事件直接起的独立代理运行”记 present。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "event_scheduling"
+      ],
+      "unknown_reason": null,
+      "value_note": "定时任务由 BackgroundService 的 cron 定时器直接入队并拉起 run-scheduled-job.js 创建 EphemeralAgentHandler 运行，不经主代理决定；创建定时任务的技能 create-scheduled-job 默认未启用（default_agent_skills 为空）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/BackgroundWorkers/index.js#L296-L303",
+          "locator": "server/utils/BackgroundWorkers/index.js：addScheduledJob",
+          "lines": "L296-L303",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "事件调度创建",
+          "note": "cron 定时器到期后直接调用 enqueueScheduledJob(job.id) 启动独立代理运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/jobs/run-scheduled-job.js#L61-L75",
+          "locator": "server/jobs/run-scheduled-job.js：EphemeralAgentHandler 创建",
+          "lines": "L61-L75",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "事件调度创建",
+          "note": "worker 进程直接实例化 EphemeralAgentHandler，不经主会话代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "其余创建路径：user、main_agent、workflow、framework_internal 在默认路径上均不存在（AgentFlows 仅作为工具步骤执行器，不派生多步代理；extract-memories 默认关闭且仅单次模型调用）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context"
+      ],
+      "unknown_reason": null,
+      "value_note": "F26 仅记入 event_scheduling（定时任务独立运行），无父代理。EphemeralAgentHandler 以新 uuid 与 job.prompt 初始化、workspace 为 null，不读聊天历史或工作区文档，与其他代理运行各自独立，启动上下文仅为任务里存的 prompt（task_brief）；工具调用在定时任务内一律自动批准。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/jobs/run-scheduled-job.js#L61-L83",
+          "locator": "server/jobs/run-scheduled-job.js：EphemeralAgentHandler 初始化",
+          "lines": "L61-L83",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务上下文与权限",
+          "note": "仅传入 uuid 与 prompt，workspace 为 null，无聊天历史共享；requestToolApproval 恒返回 approved: true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/ephemeral.js#L101-L103",
+          "locator": "server/utils/agents/ephemeral.js：#chatHistory",
+          "lines": "L101-L103",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务上下文隔离",
+          "note": "workspace 为 null 时 #chatHistory 直接返回空数组。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F27 scope_rule 与 start_context 规则，无主代理委派路径时按第一条记入路径 event_scheduling 判，定时任务自带的 prompt 记 task_brief。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "F26 仅记入无调用方的定时任务独立运行（event_scheduling），不参与同步返回/异步等待/取消传播；定时任务运行结束后将 text、thoughts、toolCalls、outputs 等结果写入 SQLite scheduled_job_runs.result，供用户在 Settings > Scheduled Jobs 查看。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/jobs/run-scheduled-job.js#L116-L129",
+          "locator": "server/jobs/run-scheduled-job.js：ScheduledJobRun.complete",
+          "lines": "L116-L129",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务结果去向",
+          "note": "任务完成后调用 ScheduledJobRun.complete 将结果存盘到 scheduled_job_runs 表。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F28 scope_rule“只有这类路径时写 []，value_note 说明结果去了哪里”，集合已知为空记 known_absent 与 []；cancel_depth 与 cancel_coverage 保留 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "核心内置 DEFAULT_SKILLS（rag-memory、document-summarizer、web-scraping、web-browsing）经 internal_code 默认在用；自定义技能（storage/plugins/agent-skills）与 Agent Flows（storage/plugins/agent-flows）经 plugin_api 默认开放；MCP 服务器配置（anythingllm_mcp_servers.json）经 external_protocol_service 默认开放。后两者默认安装均无预置内容，不进 in_use_by_default。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/defaults.js#L10-L15",
+          "locator": "server/utils/agents/defaults.js：DEFAULT_SKILLS",
+          "lines": "L10-L15",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "内置默认工具",
+          "note": "DEFAULT_SKILLS 默认启用四项内置核心技能。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/imported.js#L66-L82",
+          "locator": "server/utils/agents/imported.js：activeImportedPlugins",
+          "lines": "L66-L82",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "插件 API",
+          "note": "自动扫描 storage/plugins/agent-skills 下 active=true 的自定义插件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agentFlows/index.js#L188-L193",
+          "locator": "server/utils/agentFlows/index.js：activeFlowPlugins",
+          "lines": "L188-L193",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "流程构建器注册为工具",
+          "note": "自动将已启用的 Agent Flows 注册为代理工具（@@flow_<uuid>）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/MCP/hypervisor/index.js#L65-L86",
+          "locator": "server/utils/MCP/hypervisor/index.js",
+          "lines": "L65-L86",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "外部协议服务",
+          "note": "读取 anythingllm_mcp_servers.json 连接 MCP 服务器并暴露其工具，首次创建为空。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未见将用户脚本注册为模型工具的机制（user_script），也未见嵌入方在会话里声明工具的接口（embedder_declared）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可创建自定义斜杠命令预设（SlashCommandPresets，存在 SQLite 的 slash_command_presets 表），在聊天输入 /command 后由 grepCommand 展开为 preset.prompt 再交给代理；属纯文本模板，无框架执行代码。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/models/slashCommandsPresets.js#L43-L68",
+          "locator": "server/models/slashCommandsPresets.js：create",
+          "lines": "L43-L68",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "斜杠命令预设存储",
+          "note": "用户自定义斜杠命令与对应提示文本存入 slash_command_presets 表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/chats/index.js#L25-L56",
+          "locator": "server/utils/chats/index.js：grepCommand",
+          "lines": "L25-L56",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "斜杠命令展开",
+          "note": "在发送消息时将用户预设斜杠命令替换为对应的 preset.prompt。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/chats/stream.js#L38-L59",
+          "locator": "server/utils/chats/stream.js：streamChatWithWorkspace",
+          "lines": "L38-L59",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "代理入口前置展开",
+          "note": "先调用 grepCommand 展开斜杠命令，再进入 grepAgents 调用代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无全局或目录级 project_rules（openAiPrompt 为单工作区设置，不跨所有会话自动装载）；无按需装载的 markdown skill_directory；无 role_template；AgentFlows 仅作工具注册给代理（归 F29 plugin_api），不由用户按名调用。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "aibitat 内部的 onStart、onMessage、onError、onTerminate、onInterrupt、onToolCallResult 等回调仅由内置基础设施插件（websocket、http-socket、chat-history、model-router-cooldown）在核心内部使用，既未向用户自定义技能（ImportedPlugin 仅挂载 aibitat.function）开放，也未在官方文档或 Swagger API 中作为用户可挂处理器的事件接口公开；stream-chat 的 Swagger 文档仅列出 abort 与 textResponseChunk 文本增量事件。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/imported.js#L218-L249",
+          "locator": "server/utils/agents/imported.js：plugin",
+          "lines": "L218-L249",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "自定义技能插件接口",
+          "note": "ImportedPlugin 仅通过 aibitat.function 注册工具函数，未暴露生命周期钩子接口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/endpoints/api/workspace/index.js#L770-L804",
+          "locator": "server/endpoints/api/workspace/index.js：stream-chat Swagger 文档",
+          "lines": "L770-L804",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "公开流式事件文档",
+          "note": "Swagger 仅文档化 abort 与 textResponseChunk，未文档化生命周期阶段事件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "内置基础设施插件编进核心、不可单独停用或替换，按总则 R2 不算默认在用；因 value 为 []，三个 subset_of_value 子维度按规则写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": null,
+        "via_default_entry": null,
+        "observe_only": null
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "提供带 Swagger 文档（/api/docs）的开发者 REST API（如 /v1/workspace/:slug/chat、stream-chat 及 thread 对话接口），在 automatic 模式下调用 EphemeralAgentHandler 运行完整代理循环；接口经 validApiKey 校验，需用户先在设置里生成 API Key，故不进 via_default_entry。/v1/openai/chat/completions 仅走 OpenAICompatibleChat，不跑代理循环，不记 public_protocol。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/chats/apiChatHandler.js#L188-L206",
+          "locator": "server/utils/chats/apiChatHandler.js：chatSync",
+          "lines": "L188-L206",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "开发者 REST API",
+          "note": "/v1/workspace/:slug/chat 等接口在满足 isAgentInvocation 时实例化 EphemeralAgentHandler 运行代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/middleware/validApiKey.js#L4-L26",
+          "locator": "server/utils/middleware/validApiKey.js：validApiKey",
+          "lines": "L4-L26",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "API 鉴权",
+          "note": "所有 /v1 开发者接口需携带在设置中生成的 Bearer API Key。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未见对外文档化的 cli_subprocess、library 或 host_extension_api。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户交互（桌面聊天界面）与定时任务（单用户模式下 Settings > Scheduled Jobs 原生可用）在默认入口直接开放；REST API（/v1/workspace/:slug/chat 等）需先生成 API Key，故 api 不进 via_default_entry。watched folder 同步仅更新向量库，不触发代理任务；Telegram 机器人默认未配置不启动。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/endpoints/agentWebsocket.js#L28-L69",
+          "locator": "server/endpoints/agentWebsocket.js：agentWebsocket",
+          "lines": "L28-L69",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "用户交互入口",
+          "note": "前端聊天界面经 WebSocket /agent-invocation/:uuid 启动 AgentHandler。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/chats/apiChatHandler.js#L188-L206",
+          "locator": "server/utils/chats/apiChatHandler.js：chatSync",
+          "lines": "L188-L206",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "API 触发",
+          "note": "REST API 入口触发 EphemeralAgentHandler。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/BackgroundWorkers/index.js#L269-L289",
+          "locator": "server/utils/BackgroundWorkers/index.js：#bootScheduledJobs",
+          "lines": "L269-L289",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时触发",
+          "note": "单用户模式下原生定时任务随服务启动注册并在到期时运行代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未发现外部事件订阅或 webhook 触发代理任务的机制（external_event）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule"
+        ]
+      }
+    },
+    "F34": {
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "value_note": "所选配置为桌面版（Electron 应用），其 Electron 包装层源码不在本仓库、由官方团队另行闭源维护，快照中无桌面版进程生命周期及关闭窗口后是否后台驻留的说明。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/CONTRIBUTING.md#L114-L116",
+          "locator": "CONTRIBUTING.md：Desktop propagation",
+          "lines": "L114-L116",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "桌面版包装层边界",
+          "note": "明说桌面版 Electron 包装层不在核心仓库中。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "想查而查不到的是：Electron 桌面端包装层如何拉起核心 Node 服务，以及关闭桌面窗口/退出界面后服务进程是随应用退出（foreground_process）还是常驻后台/托盘（background_daemon），故 F34 与 continues_after_ui_exit 均按 closed_source 记未知。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": null
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "定时任务定义持久化在 SQLite（scheduled_jobs 表，enabled 默认 true），进程重启后 #bootScheduledJobs 会自动重新加载并注册 cron 定时器继续按计划触发；崩溃时未完成的运行记录（scheduled_job_runs）会被 failOrphanedRuns 标为失败。聊天界面运行中通过 isStreaming 禁用发送（PromptInput），不排队后续消息（interactive_queue 为 none）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/prisma/schema.prisma#L403-L415",
+          "locator": "server/prisma/schema.prisma：scheduled_jobs",
+          "lines": "L403-L415",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时任务持久化",
+          "note": "定时任务定义与启用状态持久化保存在 SQLite scheduled_jobs 表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/BackgroundWorkers/index.js#L269-L289",
+          "locator": "server/utils/BackgroundWorkers/index.js：#bootScheduledJobs",
+          "lines": "L269-L289",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "重启后继续触发",
+          "note": "服务启动时从数据库读取已启用定时任务并重新注册 cron 定时器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/frontend/src/components/WorkspaceChat/ChatContainer/PromptInput/index.jsx#L199-L204",
+          "locator": "frontend/src/components/WorkspaceChat/ChatContainer/PromptInput/index.jsx：Enter 提交检查",
+          "lines": "L199-L204",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "交互输入队列",
+          "note": "isStreaming 为 true 时拦截提交并显示停止按钮，运行中不排队新消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F35 persistent 判定句“定时任务的定义存盘、进程重启后按计划继续触发的，算持久”记 persistent；界面输入层在流式响应期间禁止提交，记 interactive_queue=none。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "none"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认挂载的 websocket 插件提供 requestToolApproval；默认启用的 document-summarizer 与 web-scraping 在长内容分块摘要完成前三段、将开始第四段前调用该方法暂停并向前端请求批准继续（自动批准列表与白名单默认空，超时 2 分钟按拒绝处理）。可选：开启 agent_clarifying_questions_enabled 后注册 request-user-input 提问工具；在定时任务设置页开启浏览器通知并订阅后，任务完成会发 Web Push 通知。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/utils/summarize.js#L145-L153",
+          "locator": "server/utils/agents/aibitat/utils/summarize.js：summarizeContent",
+          "lines": "L145-L153",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认工具审批阻塞",
+          "note": "分块摘要第 4 段前调用 aibitat.requestToolApproval 暂停等待用户批准。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/Mintplex-Labs/anything-llm/blob/9b1fcab141000eaba9f78ed131151de04904454b/server/utils/agents/aibitat/plugins/websocket.js#L222-L237",
+          "locator": "server/utils/agents/aibitat/plugins/websocket.js：requestToolApproval",
+          "lines": "L222-L237",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具审批通道",
+          "note": "向前端发送审批请求并阻塞等待用户响应（默认非自动批准）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按任务卡“工具执行前弹出、要用户确认才继续的对话框……F36 记 blocking_approval，block_kind 记 permission”编码；未见默认启用的 message_notification、resumable_todo 或 structured_handoff。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission"
+        ]
+      }
+    }
+  }
+}

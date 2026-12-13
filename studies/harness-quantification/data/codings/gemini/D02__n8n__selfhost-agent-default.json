@@ -1,0 +1,1314 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "D02__n8n__selfhost-agent-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": [
+          "explicit_workflow"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认在空画布放入 AI Agent（v3.1）时自动前置 Chat Trigger，无其他编排步骤时按节点内部的模型循环（ToolsAgent）运行，模型请求工具后由引擎执行并回传结果循环至结束（可选：在画布中编排多节点、分支或子工作流时为显式工作流 explicit_workflow）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/execute.ts#L127-L141",
+          "locator": "ToolsAgent/V3/execute.ts: toolsAgentExecute",
+          "lines": "L127-L141",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明主代理产生工具调用请求时交由工作流引擎执行并以 EngineResponse 恢复下一轮循环。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.n8n.io/key-concept-glossary",
+          "locator": "Key concept glossary: AI Agent node (n8n) / Workflow",
+          "lines": "L486-L488",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同一发行版编辑器",
+          "note": "说明 AI Agent 节点运行在工作流图内，工作流本身支持多节点显式编排。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对官方文档导出（docs-llms-full.txt）及节点源码，n8n 编辑器无 CLI 斜杠命令，按模式与功能列表逐项判：1) Chat Trigger + 单 AI Agent 节点按 F01 scope_rule 记 model_loop；2) 画布多节点/分支/Execute workflow 为显式工作流（记入 secondary_modes）；3) Execute step 仅单步运行节点，AI Agent 节点内部仍走模型循环，不记 user_stepwise；4) Schedule/Webhook Trigger 仅负责任务发起（归 F33），不负责任务内部调度，不记 event_scheduling。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "AI Agent v3.1 的 Options 集合默认为空，默认不插入系统消息（prompt.ts 的 SYSTEM_MESSAGE 仅在手动添加 System Message 选项时预填），且默认无任何计划工具或计划模式（getTools 在未接线时返回空）。可选：作者可手动在画布连接工具节点，但不构成默认计划机制。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L535-L588",
+          "locator": "ToolsAgent/common.ts: getTools / prepareMessages",
+          "lines": "L535-L588",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明未连接工具和输出解析器时工具表为空，且未设置 options.systemMessage 时 v3.1 不发送系统消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/V3/AgentV3.node.ts#L44-L120",
+          "locator": "AgentV3.node.ts: AgentV3.description",
+          "lines": "L44-L120",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明 AgentV3 无内置计划模式或默认计划工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) 模型不再请求工具并给出最终输出时结束（runAgent.ts）；2) 到达 options.maxIterations（默认 10）时由 checkMaxIterations 抛出错误强制终止（仅针对单次 Agent 循环）；3) 用户可在执行过程中通过停止执行接口（POST /executions/:id/stop）中止运行。可选：开启 hasOutputParser 并连接输出解析器时增加 format_final_json_response 结构校验。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/runAgent.ts#L140-L187",
+          "locator": "ToolsAgent/V3/helpers/runAgent.ts: runAgent",
+          "lines": "L140-L187",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明模型无工具调用并给出回复时返回最终结果结束循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/checkMaxIterations.ts#L27-L43",
+          "locator": "ToolsAgent/V3/helpers/checkMaxIterations.ts: checkMaxIterations",
+          "lines": "L27-L43",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明迭代次数达到 maxIterations（默认 10）时抛出 NodeOperationError 终止任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/executions/execution.service.ts#L677-L695",
+          "locator": "execution.service.ts: stopInRegularMode",
+          "lines": "L677-L695",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认执行模式（regular）",
+          "note": "证明用户可通过停止接口取消运行中的工作流执行并触发取消信号。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) 钉住凭据提供方 OpenAI Chat Model 默认 maxRetries=2，模型接口调用失败时自动重试；2) 工具执行报错时，executeEngineAction 捕获异常并由 buildSteps 将 { error, errorType } 序列化为工具观察结果交回模型，由模型自行修正再试。可选：节点级 continueOnFail / onError=continueErrorOutput 或 Error Trigger 须改设置或另接连线；HITL 审批节点须手动接线。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/llms/LMChatOpenAi/LmChatOpenAi.node.ts#L822-L837",
+          "locator": "LmChatOpenAi.node.ts: supplyData",
+          "lines": "L822-L837",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "钉住提供方 OpenAI Chat Model",
+          "note": "证明 OpenAI Chat Model 默认设置 maxRetries: options.maxRetries ?? 2 自动重试失败请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/utils/agent-execution/buildSteps.ts#L373-L389",
+          "locator": "agent-execution/buildSteps.ts: buildObservation",
+          "lines": "L373-L389",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明工具执行错误会被序列化为 JSON 观察结果交回模型，供模型自修。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "n8n 主进程（Node.js）由 Docker Compose 在本地容器内常驻运行（暴露 5678 端口），浏览器打开编辑器经本地 HTTP API 接入；关闭浏览器标签页后容器与执行核心服务仍然存活。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/docker/get-n8n-compose.yml#L80-L92",
+          "locator": "docker/get-n8n-compose.yml: n8n service",
+          "lines": "L80-L92",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装（一行脚本 Docker Compose）",
+          "note": "证明 n8n 执行核心作为独立常驻容器服务运行并暴露 5678 端口供浏览器前端接入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "按 F06 范围规则不计未接线的扩展点：默认 AI Agent 节点不连接任何 ai_tool、不开启 outputParser、OpenAI Chat Model 的 builtInTools 默认为空，默认路径上没有任何工具执行。可选：若作者手动连接工具，HTTP/MCP 等工具在 n8n 主进程（Docker 容器）运行，ToolCode 在独立的 runners 容器（N8N_RUNNERS_MODE=external）沙箱中运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L535-L555",
+          "locator": "ToolsAgent/common.ts: getTools",
+          "lines": "L535-L555",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明默认未接 ai_tool 且未开 outputParser 时工具清单为空，没有工具在本地执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/llms/LMChatOpenAi/LmChatOpenAi.node.ts#L266-L271",
+          "locator": "LmChatOpenAi.node.ts: builtInTools",
+          "lines": "L266-L271",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "钉住提供方 OpenAI Chat Model",
+          "note": "证明 builtInTools 默认空集合，不向模型注册内置工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "client",
+      "unknown_reason": null,
+      "value_note": "默认 AI Agent 未连接 ai_memory 子节点且 ChatTrigger 的 options.loadPreviousSession 默认为 notSupported，跨轮对话历史默认不保留（loadMemory 返回空、saveToMemory 跳过）；浏览器前端持有界面消息并在每次请求仅发送 chatInput 与 sessionId（按 F07 absent_rule 记 client）。单次运行内部步骤由执行核心传递并存入 SQLite。可选：手动连接 ai_memory 子节点后可由执行核心或外部数据库保存会话历史。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/trigger/ChatTrigger/ChatTrigger.node.ts#L1176-L1192",
+          "locator": "ChatTrigger.node.ts: loadPreviousSession",
+          "lines": "L1176-L1192",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（Chat Trigger）",
+          "note": "证明 loadPreviousSession 默认为 notSupported，加载历史返回空数组。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/runAgent.ts#L156-L180",
+          "locator": "ToolsAgent/V3/helpers/runAgent.ts: loadMemory / saveToMemory",
+          "lines": "L156-L180",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明未连接 memory 子节点时跳过记忆读取与保存。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "ChatTrigger 与编辑器聊天按请求携带的 sessionId 逻辑区分会话，每次运行分配独立 executionId；所有会话共用同一个 n8n 主进程与数据目录，不为每个会话创建独立进程、专用工作目录、文件系统视图或独立容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/trigger/ChatTrigger/ChatTrigger.node.ts#L1210-L1217",
+          "locator": "ChatTrigger.node.ts: sessionId handling",
+          "lines": "L1210-L1217",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（Chat Trigger）",
+          "note": "证明聊天会话通过请求中的 sessionId 进行逻辑标识与区分。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/frontend/editor-ui/src/app/composables/useRunWorkflow.ts#L368-L376",
+          "locator": "useRunWorkflow.ts: startRunData",
+          "lines": "L368-L376",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（编辑器聊天）",
+          "note": "证明编辑器触发运行时传入 chatSessionId，在共享执行核心中按逻辑编号区分。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "@n8n/nodes-langchain 在 n8n 核心进程内自带多种模型子节点的协议适配实现（OpenAI、Anthropic、Google Gemini、Ollama、Bedrock 等），通过 LangChain BaseChatModel 抽象统一对接；钉住环境实际使用 OpenAI Chat Model（默认 Responses API）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/createAgentSequence.ts#L25-L42",
+          "locator": "createAgentSequence.ts: createAgentSequence",
+          "lines": "L25-L42",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明执行核心通过 BaseChatModel 统一抽象接入不同模型子节点。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/llms/LMChatOpenAi/LmChatOpenAi.node.ts#L822-L861",
+          "locator": "LmChatOpenAi.node.ts: supplyData",
+          "lines": "L822-L861",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "钉住提供方 OpenAI Chat Model",
+          "note": "证明 OpenAI 适配实现内置于 @n8n/nodes-langchain，默认启用 Responses API。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "1) ToolsAgent 通过 createToolCallingAgent 使用模型原生结构化工具调用（tool_calls）；2) McpClientTool 为默认加载的核心节点，作者在画布添加并配置 MCP 服务地址（按总则 R2 属添加内容）即可经 buildMcpToolkit 将外部 MCP 协议工具转换为模型原生调用。未命中工具名的调用在 createEngineRequests 中丢弃，工具执行报错则作为观察结果回传模型。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/utils/agent-execution/processEventStream.ts#L53-L70",
+          "locator": "agent-execution/processEventStream.ts: processEventStream",
+          "lines": "L53-L70",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明模型通过原生结构化 output.tool_calls 字段发出工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/mcp/shared/runtime.ts#L132-L180",
+          "locator": "mcp/shared/runtime.ts: buildMcpToolkit",
+          "lines": "L132-L180",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认加载扩展点（McpClientTool）",
+          "note": "证明 McpClientTool 通过 buildMcpToolkit 将 MCP 服务工具包装为模型可调用的结构化工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": []
+      },
+      "unknown_reason": null,
+      "value_note": "AI Agent 必接一个 ai_languageModel 子节点，默认全任务只使用该单一固定型号；needsFallback 默认 false（失败回退为可选）。auxiliary_models 为 []：默认路径无标题生成、无摘要压缩、无动作审核分类、无默认联网搜索、无生成类工具；passthroughBinaryImages 默认 true 时将图像直接传给同一主模型，不另调辅助模型。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/V3/AgentV3.node.ts#L45-L53",
+          "locator": "AgentV3.node.ts: builderHint.inputs",
+          "lines": "L45-L53",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明 AI Agent 仅要求单一 ai_languageModel，且 needsFallback 默认 false（L114）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L592-L608",
+          "locator": "ToolsAgent/common.ts: prepareMessages",
+          "lines": "L592-L608",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明二进制图像默认直接随主模型消息发送，不调用单独的媒体理解辅助模型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 auxiliary_models 清单：标题生成=无；上下文压缩或摘要=无（默认未接 ai_memory）；动作审核分类=无（HITL 走人工 sendAndWait，无分类模型）；联网搜索与网页抓取=无（默认未接搜索工具且 OpenAI builtInTools 为空）；媒体理解=无（图像直传主模型）；生成类工具=无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "call_count"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "AI Agent 默认 options.maxIterations=10，到达上限时 checkMaxIterations 抛出错误强制截止（hard_stop），无提前软提醒。OpenAI Chat Model 的 options 默认为空，不发送 maxTokens（且该项默认 -1）；工作流执行超时 EXECUTIONS_TIMEOUT 默认 -1（无限制）；无默认总 Token 或金额上限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/executeBatch.ts#L75-L82",
+          "locator": "ToolsAgent/V3/helpers/executeBatch.ts: executeBatch",
+          "lines": "L75-L82",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认入口（AI Agent v3.1）",
+          "note": "证明 options.maxIterations 默认取 10 并在每次续跑前调用 checkMaxIterations 强制截止。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/config/src/configs/executions.config.ts#L103-L108",
+          "locator": "@n8n/config: ExecutionsConfig.timeout",
+          "lines": "L103-L108",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认安装（get-n8n.sh 未设置 EXECUTIONS_TIMEOUT）",
+          "note": "证明工作流执行超时默认 -1（无限制）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "ToolsAgent V3 每轮由 prepareItemContext 调用 buildSteps 从上一轮 EngineResponse 拼装 ToolCallData[]，再由 prepareMessages 组装可选 system、chat_history 占位符、human 输入与 agent_scratchpad 占位符，runAgent 通过 createToolCallingAgent 将顺序消息发往模型，不经过控制条目逐类解释。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/prepareItemContext.ts#L41-L85",
+          "locator": "prepareItemContext.ts：prepareItemContext",
+          "lines": "L41-L85",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "ToolsAgent V3 主循环每轮上下文构造",
+          "note": "每轮从 response 构建 steps，调用 prepareMessages 与 preparePrompt 生成对话提示模板。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L565-L615",
+          "locator": "ToolsAgent/common.ts：prepareMessages",
+          "lines": "L565-L615",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "ToolsAgent 提示消息序列构造",
+          "note": "按顺序拼接可选 system、chat_history 占位符、human 输入、可选二进制附件与 agent_scratchpad 占位符。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/runAgent.ts#L105-L185",
+          "locator": "runAgent.ts：runAgent",
+          "lines": "L105-L185",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "ToolsAgent V3 模型请求发送",
+          "note": "每轮加载可选 chat_history 并传入 steps、input 调用 executorWithTracing.streamEvents 或 invoke。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "layers 仅填 sequential_messages，因为 steps 每轮直接由当前执行响应组装为顺序消息，不存在控制条目或独立工作视图层。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认配置未连接 ai_memory 子节点，Options 集合默认为空（未设置 maxTokensFromMemory），且主循环不对输入、工具观察结果或 agent_scratchpad 做截断、摘要、替换或分段选择。可选：连接记忆子节点并在 Options 中添加 Max Tokens From Memory 后，loadMemory 会调用 trimMessages 按 token 上限丢弃较早历史。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/V3/AgentV3.node.ts#L44-L120",
+          "locator": "AgentV3.node.ts：builderHint.inputs",
+          "lines": "L44-L120",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "AI Agent 默认连接与选项",
+          "note": "ai_memory 为可选输入，默认未连接；Options 集合默认为空。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/utils/agent-execution/memoryManagement.ts#L244-L270",
+          "locator": "memoryManagement.ts：loadMemory",
+          "lines": "L244-L270",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "记忆裁剪条件",
+          "note": "仅当 memory 存在且传入 maxTokens 时才执行 trimMessages，默认路径直接返回 undefined。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已查 ToolsAgent/V3 与 utils/agent-execution 全目录，除 loadMemory 里的可选 trimMessages 外未见上下文缩减逻辑。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认配置下 AI Agent 未连接任何工具节点，且默认前置的 Chat Trigger 节点 options.allowFileUploads 默认为 false（编辑器聊天窗口仅在该项为 true 时允许上传附件），也不自动读取本地文件或建索引。可选：在 Chat Trigger 开启 Allow File Uploads 后可通过聊天附件传入文件，或在画布上连接 ToolVectorStore 等检索工具节点。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/trigger/ChatTrigger/ChatTrigger.node.ts#L95-L101",
+          "locator": "ChatTrigger.node.ts：allowFileUploadsOption",
+          "lines": "L95-L101",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Chat Trigger 附件上传开关",
+          "note": "allowFileUploads 默认 false，且位于默认为空的 options 集合中。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/frontend/editor-ui/src/features/execution/logs/composables/useChatState.ts#L124-L127",
+          "locator": "useChatState.ts：isFileUploadsAllowed",
+          "lines": "L124-L127",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "编辑器聊天窗口文件上传条件",
+          "note": "前端仅在 Chat Trigger 的 allowFileUploads 为 true 时允许上传文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L535-L558",
+          "locator": "ToolsAgent/common.ts：getTools",
+          "lines": "L535-L558",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "AI Agent 默认工具列表",
+          "note": "仅加载 ai_tool 连接的工具，默认未接线时不注册任何检索或读文件工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "AgentV3 的 passthroughBinaryImages 虽默认 true，但默认 Chat Trigger 不开放文件上传入口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认配置下 AI Agent 未连接可选的 ai_memory 子节点（runAgent 仅在 memory 存在时调用 loadMemory/saveToMemory），Chat Trigger 的 loadPreviousSession 默认 'notSupported'，且工作流节点不自动读取本地用户说明文件。可选：连接 Simple Memory 等 ai_memory 子节点可按 sessionId 读写跨轮/跨会话对话历史。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/runAgent.ts#L114-L145",
+          "locator": "runAgent.ts：loadMemory 与 saveToMemory",
+          "lines": "L114-L145",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "AI Agent 记忆读写",
+          "note": "仅当连接了可选 memory 子节点时才从记忆加载与保存对话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/trigger/ChatTrigger/ChatTrigger.node.ts#L194-L216",
+          "locator": "ChatTrigger.node.ts：loadPreviousSession",
+          "lines": "L194-L216",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "Chat Trigger 历史会话加载选项",
+          "note": "loadPreviousSession 默认 'notSupported'，默认不恢复或注入跨会话历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "n8n Assistant 与独立 Agents 模块不在本配置范围内。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次执行（含手动/聊天触发）默认将 workflowData、各节点运行轨迹 resultData.runData（含耗时、状态、输入输出及 ToolsAgent tracing 元数据）与 nodeExecutionStack 持久化至 SQLite execution_data 表；该执行状态快照可被失败重试流程读取重放。默认路径无二进制文件产出，不走 external_reference。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/config/src/configs/executions.config.ts#L152-L172",
+          "locator": "executions.config.ts：ExecutionsConfig 保存默认设置",
+          "lines": "L152-L172",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "执行记录保存默认开关",
+          "note": "saveDataOnError='all'、saveDataOnSuccess='all'、saveManualExecutions=true，默认持久化所有执行记录。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/active-executions.ts#L98-L116",
+          "locator": "active-executions.ts：executionPersistence.create",
+          "lines": "L98-L116",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "执行记录创建与持久化",
+          "note": "新执行启动时将 workflowData 与 executionData 持久化写入数据库。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/execution-lifecycle/execution-lifecycle-hooks.ts#L769-L790",
+          "locator": "execution-lifecycle-hooks.ts：workflowExecuteAfter",
+          "lines": "L769-L790",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "执行结束/等待时保存完整运行数据与元数据",
+          "note": "执行结束或进入等待状态时保存 fullExecutionData（含 runData 与 nodeExecutionStack）及 execution metadata。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "runData 记录了完整工作流执行轨迹与代理追踪元数据（event_log），且 nodeExecutionStack+runData 被 execution.service.ts retry 读取重放（state_snapshot）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "workflow_replay",
+      "unknown_reason": null,
+      "value_note": "未完成或失败/崩溃的工作流执行可通过执行历史中的 Retry 入口（execution.service.ts retry）恢复：读取持久化的 execution.data，保留已完成上游节点的 resultData.runData 不重跑，弹出最后失败节点的错误记录并从 nodeExecutionStack 接着运行。编辑器聊天窗口自身默认不恢复对话（loadPreviousSession='notSupported'）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/executions/execution.service.ts#L260-L360",
+          "locator": "execution.service.ts：retry",
+          "lines": "L260-L360",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "工作流执行失败/崩溃后的重试恢复",
+          "note": "读取已保存的 execution.data（runData 与 nodeExecutionStack），清除末尾错误节点记录后继续调度执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/trigger/ChatTrigger/ChatTrigger.node.ts#L194-L216",
+          "locator": "ChatTrigger.node.ts：loadPreviousSession",
+          "lines": "L194-L216",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "编辑器聊天窗口默认会话恢复",
+          "note": "Chat Trigger 的 loadPreviousSession 默认为 'notSupported'。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "因 EXECUTIONS_DATA_SAVE_ON_PROGRESS 默认 false，AI Agent 节点内部若中途失败，重试时会重跑整个 AI Agent 节点；但工作流级恢复机制本身属于显式工作流重放（workflow_replay）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "编辑器聊天窗口默认不恢复历史对话（loadPreviousSession 默认 'notSupported' 且未接 ai_memory）；工作流重试（execution.service.ts retry）仅从存储读回控制状态（nodeExecutionStack）与触发节点输入（Chat Trigger 的 runData），默认配置下无默认工具、无跨轮对话历史、无工作区快照与子代理关联，且失败的 AI Agent 节点本身会被弹出重跑。可选：连接上游节点或 ai_tool 后已完成上游节点输出可从 runData 读回；连接 ai_memory 后可按 sessionId 读回对话。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/executions/execution.service.ts#L335-L360",
+          "locator": "execution.service.ts：retry 状态读回与末尾节点弹出",
+          "lines": "L335-L360",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "重试恢复读回的状态",
+          "note": "保留已完成节点的 runData 与 nodeExecutionStack，弹出出错的 lastNodeExecuted 记录以便重跑。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L535-L558",
+          "locator": "ToolsAgent/common.ts：getTools",
+          "lines": "L535-L558",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认工具前提核对",
+          "note": "默认配置下 AI Agent 未连接任何工具节点，因此恢复时没有默认工具结果。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F19 tool_results 口径“所选配置默认没有任何工具……不计”，且默认工作流仅 Chat Trigger → AI Agent，故五个取值均不成立，写 known_absent 和 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "idempotency_key"
+      ],
+      "unknown_reason": null,
+      "value_note": "仅在工作流步骤层通过持久化的 resultData.runData（按节点名与运行索引记录）与 nodeExecutionStack 在重试重入（execution.service.ts retry）时跳过已完成的工作流节点；被打断的 AI Agent 节点本身若已发出工具调用，重试时会从头重跑该节点，不对其内部工具调用做去重。无会话分支、工作区快照或补偿操作。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/executions/execution.service.ts#L320-L360",
+          "locator": "execution.service.ts：retry",
+          "lines": "L320-L360",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "工作流重入跳过已完成节点",
+          "note": "重入执行仅调度 nodeExecutionStack 中的未完成/失败节点，已完成节点保留在 resultData.runData 中不重跑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "依据 F20 idempotency_key 判定“由运行时推进的脚本或工作流在重入时按持久日志跳过已经完成的步骤……只按步骤跳过、被打断的那一步里已经发出的调用会重做的，照计”。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "unavailable",
+        "default_command": "unavailable",
+        "default_outside_write": "unavailable",
+        "default_network": "unavailable"
+      },
+      "unknown_reason": null,
+      "value_note": "实例级可配置规则包括：NODES_INCLUDE/NODES_EXCLUDE 按节点/工具类型允许或禁用加载（默认排除 ExecuteCommand 与 LocalFileTrigger）；N8N_RESTRICT_FILE_ACCESS_TO、N8N_BLOCK_FILE_ACCESS_TO_N8N_FILES 与 N8N_BLOCK_FILE_PATTERNS 限制内置文件节点可访问路径（仅限 ReadWriteFile/ReadBinaryFiles 工具）；N8N_SSRF_PROTECTION_ENABLED（默认 false）及 IP/主机白名单限制出站 HTTP 目标。默认路径 AI Agent 未连接任何工具，四个默认效果均为 unavailable；可选：接入文件节点受 ~/.n8n-files 与 .n8n/.git 阻断约束，接入 HTTP Request 工具直接出站。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/config/src/configs/nodes.config.ts#L22-L39",
+          "locator": "nodes.config.ts：NodesConfig.include / exclude",
+          "lines": "L22-L39",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "按节点/工具类别过滤加载",
+          "note": "NODES_INCLUDE 与 NODES_EXCLUDE 支持按节点/工具类型放行或排除，默认排除 executeCommand 与 localFileTrigger。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/config/src/configs/security.config.ts#L41-L64",
+          "locator": "security.config.ts：SecurityConfig 文件路径限制",
+          "lines": "L41-L64",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "内置文件节点路径规则",
+          "note": "可配置允许目录 N8N_RESTRICT_FILE_ACCESS_TO（默认 ~/.n8n-files）与阻断模式 N8N_BLOCK_FILE_PATTERNS（默认阻断 .git 与 .n8n）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/config/src/configs/ssrf-protection.config.ts#L76-L116",
+          "locator": "ssrf-protection.config.ts：SsrfProtectionConfig",
+          "lines": "L76-L116",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "出站网络目标规则",
+          "note": "N8N_SSRF_PROTECTION_ENABLED（默认 false）配合 BLOCKED_IP_RANGES、ALLOWED_IP_RANGES、ALLOWED_HOSTNAMES 限制出站 HTTP 目标。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "四个默认效果因默认配置未连接任何工具，按定义均为 unavailable。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下没有任何审批拦截点，AI Agent 工具调用直接执行。可选：工作流作者在代理与工具之间手动插入 sendAndWait 型 HITL 节点（createHitlToolkit、hitl-tools.ts）后，可在调用前暂停等待人工批准或拒绝（tool_call 层）；子代理内使用 HITL 节点会直接报错中止。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/core/src/execution-engine/node-execution-context/utils/get-input-connection-data.ts#L62-L105",
+          "locator": "get-input-connection-data.ts：createHitlToolkit",
+          "lines": "L62-L105",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "工具调用审批机制",
+          "note": "仅当工作流显式连接了 HITL 节点时才将工具包装为门控工具，默认无审批拦截。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认配置无任何审批拦截，ui_layers 与 approver 均为空列表。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "container_policy"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "官方一键安装脚本将 n8n 主进程运行在 Docker 容器内（USER node 非 root，仅挂载 n8n-data 卷作为容器内数据目录，仅暴露 5678 端口），通过容器策略限制可见范围。可选：连接 Code 工具后其代码在独立 runners 容器的受限 JS/Python 运行时沙箱执行；连接 ReadWriteFile 等文件节点受路径白名单/黑名单应用检查约束；开启 N8N_SSRF_PROTECTION_ENABLED 后出站 HTTP 请求受 SSRF 应用检查约束。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/docker/get-n8n-compose.yml#L80-L107",
+          "locator": "docker/get-n8n-compose.yml：n8n 与 runners 容器定义",
+          "lines": "L80-L107",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认 Docker 容器隔离策略",
+          "note": "n8n 服务在独立容器内运行，仅挂载 n8n-data 数据卷并仅对外发布 5678 端口。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/docker/images/n8n/Dockerfile#L93-L97",
+          "locator": "docker/images/n8n/Dockerfile：USER node",
+          "lines": "L93-L97",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "容器内非 root 用户运行",
+          "note": "官方镜像切换为非 root 用户 node 运行 n8n 进程。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单逐项判定：（1）默认模式：AI Agent V3 Options 默认空，无默认系统消息或只读限制；（2）可切换内置模式：无；（3）默认调用的内置子代理/角色：无；（4）文档列出的限制设置（NODES_EXCLUDE、文件访问限制、SSRF 防护、runners 沙箱、HITL）均由代码强制执行。故 prompt_only 为 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认配置下 AI Agent 未连接任何工具节点，默认路径上不存在由模型触发的工具调用或外部动作（总则 R2）。可选：在画布上连接 ai_tool 工具节点后，每次执行的触发输入、工具节点输入参数与输出结果、以及 runtimeData.executedByUserId 均会随执行记录持久化至 SQLite execution_data 表。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L535-L558",
+          "locator": "ToolsAgent/common.ts：getTools",
+          "lines": "L535-L558",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认路径工具动作存在性",
+          "note": "默认未连接任何 ai_tool 节点，模型没有可调用的工具，默认路径不产生工具动作。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/execution-lifecycle/execution-lifecycle-hooks.ts#L769-L790",
+          "locator": "execution-lifecycle-hooks.ts：workflowExecuteAfter",
+          "lines": "L769-L790",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "执行记录持久化",
+          "note": "持久化保存工作流执行数据，但默认配置下无工具动作可关联。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F24 范围规则“默认路径上有没有动作按总则 R2 判”，默认配置下模型无工具、不产生动作，故记 known_absent 和 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "工作流中的 AI Agent 节点（v3.1）通过默认加载的核心节点 AI Agent Tool（agentTool）或 Call n8n Workflow Tool（toolWorkflow）连到 ai_tool 接口即可派出具备独立上下文与多步工具调用能力的子代理；按总则 R2 属于向默认开放的扩展点添加内容。此外同一 AI Agent 节点收到多条输入项时会按项并发执行代理循环。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/V3/AgentToolV3.node.ts#L20-L48",
+          "locator": "AgentToolV3.node.ts：AgentToolV3",
+          "lines": "L20-L48",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "所选入口（AI Agent v3.1）",
+          "note": "默认加载的核心节点 AI Agent Tool 输出 ai_tool，可将完整代理循环接为父代理的工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/resolveSubAgentRequest.ts#L25-L47",
+          "locator": "resolveSubAgentRequest.ts：resolveSubAgentRequest",
+          "lines": "L25-L47",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理执行",
+          "note": "子代理以独立工具循环执行其自身的工具调用（resolveSubAgentRequest 循环处理 EngineRequest 直至产出最终结果）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/tools/ToolWorkflow/v2/utils/WorkflowToolService.ts#L277-L295",
+          "locator": "WorkflowToolService.ts：executeSubWorkflow",
+          "lines": "L277-L295",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子工作流工具",
+          "note": "Call n8n Workflow Tool 通过 context.executeWorkflow 调用子工作流（其中可包含另一 AI Agent 节点）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未连接 ai_tool 时默认工具表为空，但 agentTool 与 toolWorkflow 均为默认安装加载的核心节点，画布连线按总则 R2 计入。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "workflow"
+      ],
+      "unknown_reason": null,
+      "value_note": "主代理在运行中决定何时调用连在 ai_tool 上的 AI Agent Tool 或 Call n8n Workflow Tool（main_agent）；同时工作流引擎会按输入项批量派生多次代理运行（executeBatch），并按画布流程定义自动调度下游代理节点（workflow）。user、event_scheduling、framework_internal 在所选 Chat Trigger 入口均不存在（可选：若改用 Schedule Trigger 或 Webhook 触发工作流则属其他触发入口）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/execute.ts#L127-L141",
+          "locator": "ToolsAgent/V3/execute.ts：toolsAgentExecute",
+          "lines": "L127-L141",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "主代理委派",
+          "note": "主代理发出工具调用请求后经引擎或 resolveSubAgentRequest 调用子代理工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/executeBatch.ts#L78-L103",
+          "locator": "executeBatch.ts：executeBatch",
+          "lines": "L78-L103",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "工作流批量调度",
+          "note": "executeBatch 按输入项数组逐项创建并并发执行代理循环（Promise.allSettled(batchPromises)）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对：user（Chat Trigger 无直接创建子代理的命令或提及）、event_scheduling（所选入口为 Chat Trigger 非定时/外部事件）、framework_internal（无框架自发后台多步代理）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个子代理（AgentToolV3 或子工作流中的 Agent）在自己的 ItemContext 中运行并维护独立上下文，启动时只接收父代理经工具参数传入的任务输入（task_brief）。默认不继承或共享父代理对话历史（除非作者在画布上显式将同一 ai_memory 节点连到两者）。执行中无跨代理消息通道、共享工作目录或共享结构化状态表；权限方面，子代理与父代理同属服务进程权限，但子代理内部禁止使用 HITL 审批节点（assertNoHitlActions）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/prepareItemContext.ts#L41-L85",
+          "locator": "prepareItemContext.ts：prepareItemContext",
+          "lines": "L41-L85",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理上下文",
+          "note": "每次子代理执行独立构造 ItemContext，从工具输入的 text 参数读取任务说明并组装自己的消息列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/resolveSubAgentRequest.ts#L49-L61",
+          "locator": "resolveSubAgentRequest.ts：assertNoHitlActions",
+          "lines": "L49-L61",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子代理权限边界",
+          "note": "子代理中出现 HITL 审批动作直接抛错中止。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无工作目录概念，亦无代理间消息收件箱或共享任务看板。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "父代理调用 AgentToolV3 或 ToolWorkflow 后返回 EngineRequest 并等待工具执行完毕才恢复推理（synchronous_return），无后台异步派发参数。取消父工作流执行时，SupplyDataContext 与 BaseExecuteContext 将同一个 AbortSignal 沿 getExecutionCancelSignal() 传给所有层级子代理与工具回调（whole_tree），所选入口只有中止父运行一种取消方式且连带取消（all_ways）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/resolveSubAgentRequest.ts#L35-L46",
+          "locator": "resolveSubAgentRequest.ts：resolveSubAgentRequest",
+          "lines": "L35-L46",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "同步返回与取消传播",
+          "note": "内联循环等待子代理完成并返回最终数据，并在每轮检查 ctx.getExecutionCancelSignal()?.throwIfAborted()。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/core/src/execution-engine/node-execution-context/supply-data-context.ts#L150-L195",
+          "locator": "supply-data-context.ts：SupplyDataContext",
+          "lines": "L150-L195",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "取消信号传递",
+          "note": "SupplyDataContext 在 cloneContextWith 与 getInputConnectionData 中向下透传 this.abortSignal。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/tools/ToolWorkflow/v2/utils/WorkflowToolService.ts#L286-L295",
+          "locator": "WorkflowToolService.ts：executeSubWorkflow",
+          "lines": "L286-L295",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "子工作流同步返回",
+          "note": "ToolWorkflow 同步 await context.executeWorkflow() 取回子工作流最终输出。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "三种取消方式判定：所选入口（编辑器聊天窗口）只有中止当前运行一种取消方式，无单独取消等待工具调用或仅打断单轮的机制，该方式通过 abortSignal 连带取消整棵子代理树。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "whole_tree",
+        "cancel_coverage": "all_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "核心内置工具节点（internal_code，如 ToolCalculator、ToolCode、ToolHttpRequest、McpClientTool 等）、自定义节点/社区包与在工作流构建器中搭好并通过 ToolWorkflow 注册给模型的流程定义（plugin_api）、以及连接外部 MCP 服务器的 McpClientTool（external_protocol_service）均随所选入口直接开放。但默认新建 AI Agent 节点未连接任何 ai_tool 子节点，模型默认工具表为空，故 in_use_by_default 为空。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L535-L558",
+          "locator": "ToolsAgent/common.ts：getTools",
+          "lines": "L535-L558",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认工具表",
+          "note": "工具仅来自 ai_tool 连接、可选输出解析器校验工具与模型 metadata.tools，默认为空。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/tools/ToolWorkflow/v2/ToolWorkflowV2.node.ts#L41-L58",
+          "locator": "ToolWorkflowV2.node.ts：ToolWorkflowV2",
+          "lines": "L41-L58",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "构建器流程注册为工具",
+          "note": "在构建器中创建的工作流可通过 Call n8n Workflow Tool 作为具名工具注册给代理（plugin_api）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/mcp/McpClientTool/McpClientTool.node.ts#L1-L40",
+          "locator": "McpClientTool.node.ts",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "外部协议服务",
+          "note": "内置 McpClientTool 节点连接外部 MCP 服务器并将其工具提供给代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/load-nodes-and-credentials.ts#L346-L361",
+          "locator": "load-nodes-and-credentials.ts",
+          "lines": "L346-L361",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "自定义节点插件",
+          "note": "启动时扫描 ~/.n8n/custom 并加载社区包（默认启用），支持注册自定义工具节点。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无 user_script（不扫描用户脚本目录自动注册为工具），亦无 embedder_declared（n8n 不是供嵌入方声明会话工具的库）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "所选工作流 AI Agent 入口没有项目规则文件、技能目录、角色模板、按名调用的文本/步骤工作流指导或提示模板装载机制；系统消息仅作为节点参数（options.systemMessage，默认空）存在，无工作目录文件自动载入。后端虽有独立的 skills 模块，但仅服务于单独的 Agents 产品模块，不在本配置范围内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/common.ts#L565-L590",
+          "locator": "ToolsAgent/common.ts：prepareMessages",
+          "lines": "L565-L590",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "所选入口（AI Agent v3.1）",
+          "note": "仅从节点参数 options.systemMessage 构造系统消息，不扫描规则文件、技能目录或命令模板。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/helpers/prepareItemContext.ts#L49-L75",
+          "locator": "prepareItemContext.ts：prepareItemContext",
+          "lines": "L49-L75",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "所选入口（AI Agent v3.1）",
+          "note": "直接读取节点输入参数 text 与 options，无任何指导文件或模板发现装载逻辑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 ToolsAgent 与 ChatTrigger，均无斜杠命令或文件型可复用指导装载。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": null
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "end"
+      ],
+      "unknown_reason": null,
+      "value_note": "官方文档化的 External hooks（EXTERNAL_HOOK_FILES）提供 workflow.preExecute（在工作流/代理执行前触发，抛错可阻断执行，对应 input）与 workflow.postExecute（在工作流/代理执行完成后触发，仅观察不阻断或改写，对应 end）。因须设置 EXTERNAL_HOOK_FILES 环境变量，不进 via_default_entry，默认也无内容在用。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.n8n.io/llms-full.txt#External%20hooks",
+          "locator": "External hooks（docs-llms-full.txt L9746-L9805）",
+          "lines": "L9746-L9805",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "自托管发行版全部入口",
+          "note": "文档列出 EXTERNAL_HOOK_FILES 支持 workflow.preExecute（抛错可阻止创建执行记录）与 workflow.postExecute（执行后回调）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/execution-lifecycle/execution-lifecycle-hooks.ts#L530-L549",
+          "locator": "execution-lifecycle-hooks.ts：workflow.preExecute / postExecute",
+          "lines": "L530-L549",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "执行生命周期钩子",
+          "note": "workflowExecuteBefore 调用 workflow.preExecute；workflowExecuteAfter 调用 workflow.postExecute。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/external-hooks.ts#L239-L263",
+          "locator": "external-hooks.ts：ExternalHooks.run",
+          "lines": "L239-L263",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "ExternalHooks 执行机制",
+          "note": "依次调用注册的钩子函数，不消费返回值，仅通过抛错中断。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "ExternalHooks 其余钩子（n8n.ready、workflow.create/activate、credentials.* 等）针对服务器或工作流 CRUD，不属于单次任务生命周期阶段；未见文档化的 model_call、tool_before_after、save、context_compaction、session_start 用户钩子接口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [],
+        "observe_only": [
+          "end"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "service_api",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版支持三种有文档的程序化嵌入方式：Server CLI 子命令 n8n execute --id <ID>（cli_subprocess）；Webhook 触发器与公开模式（public: true）的 Chat Trigger 提供的 HTTP 接口（service_api）；以及 MCP Server Trigger 节点与实例级 MCP 服务（execute_workflow 工具）通过公共 MCP 协议对外暴露含 AI Agent 的工作流（public_protocol）。均需切换子命令或修改工作流/节点配置才能对外调用，故 via_default_entry 与 needs_official_package 均为空。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.n8n.io/llms-full.txt#Start%20a%20workflow",
+          "locator": "Start a workflow（docs-llms-full.txt L10055-L10066）",
+          "lines": "L10055-L10066",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "CLI 嵌入入口",
+          "note": "文档说明可通过 n8n execute --id <ID> 直接执行已保存的工作流。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/trigger/ChatTrigger/ChatTrigger.node.ts#L419-L425",
+          "locator": "ChatTrigger.node.ts：public 参数",
+          "lines": "L419-L425",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "HTTP 服务入口",
+          "note": "ChatTrigger 默认 public=false（仅编辑器会话可测），开启 public 后通过公开 webhook/chat 接口接受外部请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/McpTrigger.node.ts#L68-L83",
+          "locator": "McpTrigger.node.ts：McpTrigger",
+          "lines": "L68-L83",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "公共协议服务端",
+          "note": "MCP Server Trigger 通过 SSE / Streamable HTTP 将所连工具（含 ToolWorkflow / AgentToolV3）暴露为 MCP 服务端。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/modules/mcp/tools/execute-workflow.tool.ts#L1-L30",
+          "locator": "execute-workflow.tool.ts",
+          "lines": "L1-L30",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "实例级 MCP 服务",
+          "note": "实例级 MCP 模块提供 execute_workflow 工具以运行标记为 availableInMCP 的工作流。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未提供供调用方进程内嵌执行循环的官方库（library），亦非宿主扩展（host_extension_api）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版支持四种触发来源：编辑器聊天窗口（ChatTrigger 测试模式，属所选入口直接开放 via_default_entry）、手动/表单触发（user_interaction）；CLI/Webhook/MCP 等程序化入口（api，照 F32 不进 via_default_entry）；内置 Schedule Trigger 节点（schedule）；内置 Webhook 及第三方应用事件触发器节点（external_event）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/trigger/ChatTrigger/ChatTrigger.node.ts#L953-L968",
+          "locator": "ChatTrigger.node.ts：非公开测试聊天路由",
+          "lines": "L953-L968",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "所选入口（user_interaction）",
+          "note": "默认 public=false 时，仅编辑器会话的测试聊天路由可触发工作流。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/nodes-base/nodes/Schedule/ScheduleTrigger.node.ts#L1-L40",
+          "locator": "ScheduleTrigger.node.ts",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "定时触发",
+          "note": "内置 Schedule Trigger 节点支持原生定时调度。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/nodes-base/nodes/Webhook/Webhook.node.ts#L1-L40",
+          "locator": "Webhook.node.ts",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "外部事件与 API 触发",
+          "note": "内置 Webhook 节点可接收外部系统推送事件或外部程序 HTTP 调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "api 因 F32 的 via_default_entry 为空而不进本字段的 via_default_entry。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "background_daemon",
+      "unknown_reason": null,
+      "value_note": "官方一键安装脚本 docker/get-n8n.sh 以 docker compose up -d 分离模式启动 n8n 容器，且 docker/get-n8n-compose.yml 中 n8n 服务未配置 restart 重启策略，故记为 background_daemon。任务在容器内独立后端进程执行，关闭浏览器编辑器标签页不会取消正在运行的工作流（continues_after_ui_exit 为 yes）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/docker/get-n8n.sh#L569-L573",
+          "locator": "docker/get-n8n.sh：up -d",
+          "lines": "L569-L573",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "默认启动方式",
+          "note": "安装脚本以 compose_checked up -d 分离启动容器栈。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/docker/get-n8n-compose.yml#L80-L90",
+          "locator": "docker/get-n8n-compose.yml：n8n 服务定义",
+          "lines": "L80-L90",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "容器重启策略",
+          "note": "n8n 服务未设置 restart 策略，不交由容器运行时自动重启。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 packages/cli/src/webhooks/，未见前端连接断开自动中止后端运行的逻辑。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "所选入口（编辑器聊天窗口 + regular 默认执行模式）中，代理运行期间聊天输入框禁用发送（waitingForResponse 为真时 submitDisabled 为真），不接受后续消息排队（interactive_queue 为 none）；且 regular 模式下进程崩溃重启后，performStartupRecovery 将未完成的 running 执行标记为 crashed 而非自动续跑。可选：另接 Wait / Send and Wait 节点时由 WaitTracker 持久化等待态并恢复；改设 N8N_EXECUTIONS_MODE=queue 可启用 Redis/Bull 队列。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/frontend/@n8n/chat/src/components/Input.vue#L54-L58",
+          "locator": "Input.vue：submitDisabled",
+          "lines": "L54-L58",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "编辑器聊天交互输入",
+          "note": "waitingForResponse 为 true 时发送按钮禁用，运行中不排队接收新消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/cli/src/eventbus/message-event-bus/message-event-bus.ts#L280-L325",
+          "locator": "message-event-bus.ts：performStartupRecovery",
+          "lines": "L280-L325",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "regular 模式重启恢复",
+          "note": "启动恢复对未完成执行标记为 crashed（或仅从日志恢复失败记录），不自动续跑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 Input.vue、message-event-bus.ts 与 wait-tracker.ts。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "none"
+      }
+    },
+    "F36": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "默认 Chat Trigger + AI Agent 配置下工具调用直接执行，未接线也不具备环境前提所需的外部服务凭据（Slack/Gmail/Telegram 等）来使用 sendAndWait 审批节点（可选：接入 HITL 节点并配外部凭据后支持阻塞审批）；无脱离对话流的系统通知、提示音或标签页标题提醒；无面向人的持久待办或框架定义的结构化任务交接对象（仅输出纯文本 $json.output）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/core/src/execution-engine/node-execution-context/utils/get-input-connection-data.ts#L62-L105",
+          "locator": "get-input-connection-data.ts：createHitlToolkit",
+          "lines": "L62-L105",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "所选配置默认路径",
+          "note": "仅当显式连接 HITL（sendAndWait）节点时才包装门控审批工具，默认无门控。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/n8n-io/n8n/blob/d4dcb1b152a98fc31ea7c4ee6aecdc45c5c88063/packages/@n8n/nodes-langchain/nodes/agents/Agent/V3/AgentV3.node.ts#L90-L95",
+          "locator": "AgentV3.node.ts：hasOutputParser",
+          "lines": "L90-L95",
+          "retrieved_at": "2026-12-12",
+          "configuration_scope": "所选配置输出",
+          "note": "hasOutputParser 默认 false，输出为普通文本而非结构化交接单。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 editor-ui/src/features/execution/ 与 @n8n/chat/src，未见系统通知（Notification）或修改 document.title 的提醒机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": null
+      }
+    }
+  }
+}

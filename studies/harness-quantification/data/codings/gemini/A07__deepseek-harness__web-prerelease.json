@@ -1,0 +1,1631 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A07__deepseek-harness__web-prerelease",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "主循环在 agent-loop 中按 turn/step 驱动：模型输出 tool-call 后执行并回传结果，直到模型不再调用工具或结束；goal-round-driver 是在模型循环外层按回合续跑，每轮内部仍为模型循环；tool-workflow（workflow-ptc）由模型在单次工具调用（或后台作业）中执行子代理编排脚本并将最终结果交回同一模型循环，不接管主会话后续步骤。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/agent-loop/src/agent.ts",
+          "locator": "packages/core/agent-loop/src/agent.ts › Agent.turn / Agent.step",
+          "lines": "L344-L401",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "dsh web 默认主执行循环",
+          "note": "turn() 内 while(true) 反复执行 preStep 与 step，执行 toolCalls 并将结果/上下文入队后进入下一 step，直到无工具调用或 concludesTurn 为止。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/goal/goal-round-driver/src/index.ts",
+          "locator": "packages/goal/goal-round-driver/src/index.ts › drive",
+          "lines": "L146-L209",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标续跑外层驱动",
+          "note": "目标处于 active/armed 且代理空闲时自动入队下一轮消息，每轮内部仍走模型循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/workflow/tool-workflow/src/index.ts",
+          "locator": "packages/workflow/tool-workflow/src/index.ts › module doc",
+          "lines": "L1-L11",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "standard 预设默认挂载的 workflow 工具",
+          "note": "workflow 工具在单次调用或后台作业中执行 JS 编排脚本，并将脚本返回值交回同一模型循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对清单（dsh web 命令与快速开始）：docs/cli-help.md 中 dsh web 仅含 --host/--port/--no-open/--public-url/--trusted-host/--tls-cert/--tls-key 启动参数（无切换控制方式参数；dsh headless/acp/tui 为其他入口）。内置斜杠命令逐一判定：/plan（plan-mode）仅注入规划提示并开放 exit_plan_mode，仍在 model_loop 内运行；/goal（command-goal）管理 goal-round-driver 外层续跑，内部仍为 model_loop；/compact（command-compact）触发压缩；/feedback（command-feedback）提交反馈；/export（session-log-export）导出日志；/permission（permission-presets）切换权限预设；/file（ui-conversation）触发文件选择。均未引入第二种任务控制方式，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "standard 预设默认注册 todo_write 工具，模型可自主拆解任务条目并更新状态（pending/in_progress/completed），框架保存并展示进度但不强制执行顺序；可选：用户通过 /plan 命令或界面切换进入 plan-mode（提示模型先探索规划并通过 exit_plan_mode 提交审批），但默认不在计划模式且模型无法自行进入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/presets/standard.patch.yml",
+          "locator": "packages/bundle/web-app/presets/standard.patch.yml › preset-standard.plugins",
+          "lines": "L114-L117",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Web 端 standard 默认预设",
+          "note": "standard 预设默认挂载 tool-todo（allowParallelInProgress: true）与 plan-mode。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/todo/tool-todo/src/index.ts",
+          "locator": "packages/todo/tool-todo/src/index.ts › Config / describe",
+          "lines": "L1-L67",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "todo_write 工具行为",
+          "note": "每次调用写入 todo/write 会话快照供界面投影展示，仅校验状态枚举与并行规则，不强制执行顺序。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/plan/plan-mode/src/index.ts",
+          "locator": "packages/plan/plan-mode/src/index.ts › module doc",
+          "lines": "L1-L18",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "plan-mode 进入与退出边界",
+          "note": "plan mode 仅由用户通过 /plan 或界面切换激活，exit_plan_mode 仅在激活后披露。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已查默认系统提示（packages/core/system-prompt/src/index.ts、packages/bundle/web-app/cordis.patch.yml L17-L20）、tool-todo 与 plan-mode。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "1. model_end_signal：模型不再请求工具（toolCalls.length === 0）或工具调用 concludeTurn() 时结束本轮；goal 模式下模型通过 update_goal(complete) 结束目标续跑。2. budget：单轮循环无步数上限（max-tokens 截断仅结束当前回合），但默认注册的 create_goal 可由模型不经用户命令调用并由 goal-round-driver 自动续跑，其默认回合上限 defaultMaxGoalRounds=256，到达后以 round-limit 阻塞停止。3. user_interrupt：用户可通过界面/控制器触发 agent.cancel() 中止当前回合。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/agent-loop/src/agent.ts",
+          "locator": "packages/core/agent-loop/src/agent.ts › Agent.cancel / Agent.turn / Agent.step",
+          "lines": "L586-L597",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主执行循环结束与中断判定",
+          "note": "无工具调用或 result.concluded 时返回 completed；cancel() 中止 signal 并以 aborted 结束回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/goal/goal/src/index.ts",
+          "locator": "packages/goal/goal/src/index.ts › defaultMaxGoalRounds",
+          "lines": "L240",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标续跑默认回合上限",
+          "note": "create_goal 默认 maxGoalRounds 为 256。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/goal/goal-round-driver/src/index.ts",
+          "locator": "packages/goal/goal-round-driver/src/index.ts › drive",
+          "lines": "L182-L188",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标续跑超限停止",
+          "note": "roundsStarted >= maxGoalRounds 时调用 ctx.goals.block 标记 round-limit 并停止续跑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已查 agent/turn-stopping 钩子（仅由 workspace-changes 监听记录变更，返回 void，不拦截结束）及 tool-subagent（无结构化结果校验阻断结束），故无 verification_condition。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "1. call_retry：llm-retry 按提供方 retryPolicy（llm-deepseek 默认 normal、最多 5 次重试）在可重试错误时退避重发；compaction-basic 在 CONTEXT_WINDOW_EXCEEDED 时压缩后重试；compaction-image-offload 在 IMAGE_OFFLOAD_REQUIRED 时替换旧图片后重试。2. model_self_repair：工具执行失败、参数校验失败或被权限/守卫拒绝时返回 isError: true 工具结果给模型自行修正重试；repeat-tool-reminder 在连续 3/5/8 次相同工具调用时注入纠正提示。注：bash/fs 沙箱拒绝后模型带 sandbox_permissions 重试属模型选择走审批通道（记 F22）；goal-round-driver 在 agent/error 时仅 disarm 而不阻塞。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/llm/llm-retry/src/index.ts",
+          "locator": "packages/llm/llm-retry/src/index.ts › recover / backoff",
+          "lines": "L184-L238",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型请求失败自动重试",
+          "note": "监听 agent/request-error，按 retryPolicy 与退避延迟返回 { kind: 'retry' }。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/compaction/compaction-basic/src/index.ts",
+          "locator": "packages/compaction/compaction-basic/src/index.ts › agent/request-error",
+          "lines": "L213-L264",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "上下文溢出压缩后重试",
+          "note": "捕获 CONTEXT_WINDOW_EXCEEDED，裁剪/摘要成功推进 replaceGeneration 后返回 { kind: 'retry' }。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/tools/src/pipeline.ts",
+          "locator": "packages/core/tools/src/pipeline.ts › ToolExecutionPipeline.prepare",
+          "lines": "L213-L225",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具拒绝与出错回传",
+          "note": "pre-execute 拒绝或守卫拦截后生成 isError: true 的工具结果回传模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/guard/repeat-tool-reminder/src/index.ts",
+          "locator": "packages/guard/repeat-tool-reminder/src/index.ts › Config / GENTLE_REMINDER",
+          "lines": "L51-L72",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "重复工具调用检测提醒",
+          "note": "默认 thresholds=[3,5,8]，连续重复调用同一工具时注入提示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 batch.ts parseArguments（仅将空字符串映射为 {}，畸形 JSON 原样交由校验报错）及 json-schema.ts（无类型强制转换或工具名别名映射），故无 framework_input_repair；workflow-ptc 为模型现写 JS 脚本且无预设失败分支，故无 workflow_branch。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "dsh web 在本机启动 Node 宿主进程与内置 webserver（默认 127.0.0.1:3080），运行代理循环并托管前端资源；浏览器页面通过 /api（HTTP/SSE 与 Typert Remote）连接该本机服务，关闭浏览器页面后本机执行核心进程继续存活。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/cordis.patch.yml",
+          "locator": "packages/bundle/web-app/cordis.patch.yml › webserver / web-runtime / connection",
+          "lines": "L175-L238",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "dsh web 架构组成",
+          "note": "webserver 绑定本机端口（默认 127.0.0.1:3080），connection 在宿主绑定 /api 网关、浏览器端为 fetch/SSE 客户端。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F05 与 F34 scope_rule，浏览器页面关闭即算退出界面，此时 dsh web 宿主进程仍在运行，故记 local_service_api。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "文件读写与搜索（tool-fs、tool-fs-search 经 fs-sandbox/LocalFileSystem）、子代理（subagent-spawn/fork-in-process）、联网抓取/搜索（web-fetch-http 与调用远端搜索接口的 web-search-deepseek）及会话内工具均在主进程执行；命令执行（tool-bash 经 bash-sandbox + subprocess-local）与工作流脚本（workflow-ptc 经 ptc-runtime-node）在子进程中执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/fs/fs-sandbox/src/index.ts",
+          "locator": "packages/fs/fs-sandbox/src/index.ts › SandboxedFileSystem",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件工具执行位置",
+          "note": "SandboxedFileSystem 继承 LocalFileSystem，在主进程内完成策略检查与文件读写。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/base/cordis.patch.yml",
+          "locator": "packages/bundle/base/cordis.patch.yml › subprocess / bash-sandbox / ptc-runtime",
+          "lines": "L234-L253",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "命令与工作流执行位置",
+          "note": "非 Windows 平台默认启用 bash-sandbox（经 subprocess-local 起子进程），workflow-ptc 使用 ptc-runtime-node 在独立 Node 子进程执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "执行核心所在宿主通过 SessionStore 与 session-persistence-jsonl 将会话事件日志持久化到本机 $DSH_HOME/sessions 目录，并从该日志重放与恢复会话；浏览器前端仅通过 Typert Remote 订阅投影与历史视图。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/base/cordis.patch.yml",
+          "locator": "packages/bundle/base/cordis.patch.yml › session / session-persistence-jsonl",
+          "lines": "L138-L141",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话持久化配置",
+          "note": "默认挂载 session 与 session-persistence-jsonl，将日志写入 $DSH_HOME/sessions。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/session/session-persistence-jsonl/src/index.ts",
+          "locator": "packages/session/session-persistence-jsonl/src/index.ts › module doc",
+          "lines": "L1-L7",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "JSONL 会话存储格式",
+          "note": "每个会话对应独立目录与代际 JSONL 文件，由执行核心创建、打开与校验。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "每个会话由框架分配唯一的 sessionId 并按该编号在 $DSH_HOME/sessions 下分目录持久化；默认配置中多会话共用同一宿主进程与用户选定的工作目录，可选：实验性插件包 tool-worktree 默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/session/session-persistence-jsonl/src/index.ts",
+          "locator": "packages/session/session-persistence-jsonl/src/index.ts › module doc",
+          "lines": "L1-L7",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "按会话编号分目录存储",
+          "note": "每个 SessionId 拥有独立的持久化目录与事件日志。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/util/official-bundles/src/bundles.ts",
+          "locator": "packages/util/official-bundles/src/bundles.ts › OPTIONAL_BUNDLES",
+          "lines": "L55-L71",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作树隔离为可选实验包",
+          "note": "tool-worktree 列在 OPTIONAL_BUNDLES 中，默认不启用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "核心内通过 ctx.llm 统一内部消息与工具表示，默认同时挂载 DeepSeek 原生适配器（llm-deepseek-api-key）与多提供方适配器（llm-pi-ai）；后者随默认安装附带，用户在 Settings → Models 添加提供方配置即可启用多种协议（如 OpenAI/Anthropic/Google 等）。钉住环境仅配置 DeepSeek 开放平台密钥，实际走 deepseek-official 原生协议。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/base/cordis.patch.yml",
+          "locator": "packages/bundle/base/cordis.patch.yml › llm / llm-pi-ai / llm-deepseek",
+          "lines": "L128-L136",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认挂载的模型适配器层",
+          "note": "base 层默认挂载 llm-pi-ai（待用户添加提供方配置即生效）与 llm-deepseek-api-key。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/llm/llm-pi-ai/README.md",
+          "locator": "packages/llm/llm-pi-ai/README.md › Summary",
+          "lines": "L10-L13",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "多协议提供方适配",
+          "note": "llm-pi-ai 支持多种协议与提供方路由，默认无路由并在用户设置添加时激活。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "1. native_structured：tool-executor-native 将工具 JSON Schema 传给模型并解析结构化 tool-call 块，参数解析失败或校验不通过时将错误作为工具结果交回模型。2. protocol_translation：默认挂载 mcp-resources 并随发行版附带 dsh-mcp-client，用户添加一条 MCP 服务器配置即可将外部 MCP 工具包装为模型可调用工具。3. script_dispatch：standard 预设默认挂载 workflow-ptc 与 workflow 工具，模型可编写 JS 脚本在 Node 沙箱中通过 agent()/parallel()/pipeline() 批量派生子代理，内部调用接入 ctx.subagents。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/tool-executor-native/src/index.ts",
+          "locator": "packages/core/tool-executor-native/src/index.ts › NativeToolExecutor",
+          "lines": "L1-L38",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "向模型提供 JSON Schema 描述并通过 ToolExecutionPipeline 执行结构化 tool-call。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/apps/cli/reference/README.md",
+          "locator": "apps/cli/reference/README.md › Plugins & MCP",
+          "lines": "L141",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "MCP 客户端随附配置",
+          "note": "CLI 随附 @deepseek-ai/dsh-mcp-client 供配置层添加 MCP 服务器，dsh-base 已挂载 mcp-resources。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/workflow/workflow-ptc/README.md",
+          "locator": "packages/workflow/workflow-ptc/README.md › Summary",
+          "lines": "L10-L15",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "standard 预设默认挂载 workflow-ptc",
+          "note": "模型编写的 JS 工作流脚本在 PTC Node 进程中运行，通过 agent() 等钩子派生子代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链默认使用 deepseek-official/deepseek-flash，standard 预设为 subagent 启用 modelSelection=true 与 modelDiscovery=true，主模型可在派生子代理时指定 provider/model/reasoning_effort（钉住环境内置型号表含 deepseek-flash 与 deepseek-v4-pro 两个可选型号）；可选：用户可在界面切换会话主型号。auxiliary_models：web_search（web-search-deepseek）默认固定使用 deepseek-v4-flash（与主型号不同，故记 per_role）；标题生成（session-title-first-prompt-llm 未配独立型号时复用会话路由）与上下文压缩摘要（compaction-basic 复用当前会话路由）均使用主型号。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/presets/standard.patch.yml",
+          "locator": "packages/bundle/web-app/presets/standard.patch.yml › tool-subagent",
+          "lines": "L94-L100",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "subagent 模型自选参数",
+          "note": "standard 预设开启 modelSelection: true 与 modelDiscovery: true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/llm/llm-deepseek/src/models.ts",
+          "locator": "packages/llm/llm-deepseek/src/models.ts › DEFAULT_MODELS",
+          "lines": "L8-L22",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置可选型号",
+          "note": "默认内置 deepseek-flash 与 deepseek-v4-pro 两个 DeepSeek 型号。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/web/web-search-deepseek/src/index.ts",
+          "locator": "packages/web/web-search-deepseek/src/index.ts › Config",
+          "lines": "L57-L72",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "联网搜索辅助调用型号",
+          "note": "web-search-deepseek 默认模型固定为 deepseek-v4-flash。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/session/session-title-llm/src/index.ts",
+          "locator": "packages/session/session-title-llm/src/index.ts › resolveRoute",
+          "lines": "L184-L195",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "标题生成辅助调用型号",
+          "note": "未配置独立 provider/model 时使用当前会话的 request.route。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 核对清单：标题生成=有（session-title-first-prompt-llm 复用主路由），上下文压缩或摘要=有（compaction-basic 复用主路由），动作审核分类=无（auto-review 属 OPTIONAL_BUNDLES 默认不装不开），联网搜索与网页抓取=有（web-search-deepseek 默认固定 deepseek-v4-flash，web_fetch 无模型），媒体理解=无（图片直接传主模型），生成类工具=无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit",
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit",
+          "call_count"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "1. output_limit（hard_stop）：llm-deepseek 默认每请求设置 maxTokens=256000（若 /models 列表给出更小的 maxOutputTokens 则取较小值），到达后截断输出并以 max-tokens 结束回合（UI 仅显示提示，无自动续写或继续按钮）。2. call_count（hard_stop）：单轮主循环无步数或回合上限，但默认注册的 create_goal 可由模型不经用户命令启动目标续跑，默认 maxGoalRounds=256，达到后 goal-round-driver 阻塞停止目标并报 round-limit。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/llm/llm-deepseek/src/defaults.ts",
+          "locator": "packages/llm/llm-deepseek/src/defaults.ts › DEFAULT_MAX_TOKENS",
+          "lines": "L7-L8",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "单次请求默认输出上限",
+          "note": "DEFAULT_MAX_TOKENS = 256_000。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/agent-loop/src/agent.ts",
+          "locator": "packages/core/agent-loop/src/agent.ts › Agent.step",
+          "lines": "L584",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "输出截断结束回合",
+          "note": "finish.kind === 'max-tokens' 时返回 { kind: 'max-tokens' } 结束当前回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/goal/goal/src/index.ts",
+          "locator": "packages/goal/goal/src/index.ts › defaultMaxGoalRounds",
+          "lines": "L240",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标续跑默认回合上限",
+          "note": "create_goal 默认 maxGoalRounds 为 256。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/goal/goal-round-driver/src/index.ts",
+          "locator": "packages/goal/goal-round-driver/src/index.ts › drive",
+          "lines": "L182-L188",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标续跑达上限硬截止",
+          "note": "到达 maxGoalRounds 时调用 ctx.goals.block 停止继续。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未发现默认的 total_tokens、time（任务/会话总时长上限；单次工具/脚本超时及仅 5000ms 初始同步切片限制不计入）或 money 预算上限。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每次构造请求时 agent-loop 的 buildRequest 调用 session.deriveMessages()，从 SurfaceManager 增量维护的有序表面节点列表与派生消息缓存数组直接取值。非消息控制事件（如 turn/start、compaction/start、approval/* 等）不进入 surface.nodes；compaction-basic 与 tool-result-pruner 通过 surfaceOp: replace 替换已有表面节点，image-offload 通过 SessionMessageProjection 就地将消息图片块投影为文本占位符，仅在 contentGeneration 变化时重建派生缓存，不属于每轮从头按控制条目逐类解释。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/agent-loop/src/agent.ts",
+          "locator": "packages/core/agent-loop/src/agent.ts › ReactLoopAgent.buildRequest",
+          "lines": "L728-L743",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环请求构造",
+          "note": "buildRequest 调用 session.deriveMessages() 获取边界消息数组并构造发往模型的请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/session/src/index.ts",
+          "locator": "packages/core/session/src/index.ts › Session.deriveMessages",
+          "lines": "L999-L1020",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "消息列表缓存与派生",
+          "note": "deriveMessages 缓存已派生的消息数组，仅在 surface.contentGeneration 变化时重建，平时增量追加。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/session/src/surface.ts",
+          "locator": "packages/core/session/src/surface.ts › applySurfacePlan & SurfaceManager._processDelta",
+          "lines": "L563-L577",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "表面投影维护",
+          "note": "SurfaceManager 在运行中维护有序 nodes 列表与 projectedMessages，append 直接追加，replace 原地替换区间，project 更新投影消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "value_note": "truncation：spill-policy（默认 maxInlineTokens=12500）在 tools/post-execute 截短超限工具输出保留首尾并把完整文本存进 spill-local 留路径；compaction-tool-result-pruner（默认 thresholdChars=8192）在压缩前不调模型截短历史 tool/result 文本；tool-fs 的 read 按行长和 maxBytes 截断。summarization：compaction-basic（默认 auto=true）在 agent/pre-step 超阈值（thresholdRatio=0.8）或上下文溢出重试时调用模型摘要历史并用 surfaceOp: replace 替换原文（可选：/compact 手动压缩）。tool_result_replacement：compaction-image-offload 默认挂载，在遇到 IMAGE_OFFLOAD_REQUIRED 时将最旧输入中的图片块替换为文本占位符；spill-policy 在单块过长连头尾都放不下时也会整条替换为 spill 文件引用。未见 segment_selection。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/compaction/compaction-basic/src/index.ts",
+          "locator": "packages/compaction/compaction-basic/src/index.ts › BasicCompactionEngine._registerAutomaticCompaction & compactIfNeeded",
+          "lines": "L147-L257",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "standard 预设默认开启自动压缩",
+          "note": "默认 auto=true，在 pre-step 压力超阈值、模型切换及 context-overflow 重试时触发裁剪与模型摘要。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/compaction/compaction-tool-result-pruner/src/index.ts",
+          "locator": "packages/compaction/compaction-tool-result-pruner/src/index.ts › ToolResultPruner.pruneContent & pruneSession",
+          "lines": "L83-L182",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "standard 预设默认挂载",
+          "note": "不调模型，按 thresholdChars/headChars/tailChars 截短历史 tool/result 文本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/spill/spill-policy/src/index.ts",
+          "locator": "packages/spill/spill-policy/src/index.ts › bound & tools/post-execute",
+          "lines": "L92-L151",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "base 默认挂载（maxInlineTokens: 12500）",
+          "note": "超限工具结果先截短保留首尾并将全文存入 spillStore，若首尾均放不下则整条替换为 spill 引用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/compaction/compaction-image-offload/src/index.ts",
+          "locator": "packages/compaction/compaction-image-offload/src/index.ts › apply",
+          "lines": "L25-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "base 默认挂载（默认模型支持 image 输入）",
+          "note": "遇到 IMAGE_OFFLOAD_REQUIRED 时记录 image/offload 事件，将最旧输入图片块替换为占位文本。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_specified：Web UI 与 file-reference-local 支持用户在输入中用 @ 引用工作区文件，以及通过 ui-attachment/ui-file-drag 附带文件/图片送入上下文。keyword：standard 预设默认挂载 tool-fs-search，向模型注册内置 ripgrep 的 glob 与 grep 工具按字面或正则匹配工作区文件。tool-web（web_search/web_fetch）属网页检索与抓取、skill-filesystem/tool-skill 属技能目录按需读取，均不计入。LSP（packages/lsp）未在 base/web-app 中挂载，session-query-sqlite 默认 openAt: never 且仅查会话，无语义检索或结构索引。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/context/file-reference-local/src/index.ts",
+          "locator": "packages/context/file-reference-local/src/index.ts › LocalFileReferenceService",
+          "lines": "L45-L79",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "web-app 默认挂载",
+          "note": "提供本地工作区 @ 文件引用发现与提示词支持，用户显式引用后送入上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/presets/standard.patch.yml",
+          "locator": "packages/bundle/web-app/presets/standard.patch.yml › tool-fs-search",
+          "lines": "L32-L35",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Web 默认 standard 预设",
+          "note": "standard 预设默认挂载 tool-fs-search。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/fs/tool-fs-search/src/index.ts",
+          "locator": "packages/fs/tool-fs-search/src/index.ts › apply",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件搜索工具注册",
+          "note": "基于内置 @vscode/ripgrep 注册 glob 与 grep 工具供模型直接调用，不经 shell。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_maintained_files：standard 预设默认挂载 agent-instructions，每次新会话开始及文件工具触碰目录时自动发现并加载用户目录与项目目录中的 AGENTS.md、CLAUDE.md、AGENTS.local.md、CLAUDE.local.md（默认 maxBytes=65536）。未发现跨会话自动摘要（auto_summary）、结构化记忆记录（structured_records）或记忆检索库（retrieval_store）；schedule 属定时调度，不计入记忆。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/presets/standard.patch.yml",
+          "locator": "packages/bundle/web-app/presets/standard.patch.yml › agent-instructions",
+          "lines": "L15-L18",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Web 默认 standard 预设",
+          "note": "standard 预设默认挂载 agent-instructions（maxBytes: 65536）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/context/agent-instructions/src/config.ts",
+          "locator": "packages/context/agent-instructions/src/config.ts › DEFAULT_INSTRUCTION_FILE_CANDIDATES",
+          "lines": "L11-L14",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认指令文件候选列表",
+          "note": "默认加载 AGENTS.md、CLAUDE.md 及 AGENTS.local.md、CLAUDE.local.md。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "event_log：session-persistence-jsonl 将会话事件按连续 seq 写入 JSONL（默认 zstd 压缩帧），同份日志同时包含消息事件与控制条目（如 compaction/summary、compaction/prune、image/offload、approval/asked、approval/decided、permission/preset、sandbox/mode 等）。external_reference：attachment-local 将图像等二进制附件独立落盘、日志中仅留内容寻址引用；spill-policy 与 spill-local 在工具输出超 maxInlineTokens（12500）时将完整文本写入外部 spill 文件、日志中仅留截短文本和路径引用。session-projection-cache 仅作派生缓存、workspace-changes 仅记录回合改动摘要，不计入 state_snapshot。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/base/cordis.patch.yml",
+          "locator": "packages/bundle/base/cordis.patch.yml › session-persistence-jsonl & attachment-local",
+          "lines": "L138-L147",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "base 默认持久化配置",
+          "note": "默认挂载 session-persistence-jsonl（存至 $DSH_HOME/sessions）与 attachment-local（外部附件对象库）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/session/session-persistence-jsonl/src/index.ts",
+          "locator": "packages/session/session-persistence-jsonl/src/index.ts › DEFAULT_COMPRESSION",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "JSONL 存储格式",
+          "note": "每个会话一个目录，将 header 与连续事件写入不可变代数 JSONL 日志文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/session/src/known-event-types.ts",
+          "locator": "packages/core/session/src/known-event-types.ts › KNOWN_SESSION_EVENT_TYPES",
+          "lines": "L22-L85",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话事件类型词表",
+          "note": "事件流同时记录消息与 approval/*、compaction/*、image/offload、permission/preset、sandbox/mode 等控制条目。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "重启后通过 session-controller 与 agents.resume 从 session-persistence-jsonl 读取持久化事件流并重建 Session 与派生消息表面；若日志末尾存在未关闭回合或未完成工具调用，openTurnClosers(..., { kind: 'interrupted' }) 会补上合成错误结果（TOOL_NOT_STARTED 或 TOOL_OUTCOME_UNKNOWN）及 step/end、turn/end，随后等待用户输入或由模型在下一轮重新决定，不直接接续中断中的调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/api/session-controller/src/agent.ts",
+          "locator": "packages/api/session-controller/src/agent.ts › resume & resumeObserved",
+          "lines": "L294-L329",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Web 会话恢复入口",
+          "note": "session-controller 通过 agents.resume 从持久化日志恢复会话并重建 Agent。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/session/src/repair.ts",
+          "locator": "packages/core/session/src/repair.ts › openTurnClosers",
+          "lines": "L29-L98",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "中断日志尾部修复",
+          "note": "对未完成调用补合成错误结果（提示模型决定是否重试）并闭合 step/turn。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "conversation 与 tool_results：从持久化事件流重建历史消息与已完成的 tool/result（中断未完成调用补合成错误结果）。task_plan：todo_write 的 todo/write 与 goal 的 goal/change 经 sessionProjections 折叠恢复（注：goal-round-driver 在恢复后保持 disarmed，须人工确认恢复才自动续跑）。subagent_links：父会话恢复后仍可用默认工具 send_message 按原编号向直接子代理发指令，若子代理不在内存，subagent/manager 会调用 agents.resume 冷恢复该子代理并带着原上下文继续执行。不自动还原工作区文件（无 workspace）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/session/src/index.ts",
+          "locator": "packages/core/session/src/index.ts › Session.deriveMessages",
+          "lines": "L999-L1020",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "对话与工具结果恢复",
+          "note": "从恢复后的 Session 日志重放表面节点，带回历史对话与工具结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/todo/tool-todo/src/index.ts",
+          "locator": "packages/todo/tool-todo/src/index.ts › module doc",
+          "lines": "L1-L4",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "待办清单恢复",
+          "note": "todo/write 快照持久化在会话日志中，经 sessionProjections 重放恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/goal/goal-round-driver/README.md",
+          "locator": "packages/goal/goal-round-driver/README.md › After resume, fork, or unload",
+          "lines": "L55-L57",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标恢复行为",
+          "note": "恢复后目标状态保留但保持 disarmed，需人工恢复才继续自动轮次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/subagent/src/index.ts",
+          "locator": "packages/subagent/subagent/src/index.ts › SubagentService.sendMessage",
+          "lines": "L298-L319",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理冷恢复与续聊",
+          "note": "sendMessage 对不在内存的直接子代理从持久化冷恢复并带着原上下文继续执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "session_branch：Web UI 在回合尾部提供分支按钮（TurnTailNodeView onBranch -> sessions.fork），后端通过 buildForkSeed 复制指定 seq 前缀并保留原会话在列表中可继续访问。无 workspace_snapshot：workspace-changes 仅基于 git 快照记录并展示改动文件与 diff，无还原工作区文件入口（可选：OPTIONAL_BUNDLES 中的 tool-worktree 默认关闭）。无 compensation；无 idempotency_key：恢复时 openTurnClosers 对未完成调用补合成错误结果交由模型决定是否重试，不算查重。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "locator": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx › onBranch",
+          "lines": "L70",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Web UI 会话分叉入口",
+          "note": "回合尾部提供分支操作触发 forkAt(data.seq)。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/session/src/fork.ts",
+          "locator": "packages/core/session/src/fork.ts › buildForkSeed",
+          "lines": "L21-L30",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话分叉种子构造",
+          "note": "复制源会话到指定 boundary 的事件前缀并追加继承标记，原会话保持不变。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/deliverables/workspace-changes/src/index.ts",
+          "locator": "packages/deliverables/workspace-changes/src/index.ts › module doc",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作区变更记录",
+          "note": "仅记录与展示每轮变更文件及对比，不提供文件回退功能。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "file_path"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "review",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "tool_category：permission-presets 提供 read-only、workspace-write、danger-full-access 预设组合，按读写与执行类别决定沙箱模式与审批策略。file_path：sandbox-policy 提供 workspaceRoot 与配置项 additionalWritableRoots 控制 workspace-write 可写目录范围。未见可配置的 command_rule 或 network_target。默认权限（workspace-write + ask，macOS/Linux）：工作区内改文件（tool-fs）与执行命令（tool-bash）直接放行（allow）；写工作区外被沙箱拒绝，但 tool-fs 与 tool-bash 均支持模型带 sandbox_permissions 重试并请求用户审批放行（review）；sandbox-local 的 Seatbelt/bwrap/Landlock 仅限制文件写权限、不限制网络，命令联网直接放行（allow）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/base/cordis.patch.yml",
+          "locator": "packages/bundle/base/cordis.patch.yml › sandbox-policy, approval, permission",
+          "lines": "L243-L276",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限预设配置",
+          "note": "默认模式为 workspace-write + ask，预设表含 read-only、workspace-write、danger-full-access。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/sandbox/sandbox-policy/src/index.ts",
+          "locator": "packages/sandbox/sandbox-policy/src/index.ts › Config",
+          "lines": "L94-L111",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "路径规则配置项",
+          "note": "支持通过 mode、workspaceRoot 与 additionalWritableRoots 配置可写目录范围。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/sandbox/sandbox-local/src/profiles.ts",
+          "locator": "packages/sandbox/sandbox-local/src/profiles.ts › bwrapProfileArgs, landlockProfileArgs, seatbeltProfileArgs",
+          "lines": "L16-L59",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "macOS 与 Linux 本地沙箱轮廓",
+          "note": "仅限制文件系统写权限（workspace-write 允许写工作区与临时目录），未限制网络访问。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/fs/tool-fs/src/sandbox.ts",
+          "locator": "packages/fs/tool-fs/src/sandbox.ts › resolvePolicy",
+          "lines": "L76-L106",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件工具提权审批",
+          "note": "使用当前模式不询问；请求更宽 sandbox_permissions 时调用 ctx.approval 请求用户批准。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "whole_task",
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "tool_call：默认 ask 策略下，tool-fs 与 tool-bash 带 sandbox_permissions 扩大权限重试时、以及 plugin_manager 每次操作时，均在执行前调用 ctx.approval.request 暂停，由用户在 Web UI（ui-approval）逐次决定（allowed-once 仅放行本次调用）。ui_layers 另含 whole_task：plan-mode 的 exit_plan_mode 在界面呈现整份计划供用户批准或继续规划，但批准仅退出 plan-mode，不改变后续动作的权限放行方式，故 value 不记 whole_task。无 specific_operation（web-fetch-http 跨域重定向直接报错由模型重试，不发审批）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/interaction/user-approval/src/index.ts",
+          "locator": "packages/interaction/user-approval/src/index.ts › ApprovalService.request",
+          "lines": "L242-L261",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "审批分发与一次性授权",
+          "note": "ctx.approval.request 挂载在工具调用执行前，返回 allowed-once/rejected/cancelled/unavailable。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/boot/plugin-manager/README.md",
+          "locator": "packages/boot/plugin-manager/README.md › Use this package",
+          "lines": "L31",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "plugin_manager 调用审批",
+          "note": "standard 预设启用 plugin_manager，每次工具调用在 workspace-write + ask 下均请求用户审批。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/plan/plan-mode/src/index.ts",
+          "locator": "packages/plan/plan-mode/src/index.ts › exit_plan_mode",
+          "lines": "L316-L362",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "计划审批界面呈现",
+          "note": "exit_plan_mode 通过 userQuestions.ask 呈现整份计划供用户审批，批准后仅退出 plan-mode，不改变权限档位。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "os_isolation",
+        "runtime_sandbox"
+      ],
+      "facets": {
+        "prompt_only": "present"
+      },
+      "unknown_reason": null,
+      "value_note": "application_check：fs-sandbox 在应用层检查读写路径范围，user-approval 与 tool-fs/tool-bash/plugin-manager 在调用前按沙箱与审批策略拦截或暂停等待批准，web-fetch-http 校验公网 HTTP(S) 目标。os_isolation：sandbox-local 在 macOS 使用 Seatbelt、在 Linux 使用 bwrap/Landlock 隔离命令子进程。runtime_sandbox：workflow 工具通过 workflow-ptc 在受限 node:vm 上下文中运行模型脚本，仅注入 agent/parallel/pipeline/phase/log 宿主函数（注：仅约束 workflow 脚本，且 SAFETY.md 声明本预览版未经安全审计、沙箱与审批不保证隔离）。prompt_only 为 present：内置 /plan 模式（plan-mode）交代了只读、不改文件限制，但保留完整工具目录且背后无任何代码拦截（注释明言沙箱与审批不读 plan 状态），完全靠提示落实。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/sandbox/sandbox-local/src/profiles.ts",
+          "locator": "packages/sandbox/sandbox-local/src/profiles.ts › bwrapProfileArgs, landlockProfileArgs, seatbeltProfileArgs",
+          "lines": "L16-L59",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "macOS 与 Linux 操作系统隔离",
+          "note": "通过 Seatbelt（macOS）与 bwrap/Landlock（Linux）在操作系统层面限制文件写权限。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/workflow/workflow-ptc/src/runtime.ts",
+          "locator": "packages/workflow/workflow-ptc/src/runtime.ts › WorkflowExecution",
+          "lines": "L83-L98",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "workflow 运行时沙箱",
+          "note": "在空对象构造的 node:vm 上下文中执行工作流脚本，仅暴露 agent/parallel/pipeline/phase/log 与 args。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/plan/plan-mode/src/index.ts",
+          "locator": "packages/plan/plan-mode/src/index.ts › module doc",
+          "lines": "L2-L7",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "plan-mode 纯提示限制",
+          "note": "plan-mode 仅向请求注入提示词段落，明言沙箱与审批策略不读取也不受 plan 状态影响。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/SAFETY.md",
+          "locator": "SAFETY.md › Security status",
+          "lines": "L5-L15",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "安全边界声明",
+          "note": "声明为未经安全审计的开发者预览版，沙箱与审批不保证隔离。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "prompt_only 核对清单：（1）默认模式 workspace-write + ask：有 os_isolation 与 application_check 代码检查；（2）不改设置可切换的内置模式 plan-mode（/plan）：交代了只读与不改文件限制，但保留写工具且无任何代码检查，只靠提示落实，故记 present；（3）默认内置子代理 subagent/subagent_fork：继承沙箱与策略，无纯提示限制角色；（4）文档列出的限制设置 permission-presets 与 additionalWritableRoots：均有代码检查。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "approval",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "无独立审计账本，审计信息持久化于 session-persistence-jsonl 会话事件流中。intent：user/message、assistant/message（含思考与说明文本）与后续 tool/call 按连续 seq 顺序写入同一会话流。actual_operation：tool/call 事件记录 callId、name 与原始 arguments。approval：approval/asked（带 id、toolName、callId、reason）与 approval/decided（带 id 与 allowed-once/rejected/cancelled/unavailable 结果）持久化并可按 callId 与 id 对应。result：tool/result 事件通过 message.source.callId 关联到对应的 tool/call。无 identity：本机 Web UI 无多账户登录，仅使用本地匿名遥测 ID（不记录能区分不同人或账户的身份）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/session/src/types.ts",
+          "locator": "packages/core/session/src/types.ts › SessionEventMap",
+          "lines": "L369-L393",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具调用与结果事件结构",
+          "note": "tool/call 记录 callId、name、arguments；tool/result 记录包含 callId 的 message 与 error/meta。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/interaction/user-approval/src/index.ts",
+          "locator": "packages/interaction/user-approval/src/index.ts › ApprovalService.request",
+          "lines": "L251-L260",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "审批审计事件对",
+          "note": "每次审批向会话日志追加 approval/asked（含 callId）与 approval/decided（含 outcome）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/core/tools/src/batch.ts",
+          "locator": "packages/core/tools/src/batch.ts › start & commit",
+          "lines": "L243-L265",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具调用与结果日志写入",
+          "note": "执行前记录 tool/call，完成后记录 tool/result 并通过 sourceEventSeqs 与 callId 关联。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "dsh web 默认的 standard 预设挂载 delegation 组，包含 tool-subagent（subagent，spawn 提供方）、tool-subagent-fork（subagent_fork，fork 提供方）、tool-subagent-control（send_message/interrupt_agent/list_agents）及 workflow-ptc + tool-workflow（workflow 工具）；subagent 与 workflow 均由框架创建并跟踪独立的子代理运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/presets/standard.patch.yml#L86-L111",
+          "locator": "packages/bundle/web-app/presets/standard.patch.yml › delegation group",
+          "lines": "L86-L111",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预设 standard",
+          "note": "standard 预设默认挂载 tool-subagent-control、tool-subagent（spawn）、tool-subagent-fork（fork）、workflow-ptc 与 tool-workflow。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/tool-subagent/README.md#L12",
+          "locator": "packages/subagent/tool-subagent/README.md › Summary",
+          "lines": "L12",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理委派工具",
+          "note": "每次调用启动一个受管的子代理激活（managed activation）并返回 childId，运行时负责完成通知与清理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "workflow"
+      ],
+      "unknown_reason": null,
+      "value_note": "main_agent：主代理默认可调用 subagent 与 subagent_fork 创建并派出子代理；workflow：主代理调用默认挂载的 workflow 工具时，workflow-ptc 运行时按脚本中的 agent()/parallel()/pipeline() 批量派生并调度子代理。未发现不经主代理的用户直接创建子代理入口（ui-subagent 仅用于查看与向已有子代理发送消息/中断）；schedule 投递到现有或独立根会话，不建立子代理；session-title 与 compaction 为单次模型调用，goal-round-driver 在同一会话内续跑，均不派生子代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/presets/standard.patch.yml#L94-L111",
+          "locator": "packages/bundle/web-app/presets/standard.patch.yml › tool-subagent / workflow-ptc / tool-workflow",
+          "lines": "L94-L111",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预设 standard",
+          "note": "主代理通过 subagent/subagent_fork 直接委派，也可通过 workflow 工具在 workflow-ptc 运行时中按脚本派生子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/workflow/workflow-ptc/README.md#L12",
+          "locator": "packages/workflow/workflow-ptc/README.md › Summary",
+          "lines": "L12",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "workflow-ptc 运行时",
+          "note": "在受沙箱约束的 Node PTC 进程中执行 JS 工作流脚本，通过 agent()、parallel()、pipeline() 钩子派生子代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files",
+        "shared_state"
+      ],
+      "unknown_reason": null,
+      "value_note": "independent_context：subagent（spawn）仅带任务说明全新启动，subagent_fork（fork）复制父会话已完成回合的前缀后独立运行；messages：通过默认挂载的 tool-subagent-control（send_message）可在父代理与可续派的本地子代理（运行中或空闲）间收发消息；shared_files：子代理省略 cwd 时默认继承调用方当前工作目录，共同读写同一工作区；shared_state：模型自行启用后（需用户批准），默认启用的 plugin_manager 可启用随包附带的 @deepseek-ai/dsh-experimental-agent-team-profile，提供跨代理读写的共享任务板（team/task）。其他启动方式：subagent_fork 使用 parent_copy。权限继承：子代理的 sandboxMode 继承父会话覆盖值或默认 workspace-write，approvalPolicy 固定为 never（需要审批的操作自动拒绝）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/subagent-spawn-in-process/src/index.ts#L45-L54",
+          "locator": "packages/subagent/subagent-spawn-in-process/src/index.ts › SpawnInProcessProvider",
+          "lines": "L45-L54",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认委派后端 spawn",
+          "note": "inheritsParentContext 为 false，spawn 子代理从空白上下文及任务提示启动，独立运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/subagent-fork-in-process/src/index.ts#L67-L78",
+          "locator": "packages/subagent/subagent-fork-in-process/src/index.ts › ForkInProcessProvider",
+          "lines": "L67-L78",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "可选分叉后端 fork",
+          "note": "inheritsParentContext 为 true，创建时复制父会话已完成回合前缀，随后独立演化。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/tool-subagent-control/README.md#L45-L47",
+          "locator": "packages/subagent/tool-subagent-control/README.md › send_message",
+          "lines": "L45-L47",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预设 standard",
+          "note": "父代理可向直属可续派子代理、子代理也可向直属父代理调用 send_message，运行中通过 steer 注入，空闲时触发续跑。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/tool-subagent/README.md#L28",
+          "locator": "packages/subagent/tool-subagent/README.md › Use this package",
+          "lines": "L28",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认委派工具",
+          "note": "省略 cwd 参数时子代理继承调用方当前工作目录，共享工作区文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/subagent/src/child-agent.ts#L252-L275",
+          "locator": "packages/subagent/subagent/src/child-agent.ts › captureParentOverrides",
+          "lines": "L252-L275",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理权限继承",
+          "note": "子代理继承父会话的 sandboxMode 覆盖，并将 approvalPolicy 固定为 never。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/experimental/agent-team/README.md#L72-L76",
+          "locator": "packages/experimental/agent-team/README.md › Shared task board",
+          "lines": "L72-L76",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型通过 plugin_manager 自行启用后（需用户批准）",
+          "note": "随安装包附带的 @deepseek-ai/dsh-experimental-agent-team-profile 启用后提供共享任务板，各成员均可读写任务状态。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "shared_board",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "async_wait：subagent 与 subagent_fork 调用立即返回 started subagent <childId>，完成后由运行时投递完成通知（workflow 选 run_in_background: true 时同样立即返回 jobId）；synchronous_return：workflow 默认前台执行，父回合阻塞等待脚本及全部子代理完成后返回最终 JSON；shared_board：模型自行启用后（需用户批准），通过 plugin_manager 启用 @deepseek-ai/dsh-experimental-agent-team-profile 可获得共享任务看板；cancel_propagation：默认委派工具 subagent/subagent_fork 在父回合被用户打断时不会自动取消已启动的后台子代理，归档会话时 Web UI 会先询问用户再触发 workspace/session-stop，因此默认委派路径无自动取消传播；按 F26 顺序第一条有取消传播的路径 workflow（前台默认路径）判定子维度：父回合取消或停止时 exec.signal 触发 run.cancel()，递归处置全部已启动和待启动的后代激活（whole_tree），三种取消方式均连带（all_ways；注：可选参数 run_in_background: true 时不连带回合取消，需通过 job_kill 或会话停止取消）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/tool-subagent/README.md#L60-L62",
+          "locator": "packages/subagent/tool-subagent/README.md › Managed delegation",
+          "lines": "L60-L62",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认委派工具 subagent",
+          "note": "每次调用立即返回 childId，不阻塞等待结果，由运行时在结束后发送完成通知。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/workflow/tool-workflow/README.md#L38-L42",
+          "locator": "packages/workflow/tool-workflow/README.md › What to expect / Background runs",
+          "lines": "L38-L42",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "workflow 工具",
+          "note": "前台模式等待全部子代理完成并返回结果，且把 exec.signal 桥接到 run.cancel()；run_in_background: true 时立即返回 jobId。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/subagent/subagent/src/manager.ts#L1134-L1143",
+          "locator": "packages/subagent/subagent/src/manager.ts › dispose",
+          "lines": "L1134-L1143",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理激活处置",
+          "note": "激活被处置时取消自身并递归处置 ownedChildren 与待发布子代理，覆盖整棵树。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/experimental/agent-team/README.md#L12-L76",
+          "locator": "packages/experimental/agent-team/README.md › Summary & Shared task board",
+          "lines": "L12-L76",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型通过 plugin_manager 自行启用后（需用户批准）",
+          "note": "启用 @deepseek-ai/dsh-experimental-agent-team-profile 后，Lead 与成员共用持久共享任务板。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "cancel_coverage 逐项判定（以 workflow 前台默认路径为准）：1) 用户打断当前回合 -> agent.cancel 中止工具 exec.signal -> run.cancel() 递归取消子代理（连带）；2) 取消等待中的调用 -> workflow 前台调用即等待调用，随 exec.signal 取消（连带）；3) 取消父运行 -> workspace/session-stop 触发父 agent.cancel 并通过 job_kill/subagent archive-admission 停止后代（连带）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "whole_tree",
+        "cancel_coverage": "all_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code：核心内置工具与基础工具包实现；plugin_api：Cordis 插件接口（ctx.tools.register / defineTool），且默认预设 standard 中 tool-fs、tool-bash、tool-web、tool-subagent 等均作为独立可停用/替换的插件包加载（计入 in_use_by_default）；external_protocol_service：官方 MCP 客户端插件 @deepseek-ai/dsh-mcp-client（通过 profile cordis.patch.yml 或 --patch 添加服务条目即可接入，默认无已配置服务器，故不进 in_use_by_default）。未见用户脚本自动注册为独立工具名（user_script）或嵌入方会话内声明工具（embedder_declared）的公开接口。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/user/develop/basic/tool.md#L11-L44",
+          "locator": "docs/user/develop/basic/tool.md › Create the tool plugin",
+          "lines": "L11-L44",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件开发文档",
+          "note": "用户可通过 Cordis 插件调用 ctx.tools.register(defineTool(...)) 注册新工具，并用 --patch 或插件配置加载。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/bundle/web-app/presets/standard.patch.yml#L21-L47",
+          "locator": "packages/bundle/web-app/presets/standard.patch.yml › standard plugins",
+          "lines": "L21-L47",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预设 standard",
+          "note": "官方默认工具以独立 Cordis 插件条目组合加载，可单独停用或替换。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/subsystems/mcp.md#L22-L34",
+          "locator": "docs/subsystems/mcp.md › Configuration",
+          "lines": "L22-L34",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "MCP 扩展",
+          "note": "MCP 服务器为可选项，用户只需在 Cordis 配置中添加 @deepseek-ai/dsh-mcp-client 条目即可接入外部协议工具；默认未配置任何服务器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "plugin_api"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory"
+      ],
+      "unknown_reason": null,
+      "value_note": "project_rules：@deepseek-ai/dsh-agent-instructions 在每个会话自动读取用户级（$DSH_HOME/AGENTS.md、<agentsHome>/AGENTS.md）与项目根到当前目录链上的 AGENTS.md、CLAUDE.md、AGENTS.local.md、CLAUDE.local.md；skill_directory：@deepseek-ai/dsh-skill-filesystem 扫描 .dsh/skills、.agents/skills、<dshHome>/skills、<agentsHome>/skills 下的技能包（<name>/SKILL.md 或 <name>.md），模型按需经 skill 工具装载，亦支持用户按名调用（属同一技能目录，不重复记 prompt_template）。预设（agent-preset）由插件组合构成且新增预设须通过插件/补丁包，不记 role_template；未发现单独的命令提示文件目录或保存的工作流定义文件装载器。两者均为纯文本指导（技能附带脚本由模型经 bash 运行），executable_items 为空。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/context/agent-instructions/README.md#L34-L40",
+          "locator": "packages/context/agent-instructions/README.md › What the agent gets & Configuration",
+          "lines": "L34-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认基线 base / standard",
+          "note": "自动读取用户目录与项目目录中的 AGENTS.md/CLAUDE.md 及其 local 覆盖文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/skill/skill-filesystem/README.md#L36-L54",
+          "locator": "packages/skill/skill-filesystem/README.md › Skill format & Roots",
+          "lines": "L36-L54",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预设 standard",
+          "note": "扫描项目与用户技能目录中的 SKILL.md 与平铺 .md 技能文件，支持模型按需装载与用户调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/preset/agent-preset-registry/README.md#L46-L48",
+          "locator": "packages/preset/agent-preset-registry/README.md › Use this package",
+          "lines": "L46-L48",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "预设机制",
+          "note": "agent-preset 不扫描目录，新增预设需通过包补丁与 plugin_manager 安装，属于插件组合预设。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "save",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "Cordis 插件事件系统（ctx.on，文档见 docs/user/develop/framework/events.md、docs/agent-lifecycle.md 与 docs/tool-execution-pipeline.md）在 dsh web 中通过本地插件/补丁直接开放，覆盖全部 7 个阶段：input（agent/pre-step waterfall，可拒绝或注入消息；默认由 compaction-basic、session-checkpoint-policy 挂载）、model_call（agent/request、llm/stream、agent/request-error waterfall；默认由 compaction-basic、session-title 等挂载）、tool_before_after（tools/pre-execute、tools/execute、tools/post-execute waterfall；默认由 session-checkpoint-policy、sandbox-policy 等挂载）、save（session/flush parallel 落盘检查点，监听器可阻塞/失败；默认由 session-persistence-jsonl 挂载）、end（agent/turn-stopping 串行终点检查；默认由 goal-round-driver 挂载）、context_compaction（compaction/summary-error waterfall；默认由 compaction-image-offload 挂载）、session_start（agent/created 串行等待，失败可阻止发布；默认由 session-title-first-prompt-llm 等挂载）。每个阶段均有可阻断、改写或注入的事件，observe_only 为空。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/agent-lifecycle.md#L29-L78",
+          "locator": "docs/agent-lifecycle.md › Agent Turn And Step Lifecycle",
+          "lines": "L29-L78",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Cordis 事件系统",
+          "note": "记录 agent/pre-step（input）、agent/request & llm/stream & agent/request-error（model_call）、agent/turn-stopping（end）等可干预生命周期钩子。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/tool-execution-pipeline.md#L13-L25",
+          "locator": "docs/tool-execution-pipeline.md › Tool Execution Pipeline",
+          "lines": "L13-L25",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具执行管道",
+          "note": "tools/pre-execute、tools/execute、tools/post-execute 三个 waterfall 可放行、拒绝、询问或改写工具结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/subsystems/session.md#L1180-L1192",
+          "locator": "docs/subsystems/session.md › flush",
+          "lines": "L1180-L1192",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话持久化",
+          "note": "session/flush 为 parallel 持久性检查点，等待所有监听器完成且监听器失败会抛出错误。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/subsystems/compaction.md#L260-L279",
+          "locator": "docs/subsystems/compaction.md › compaction/summary-error",
+          "lines": "L260-L279",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "上下文压缩",
+          "note": "compaction/summary-error waterfall 允许插件同步记录变更以恢复摘要请求并触发重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/architecture.md#L75",
+          "locator": "docs/architecture.md › AgentLoop",
+          "lines": "L75",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Agent 启动",
+          "note": "AgentLoop 在启动排队工作前串行等待 agent/created，使插件可在首次回合前介入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "save",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "save",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": []
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "value_note": "cli_subprocess：同一发行版提供 dsh headless（支持 --json 输出事件流与标准输入）及 dsh sdk / dsh sdk-minimal（通过 stdio JSON-RPC 提供 SDK 服务端，官方 @deepseek-ai/dsh-sdk-client 与 Python SDK 均通过启动该子进程驱动代理循环，按 F32 规则归入 cli_subprocess 而非 library）；public_protocol：同一发行版提供 dsh acp，通过 stdio 提供跨产品公共协议 Agent Client Protocol（ACP）服务端。dsh web 自带的 /api 网关带浏览器信任检查（--trusted-host）与启动随机令牌/Cookie，仅服务自家前端，不记 service_api；以上子命令均须切换档案/子命令启动，故 via_default_entry 与 needs_official_package 均为空。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/cli-help.md#L82-L171",
+          "locator": "docs/cli-help.md › dsh acp / dsh headless / dsh sdk / dsh sdk-minimal",
+          "lines": "L82-L171",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版 CLI 入口",
+          "note": "dsh acp 提供 ACP stdio 服务端（public_protocol）；dsh headless（含 --json）与 dsh sdk/sdk-minimal（stdio JSON-RPC）提供子进程程序化入口（cli_subprocess）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/sdk/README.md#L12",
+          "locator": "packages/sdk/README.md › Summary",
+          "lines": "L12",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "官方 SDK",
+          "note": "TypeScript 与 Python SDK 均启动 dsh 运行时子进程并通过 stdio JSON-RPC 通信，不直接在调用方进程内运行核心循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_interaction：Web UI 对话框直接发起任务（via_default_entry）；schedule：dsh web 默认挂载 dsh-schedule、tool-schedule 与 ui-schedule，用户或模型可创建定时任务触发新回合或新会话（via_default_entry）；api：同一发行版的 dsh headless、dsh sdk、dsh acp 入口（未进 via_default_entry）；external_event：官方用户指南记载可通过 dsh plugin 安装官方包 @deepseek-ai/dsh-webhook 与 @deepseek-ai/dsh-webhook-github 并配置 DSH_GITHUB_WEBHOOK_SECRET 与 --patch 接收 GitHub Webhook 触发审查会话（须另装官方包、配凭据与补丁，不进 via_default_entry）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/schedule/schedule/README.md#L12-L39",
+          "locator": "packages/schedule/schedule/README.md › Summary & Use this package",
+          "lines": "L12-L39",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "dsh web 默认定时服务",
+          "note": "Web 档案默认挂载 Schedule 服务及 schedule_* 工具与界面，支持按时间或周期规则向现有或新会话投递指令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/user/guide/github-review.md#L5-L31",
+          "locator": "docs/user/guide/github-review.md › Start DSH",
+          "lines": "L5-L31",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版官方指南（需另装官方包与凭据）",
+          "note": "官方指南说明如何安装 @deepseek-ai/dsh-webhook 与 @deepseek-ai/dsh-webhook-github 并以 Webhook 触发新建审查会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/cli-help.md#L82-L171",
+          "locator": "docs/cli-help.md › dsh acp / dsh headless / dsh sdk",
+          "lines": "L82-L171",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同一发行版程序化入口",
+          "note": "支持通过 headless、sdk 与 acp 入口由外部程序提交任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "dsh web 作为终端里的前台 Node.js 进程运行并启动本地 HTTP/WebSocket 服务（不脱离终端守护化，也不注册为系统服务）；界面是连到该本机服务的浏览器页面，关闭浏览器标签页仅断开 WebSocket 连接，不取消或停止宿主进程中正在执行的 Agent 回合，因此 continues_after_ui_exit 记 yes（若关闭启动 dsh web 的终端进程本身，则核心进程随之结束）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/apps/cli/src/bin.ts#L31-L48",
+          "locator": "apps/cli/src/bin.ts › runCli",
+          "lines": "L31-L48",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "所选入口 dsh web",
+          "note": "CLI 直接 await runProfile(...) 在当前前台进程中运行所选档案。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/api/gateway/src/stream-server.ts#L183-L202",
+          "locator": "packages/api/gateway/src/stream-server.ts › serve",
+          "lines": "L183-L202",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "浏览器界面与本机服务连接",
+          "note": "浏览器标签页关闭时仅关闭 WebSocket 流连接，不会中止宿主进程中的 Agent 运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "dsh web 默认挂载的 dsh-schedule 将定时任务定义持久化到 <DSH_HOME>/storages/schedule.json（或 SQLite），进程重启后自动加载全部任务并恢复按计划触发（周期任务补发最近一次错过的触发）；交互输入层（interactive_queue）通过 agent.inbox.nextTurn / nextStep 在进程内存中排队后续消息或 steer 消息，进程崩溃或退出后未认领的排队消息丢失，故记 in_memory。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/schedule/schedule/README.md#L12-L84",
+          "locator": "packages/schedule/schedule/README.md › Summary & Storage format",
+          "lines": "L12-L84",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "定时任务持久化",
+          "note": "定时任务持久化落盘，Host 重启时全量加载并恢复调度投递。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/api/session-controller/src/commands.ts#L421-L456",
+          "locator": "packages/api/session-controller/src/commands.ts › queueItem",
+          "lines": "L421-L456",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互输入排队",
+          "note": "运行中提交的后续消息保存在内存中的 agent.inbox.nextTurn 与 nextStep 队列。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "value_note": "blocking_approval：默认 workspace-write + ask 模式下，plugin_manager、工具沙箱提权（sandbox_permissions）及计划模式 exit_plan_mode 会暂停等待用户在 Web UI 中批准或拒绝（permission），且默认挂载的 ask_user_question 会阻塞等待用户回答（question）；resumable_todo：默认挂载的 create_goal/update_goal 持久保存目标，当目标暂停、被阻塞（如达到轮次上限 round-limit）或进程重启后（重启后处于 disarmed 状态），目标持久保留在会话中并由 Web UI GoalBar 呈现“恢复”等操作明确等待人处理或决定是否恢复。DocumentTitle 仅显示会话标题，不显示需要人注意的完成/阻塞状态标记，亦无系统通知或提示音，故无 message_notification；present 仅声明交付文件路径列表，无固定字段结构化交接对象（structured_handoff）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/docs/tool-catalog.md#L23-L58",
+          "locator": "docs/tool-catalog.md › ask_user_question & plugin_manager",
+          "lines": "L23-L58",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预设 standard",
+          "note": "ask_user_question 默认阻塞等待用户回答；plugin_manager 每次操作需 approval 放行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/goal/goal-round-driver/README.md#L53-L57",
+          "locator": "packages/goal/goal-round-driver/README.md › When continuation stops & After resume",
+          "lines": "L53-L57",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标持久化与恢复",
+          "note": "目标达到轮次上限记录阻塞或暂停，且会话恢复/重启后保持 disarmed，必须由用户显式恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/client/ui-goal/README.md#L28",
+          "locator": "packages/client/ui-goal/README.md › Use this package",
+          "lines": "L28",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Web UI 目标栏",
+          "note": "Web UI 在输入栏上方展示 GoalBar，对处于 disarmed、paused 或 blocked 的持久目标提供 Resume 等用户操作。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/deepseek-ai/deepseek-harness/blob/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db/packages/client/ui-layout/src/client/DocumentTitle.tsx#L17-L28",
+          "locator": "packages/client/ui-layout/src/client/DocumentTitle.tsx › DocumentTitle",
+          "lines": "L17-L28",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "浏览器标签页标题",
+          "note": "浏览器标签页标题仅投影会话名称与产品名称，不包含完成或等待操作的状态提示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

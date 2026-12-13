@@ -1,0 +1,1514 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A12__goose__desktop-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "桌面端对话经 ACP 将任务交给 goose 核心的状态机（StateMachine）运行模型循环：每轮推理后执行工具调用并将结果交回模型，直到无工具调用或触发结束条件。可选：设置中可将默认模式切换为 Chat Only（GooseMode::Chat，禁用工具、一问一答）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine_builder.rs#L121-L225",
+          "locator": "crates/goose/src/agents/state_machine_builder.rs：build_state_machine",
+          "lines": "L121-L225",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认桌面端主循环",
+          "note": "状态机依次串联工具调用、钩子、上下文管理、结束检查与推理步骤，由模型输出决定下一轮工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/execute_commands.rs#L17-L56",
+          "locator": "crates/goose/src/agents/execute_commands.rs：COMMANDS",
+          "lines": "L17-L56",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置斜杠命令清单",
+          "note": "内置命令为 prompts、prompt、compact、clear、skills、doctor、goal、grind、status，均不开启 user_stepwise、explicit_workflow 或 event_scheduling。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单（官方快速开始 documentation/docs/quickstart.md 与内置命令表 execute_commands.rs COMMANDS）：1) 快速开始仅包含桌面对话主入口（model_loop）；2) 斜杠命令 prompts/prompt/compact/clear/skills/doctor/status 为会话辅助或单次命令；/goal 与 /grind（ops_retry.rs）在模型停下后自动续发提示，外层仍是 model_loop；!cmd（ops_bang_shell.rs）直接跑 shell、不调模型；3) 设置里的 Chat 模式需改设置才启用，不计入 secondary_modes。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "默认系统提示未要求动手前先写出覆盖全任务的计划，todo 平台扩展默认关闭（default_enabled: false），且默认权限模式为 Auto，无独立计划模式。可选：可在设置中启用 todo 扩展提供结构化任务表。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/mod.rs#L56-L61",
+          "locator": "crates/goose/src/agents/platform_extensions/mod.rs：PLATFORM_EXTENSIONS (todo)",
+          "lines": "L56-L61",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认平台扩展",
+          "note": "todo 平台扩展 default_enabled 为 false，默认不向模型注册待办/计划工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/snapshots/goose__agents__prompt_manager__tests__typical_setup.snap#L1-L45",
+          "locator": "crates/goose/src/agents/snapshots/goose__agents__prompt_manager__tests__typical_setup.snap",
+          "lines": "L1-L45",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认系统提示",
+          "note": "默认系统提示只说明上下文块与扩展使用，没有要求先输出计划。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已查默认系统提示快照、平台扩展默认启用表及内置 GooseMode（Auto/Approve/SmartApprove/Chat），均无默认计划机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型不再请求工具且无拦截/重试操作时结束回合（model_end_signal）；主循环及 summon 子代理默认受 max_turns=1000（GOOSE_MAX_TURNS）硬上限约束，到达后终止回合（budget）；桌面端通过 ACP session/cancel 触发 CancellationToken 中止执行（user_interrupt）。可选：用户使用 /goal 命令后由 RetryOperation 检查目标完成状态，或 recipe 配置 response.json_schema 时启用 final_output 工具校验。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_maxturns.rs#L40-L66",
+          "locator": "crates/goose/src/agents/state_machine/ops_maxturns.rs：MaxTurnsOperation",
+          "lines": "L40-L66",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环及子代理回合预算",
+          "note": "turns_taken 达到 max_turns（默认 1000）时发出 MAX_TURNS_MESSAGE 并结束当前回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/acp/prompt.ts#L20-L24",
+          "locator": "ui/desktop/src/acp/prompt.ts",
+          "lines": "L20-L24",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面端用户中断",
+          "note": "桌面端发送 session.cancel ACP 通知，触发后端 CancellationToken 中止任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "StopHookOperation 默认无内置钩子；FinalOutputTool 仅在带 response.json_schema 的 recipe 中启用，默认对话不启用。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "TetrateProvider 对模型请求使用 with_retry 自动重试瞬时错误（call_retry）；工具执行失败或调用未声明工具时将错误信息（含可用工具列表）作为 ToolResponse 交回模型自修（model_self_repair）；prepare_tool_requests 在执行前自动修复被破坏的工具名（recover_mangled_tool_name）并按 JSON Schema 强制转换参数类型（coerce_tool_arguments）（framework_input_repair）。RepetitionInspector 默认传入 None（关闭重复检测）；发生未恢复的提供方错误时由 ExitOnErrorOperation 结束回合，不暂停等待人工恢复。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/providers/tetrate.rs#L140-L152",
+          "locator": "crates/goose/src/providers/tetrate.rs：TetrateProvider::stream",
+          "lines": "L140-L152",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认提供方请求重试",
+          "note": "通过 ProviderRetry::with_retry 对请求失败自动重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_llm.rs#L40-L115",
+          "locator": "crates/goose/src/agents/state_machine/ops_llm.rs：enrich_unclaimed_tool_errors / prepare_tool_requests",
+          "lines": "L40-L115",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具调用输入修复与错误回传",
+          "note": "自动恢复畸形工具名并按 schema 转换参数类型；未认领工具错误附加可用工具列表交回模型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认 Auto 模式下不触发工具确认；ProviderError 经 ExitOnErrorOperation 直接报错结束回合，无专门的断点暂停升级人工恢复入口。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "subprocess_protocol",
+      "unknown_reason": null,
+      "value_note": "桌面应用 Electron 主进程按窗口租约（GooseServeLeaseRegistry）拉起随包的 goose serve --platform desktop --enable-scheduler --host 127.0.0.1 --port <port> 子进程，经本机 HTTP/HTTPS 上的 ACP 协议通信；窗口关闭或应用退出（will-quit）时清理并终止该子进程。可选：设置中启用 externalGoosed 时可连接外部 goose 服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/gooseServe.ts#L365-L420",
+          "locator": "ui/desktop/src/gooseServe.ts：startGooseServe",
+          "lines": "L365-L420",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面端后端启动",
+          "note": "桌面端直接 spawn 随包 goose serve 子进程并绑定端口与 ACP 地址。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/main.ts#L1294-L1301",
+          "locator": "ui/desktop/src/main.ts：mainWindow closed / will-quit",
+          "lines": "L1294-L1301",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面端后端生命周期",
+          "note": "窗口关闭调用 releaseWindow、应用退出调用 cleanupAll 终止 goose serve 子进程，不比应用活得久。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认启用的 developer 扩展运行在 goose serve 执行核心进程内：文件读写等操作直接调用 std::fs 在核心主进程执行（main_process），shell 命令通过 tokio::process::Command 拉起系统 shell 子进程执行（subprocess）。可选：为会话配置 container_id 可在容器内运行，或添加外部 MCP 服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/developer/edit.rs#L50-L108",
+          "locator": "crates/goose/src/agents/platform_extensions/developer/edit.rs",
+          "lines": "L50-L108",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 developer 文件工具",
+          "note": "文件读写直接通过 std::fs 在 goose 核心进程内执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/developer/shell.rs#L548-L590",
+          "locator": "crates/goose/src/agents/platform_extensions/developer/shell.rs",
+          "lines": "L548-L590",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 developer shell 工具",
+          "note": "shell 工具通过 tokio::process::Command 启动外部 shell 子进程执行命令。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "goose 执行核心中的 SessionManager 持有并读写本地 SQLite 数据库 sessions.db（包含 sessions 与 messages 等表），前端通过 ACP 从核心获取和恢复会话历史。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/session/session_manager.rs#L1165-L1235",
+          "locator": "crates/goose/src/session/session_manager.rs：SessionManager SQLite 表定义",
+          "lines": "L1165-L1235",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话状态持久化",
+          "note": "执行核心通过 sessions.db 持久化全部会话元数据与消息记录。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "新会话由 SessionManager 分配唯一会话编号 id，消息通过 session_id 关联隔离；同窗口内多会话共用同一个 goose serve 进程和用户选定的 working_dir，默认不创建专用工作树或容器。可选：在会话上指定 container_id 时可隔离到容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/session/session_manager.rs#L460-L485",
+          "locator": "crates/goose/src/session/session_manager.rs：create_session",
+          "lines": "L460-L485",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话创建与隔离",
+          "note": "每个会话按唯一 id 创建并记录工作目录，不另建独立工作目录、文件系统或容器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "执行核心内置 Provider 抽象及多种协议格式转换（crates/goose-provider-types/src/formats/ 下含 openai、openai_responses、anthropic、google、databricks、ollama、snowflake 等格式），用户只需添加提供方配置即可切换。钉住环境下使用 tetrate 提供方，走 OpenAI 兼容格式（formats/openai.rs）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-provider-types/src/formats/openai.rs#L1-L40",
+          "locator": "crates/goose-provider-types/src/formats/openai.rs",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "核心内置多协议格式适配",
+          "note": "formats 目录内置 OpenAI、Anthropic、Google、Databricks、Ollama 等多种协议格式转换。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/providers/tetrate.rs#L130-L145",
+          "locator": "crates/goose/src/providers/tetrate.rs：TetrateProvider::stream",
+          "lines": "L130-L145",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "钉住提供方协议",
+          "note": "TetrateProvider 调用 formats::openai::create_request 将内部消息与工具转成 OpenAI 协议请求。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "工具定义经模型接口原生 tools 字段发出，并从结构化工具调用字段解析参数（native_structured）；框架默认开放 MCP 扩展接入（添加服务配置即可用），将 MCP 工具协议转换为模型原生工具调用再转发回 MCP 服务端（protocol_translation）。畸形工具名恢复与参数类型转换记在 F04。可选：启用 GOOSE_TOOLSHIM 可开启文本解析回退（text_parsing）；启用默认关闭的 code_execution 平台扩展可开启脚本分派（script_dispatch）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_llm.rs#L80-L115",
+          "locator": "crates/goose/src/agents/state_machine/ops_llm.rs：prepare_tool_requests",
+          "lines": "L80-L115",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "原生结构化工具调用与 MCP 转换",
+          "note": "通过 rmcp::model::Tool 广告工具并解析结构化 ToolRequest，按工具归属路由至对应扩展。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/model_config.rs#L173-L176",
+          "locator": "crates/goose/src/model_config.rs：base_model_config_from_user_config",
+          "lines": "L173-L176",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "toolshim 默认状态",
+          "note": "GOOSE_TOOLSHIM 默认 false，默认不启用文本解析。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认启用的 summon 平台扩展提供 delegate 工具，主模型可在调用参数中指定 model（与 provider）覆写子代理所用型号（model_selected_delegation），钉住的 tetrate 提供方内置多个可选型号（TETRATE_KNOWN_MODELS）。辅助调用（会话命名、上下文压缩摘要、apps 生成、工具标签生成）均通过 complete_one_shot 或 provider_for_session 使用主会话同一型号。可选：GOOSE_LEAD_MODEL 或 GOOSE_AUTO_EFFORT_ENABLED 需额外配置启用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L498-L515",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：create_delegate_tool",
+          "lines": "L498-L515",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理型号自选",
+          "note": "delegate 工具模式声明 provider 与 model 覆写参数，允许主模型为子代理指定型号。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/model_config.rs#L136-L152",
+          "locator": "crates/goose/src/model_config.rs：complete_one_shot",
+          "lines": "L136-L152",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "辅助调用模型分配",
+          "note": "会话命名（session_naming.rs）、上下文压缩（context_mgmt/mod.rs）、工具标签（tool_call_labels.rs）均调用 complete_one_shot 复用主会话型号；apps 扩展亦取主会话 provider 与 model_config。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 核对清单：标题生成=主型号（session_naming.rs）；上下文压缩或摘要=主型号（context_mgmt/mod.rs）；动作审核分类=无（SECURITY_PROMPT_ENABLED、SmartApprove、GOOSE_AUTO_EFFORT_ENABLED 均默认关闭）；联网搜索与网页抓取=无；媒体理解=无；生成类工具=主型号（apps.rs complete_app_content，外加 tool_call_labels.rs 工具标签生成）。全部已确认项均用主会话同一型号，故记 single_fixed。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "call_count"
+        ],
+        "soft_notice": [
+          "call_count"
+        ],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "主循环与 summon 子代理默认均以 max_turns=1000（GOOSE_MAX_TURNS）限制调用轮数：达到 50% 时通过 <turn-budget> 注入软提醒（soft_notice），达到上限时终止当前回合（hard_stop）。output_limit：model_config.max_tokens 默认为 None，formats/openai.rs 省略该字段由服务端自行限制，且无截断续写处理，故不计入（可选：GOOSE_MAX_TOKENS）。未发现默认的 total_tokens、time（任务总时长）或 money 上限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_maxturns.rs#L19-L66",
+          "locator": "crates/goose/src/agents/state_machine/ops_maxturns.rs：turn_budget_part / MaxTurnsOperation",
+          "lines": "L19-L66",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认轮数上限与半程提醒",
+          "note": "turns_taken * 2 >= max_turns 时注入 <turn-budget> 软提醒；turns_taken >= max_turns 时强制截止回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/config/base.rs#L1358-L1382",
+          "locator": "crates/goose/src/config/base.rs：default_max_turns / get_goose_max_tokens",
+          "lines": "L1358-L1382",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预算配置",
+          "note": "GOOSE_MAX_TURNS 默认 1000；GOOSE_MAX_TOKENS 未设置时返回 None。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每轮推理时 InferenceRunner::infer 直接读取会话的 Conversation 消息列表，经 messages_for_provider 过滤 agent_visible 消息与早先轮次未配对的 ToolRequest，再经 fix_conversation 与 merge_consecutive_messages_for_request 修整后发给 provider.stream；压缩通过设置消息元数据 agent_visible=false 与写入带 compaction_summary 标志的消息实现，无控制条目逐类解释层。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-agent/src/inference.rs#L259-L289",
+          "locator": "crates/goose-agent/src/inference.rs：messages_for_provider",
+          "lines": "L259-L289",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环推理请求构造",
+          "note": "从 Conversation 按 agent_visible 过滤并清理早先轮次无响应的 ToolRequest，构造发往模型提供方的消息列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-agent/src/inference.rs#L501-L520",
+          "locator": "crates/goose-agent/src/inference.rs：InferenceRunner::infer",
+          "lines": "L501-L520",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环推理请求构造",
+          "note": "对消息列表执行 fix_conversation 与 merge_consecutive_messages_for_request 后直接传给 provider.stream。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-provider-types/src/conversation/message.rs#L829-L854",
+          "locator": "crates/goose-provider-types/src/conversation/message.rs：MessageMetadata",
+          "lines": "L829-L854",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "消息元数据标志",
+          "note": "agent_visible、user_visible、compaction_summary、turn_context 等均为消息元数据字段，无独立控制条目类型。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认启用三项缩减：(1) developer__shell 对超过 2000 行或 50000 字节的输出截尾预览并保存完整输出路径（truncation）；(2) CompactionOperation 在上下文超过默认阈值 0.8 或遇到 ContextLengthExceeded 时自动调用模型摘要旧历史（summarization）；(3) large_response_handler::process_tool_response 对超过 200000 字符的工具文本块不截短而整条替换为临时文件引用（tool_result_replacement）。可选：/compact 手动压缩；GOOSE_TOOL_PAIR_SUMMARIZATION 与 GOOSE_CONTEXT_RELEVANCE_SHADOW 默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/developer/shell.rs#L161-L164",
+          "locator": "crates/goose/src/agents/platform_extensions/developer/shell.rs：OUTPUT_LIMIT_LINES / OUTPUT_LIMIT_BYTES",
+          "lines": "L161-L164",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认启用的 developer 扩展",
+          "note": "定义 shell 输出上限 2000 行 / 50000 字节，超限时保留尾部 50 行 / 10000 字节预览并落盘完整输出。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/developer/shell.rs#L747-L785",
+          "locator": "crates/goose/src/agents/platform_extensions/developer/shell.rs：truncate_output",
+          "lines": "L747-L785",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认启用的 developer 扩展",
+          "note": "实现 shell 超限输出的截断预览与完整文件保存。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_compaction.rs#L163-L256",
+          "locator": "crates/goose/src/agents/state_machine/ops_compaction.rs：CompactionOperation::run",
+          "lines": "L163-L256",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环状态机",
+          "note": "超阈值（默认 0.8）主动或遇 ContextLengthExceeded（最多 2 次）被动触发 compact_messages 调模型生成摘要。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/large_response_handler.rs#L5-L37",
+          "locator": "crates/goose/src/agents/large_response_handler.rs：process_tool_response",
+          "lines": "L5-L37",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具执行返回层（ops_toolcalling.rs L253 调用）",
+          "note": "工具返回文本超过 200000 字符时不先截短，整块写入临时文件并替换为文件路径提示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "structural_index"
+      ],
+      "unknown_reason": null,
+      "value_note": "桌面端 ChatInput 支持粘贴、拖入或选择图片附件，将其编码为 ImageData 直接随用户消息进入上下文（user_specified；拖入或 @ 提及非图片文件仅插入路径文本）；默认启用的 analyze 平台扩展基于 tree-sitter 提供目录结构、文件函数/类/导入与符号调用图查询（structural_index）。无自带关键词或语义向量检索工具（模型经 shell 跑 rg/grep 不计）；skills 属说明常驻、正文按需读取，内置 web-search 与 read_image URL 抓取属联网访问，均不计。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/components/ChatInput.tsx#L794-L824",
+          "locator": "ui/desktop/src/components/ChatInput.tsx：convertImagesToImageData",
+          "lines": "L794-L824",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "goose Desktop 输入组件",
+          "note": "粘贴或拖入的图片转换为 base64 ImageData 直接附入用户消息发送给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/analyze/mod.rs#L211-L238",
+          "locator": "crates/goose/src/agents/platform_extensions/analyze/mod.rs：AnalyzeClient::list_tools",
+          "lines": "L211-L238",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认启用的 analyze 平台扩展",
+          "note": "默认注册 analyze 工具，按目录/文件/符号三种模式用 tree-sitter 提取函数、类、导入与调用图。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "structured_records",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次新会话自动加载工作目录到 Git 根的 .goosehints 与 AGENTS.md（user_maintained_files）。模型自行启用后：桌面版同步进配置的内置扩展 memory 与平台扩展 chatrecall 默认关闭，但模型可用默认启用的 extensionmanager__manage_extensions 在 Auto 模式下自行启用而不需用户批准；memory 提供按 category/tags 存取的 remember_memory/retrieve_memories（structured_records），chatrecall 提供经 ChatHistorySearch 对 SQLite 历史会话做关键词与日期检索（retrieval_store）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/hints/load_hints.rs#L10-L24",
+          "locator": "crates/goose/src/hints/load_hints.rs：get_context_filenames",
+          "lines": "L10-L24",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认提示加载",
+          "note": "新会话默认加载 .goosehints 与 AGENTS.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/ext_manager.rs#L135-L205",
+          "locator": "crates/goose/src/agents/platform_extensions/ext_manager.rs：manage_extensions_impl",
+          "lines": "L135-L205",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认启用的 extensionmanager 扩展",
+          "note": "主代理可通过 manage_extensions 自行启用已随产品同步/内置的 memory 与 chatrecall 扩展。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-mcp/src/memory/mod.rs#L59-L80",
+          "locator": "crates/goose-mcp/src/memory/mod.rs：RememberMemoryParams / RetrieveMemoriesParams",
+          "lines": "L59-L80",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置 memory 扩展（模型自行启用后）",
+          "note": "提供按 category、tags 与 is_global 分类存取的结构化记忆条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/session/chat_history_search.rs#L81-L124",
+          "locator": "crates/goose/src/session/chat_history_search.rs：ChatHistorySearch::execute",
+          "lines": "L81-L124",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "平台扩展 chatrecall（模型自行启用后）",
+          "note": "在 SQLite 会话与消息表上按关键词和日期检索跨会话历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "SessionManager 将每条消息写入 SQLite messages 表（含 content_json 与 metadata_json 元数据标志，无独立控制条目类型），另在 sessions 表存会话元信息与 extension_data、usage_ledger 存用量（不计为 state_snapshot）；超过 200000 字符的工具文本与超限 shell 输出会持久写入临时/输出文件并在消息中仅保留文件路径（external_reference）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/session/session_manager.rs#L1172-L1244",
+          "locator": "crates/goose/src/session/session_manager.rs：SQLite 表结构",
+          "lines": "L1172-L1244",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 SQLite 会话持久化",
+          "note": "sessions、messages 与 usage_ledger 表结构，运行记录以消息行及元数据 JSON 形式持久化。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/large_response_handler.rs#L68-L77",
+          "locator": "crates/goose/src/agents/large_response_handler.rs：write_large_text_to_file",
+          "lines": "L68-L77",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "超限工具结果外部引用",
+          "note": "通过 tempfile::Builder::keep() 保留超限工具响应文件，消息记录中仅保存路径引用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "桌面端从会话列表恢复会话时经 ACP load_session 调用 SessionManager::get_session 读回 SQLite 中的会话与消息历史并重建上下文，等待下一条用户输入再运行；中断时未完成的工具调用由 interrupted_tool_responses 标记为中断错误或由 messages_for_provider 丢弃，不接续原执行位置。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/acp/server/load_session.rs#L108-L130",
+          "locator": "crates/goose/src/acp/server/load_session.rs：replay_conversation_to_client",
+          "lines": "L108-L130",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "goose Desktop 会话恢复路径",
+          "note": "ACP load_session 载入已保存会话的 conversation 并向桌面端重放历史消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-agent/src/machine.rs#L74-L88",
+          "locator": "crates/goose-agent/src/machine.rs：interrupted_tool_responses",
+          "lines": "L74-L88",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "中断恢复处理",
+          "note": "未完成的开放工具调用被补写为中断错误响应，由模型在后续轮次重新决定。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时从 SQLite 读回完整消息历史（conversation）与 ToolRequest/ToolResponse 工具结果（tool_results）；主会话保留子代理会话 ID，可通过默认启用的 summon__delegate 的 resume 参数带原上下文继续子代理（subagent_links）。模型自行启用后：todo 扩展将 TodoState 与启用状态持久化在 sessions.extension_data，恢复后由 TodoClient::get_moim 重新注入（task_plan）。工作区文件不自动回退或恢复；goose_mode、工作目录、用量等会话设置一并恢复。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L522-L538",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：delegate 工具 resume 参数",
+          "lines": "L522-L538",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认启用的 summon 扩展",
+          "note": "可用已保存的 subagent_session_id 通过 resume 参数继续已完成、失败或取消的子代理并保留其既有上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/todo.rs#L80-L85",
+          "locator": "crates/goose/src/agents/platform_extensions/todo.rs：TodoClient::todo_write",
+          "lines": "L80-L85",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "todo 平台扩展（模型自行启用后）",
+          "note": "将 TodoState 写入 sessions.extension_data，并在 get_moim（L173）恢复时读回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/acp/server/load_session.rs#L118-L130",
+          "locator": "crates/goose/src/acp/server/load_session.rs：replay_conversation_to_client",
+          "lines": "L118-L130",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话恢复",
+          "note": "恢复时从会话加载完整对话与内含的工具调用和工具结果。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "桌面端在用户消息上提供 Fork Session 操作，经 ACP on_fork_session / handle_fork_session 复制原会话并在新会话中截断至目标消息之前，原会话仍保留在会话列表中可继续打开（session_branch）；另有原地编辑 Edit in place 会截断当前会话重跑。无内置工作区文件快照回滚、外部副作用补偿或按持久幂等标识跳过已记录调用的机制（恢复时未完成调用直接标为中断错误并由 messages_for_provider 丢弃）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/components/UserMessage.tsx#L56-L67",
+          "locator": "ui/desktop/src/components/UserMessage.tsx：forkSession",
+          "lines": "L56-L67",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "goose Desktop 消息编辑界面",
+          "note": "桌面端界面提供 Fork Session 按钮，从任意历史用户消息分叉出新会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/acp/server/fork_session.rs#L5-L45",
+          "locator": "crates/goose/src/acp/server/fork_session.rs：handle_fork_session",
+          "lines": "L5-L45",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "ACP 会话分叉处理",
+          "note": "copy_session 复制原会话并按 conversation_before 截断新会话，原会话保持不变。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "PermissionManager 通过 permission.yaml 按工具名配置 always_allow、ask_before、never_allow，配合四种 GooseMode（Auto、Approve、SmartApprove、Chat）决定按工具放行、询问或拒绝（tool_category）。默认 Auto 模式下对编辑、运行命令、写工作区外路径及命令联网均直接放行，developer 写改工具不限制工作区外路径，EgressInspector 对联网仅记日志不拦截。无声明式命令规则、文件路径或网络目标规则。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/config/permission.rs#L19-L33",
+          "locator": "crates/goose/src/config/permission.rs：PermissionLevel / PermissionConfig",
+          "lines": "L19-L33",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "权限配置格式",
+          "note": "permission.yaml 按工具名列表区分 always_allow、ask_before、never_allow。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/permission/permission_inspector.rs#L159-L162",
+          "locator": "crates/goose/src/permission/permission_inspector.rs：PermissionInspector::inspect",
+          "lines": "L159-L162",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 Auto 权限模式",
+          "note": "GooseMode::Auto 对所有工具调用直接返回 InspectionAction::Allow。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/developer/edit.rs#L170-L181",
+          "locator": "crates/goose/src/agents/platform_extensions/developer/edit.rs：resolve_path",
+          "lines": "L170-L181",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认启用的 developer 写改工具",
+          "note": "绝对路径直接使用、相对路径基于工作目录拼接，不拦截工作区外路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/security/egress_inspector.rs#L355-L366",
+          "locator": "crates/goose/src/security/egress_inspector.rs：EgressInspector::inspect",
+          "lines": "L355-L366",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认网络出站检查",
+          "note": "检测到外发目标后仅记录 LOG，不拦截也不请求批准。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认 Auto 模式下 PermissionInspector 对全部工具直接返回 Allow，SecurityInspector（SECURITY_PROMPT_ENABLED=false）与 AdversaryInspector（需自建 adversary.md）默认关闭，EgressInspector 仅记录日志，RepetitionInspector 无次数上限（None）恒放行，因此默认路径不会停下等待审批，界面层与批准者均为空。可选：切换到 Approve 或 SmartApprove 模式后在调用层（tool_call）向 user 请求批准。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/permission/permission_inspector.rs#L159-L162",
+          "locator": "crates/goose/src/permission/permission_inspector.rs：PermissionInspector::inspect",
+          "lines": "L159-L162",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 Auto 模式",
+          "note": "默认 Auto 模式直接放行所有工具调用，不产生 RequireApproval。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/services.rs#L568-L590",
+          "locator": "crates/goose/src/agents/services.rs：ToolInspectionManager 初始化",
+          "lines": "L568-L590",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认检查器链",
+          "note": "注册 Security、Egress、Adversary、Permission 与 RepetitionInspector(None)，默认配置下均不阻断执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "runtime_sandbox"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "模型自行启用后：code_execution 平台扩展默认关闭，但模型可用默认启用的 extensionmanager__manage_extensions 自行启用，启用后在 boa_engine 受限 JS 运行时中执行脚本（无直接文件、进程或网络能力，只能调用宿主工具回调，并受指令数与输出上限限制），仅约束通过该工具执行的脚本（runtime_sandbox）。默认 Auto 模式下普通工具与 developer__shell 以启动用户权限直接运行，无操作系统隔离、容器策略或生效的应用检查。可选：开启 Approve/SmartApprove、SECURITY_PROMPT_ENABLED 或配置 adversary.md 后启用 application_check。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/mod.rs#L156-L170",
+          "locator": "crates/goose/src/agents/platform_extensions/mod.rs：PLATFORM_EXTENSIONS (code_execution)",
+          "lines": "L156-L170",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "平台扩展注册表",
+          "note": "code_execution 默认关闭（default_enabled: false）且非隐藏（hidden: false），可由模型通过 manage_extensions 自行启用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/javascript.rs#L1-L35",
+          "locator": "crates/goose/src/agents/platform_extensions/javascript.rs：boa_engine 运行时约束",
+          "lines": "L1-L35",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "code_execution 受限 JS 运行时（模型自行启用后）",
+          "note": "使用 boa_engine 沙箱执行 JS 脚本，仅通过 ToolCallback 调用宿主工具，设 INSTRUCTION_LIMIT 与 OUTPUT_LIMIT。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_remaining_tool_calls.rs#L104-L110",
+          "locator": "crates/goose/src/agents/state_machine/ops_remaining_tool_calls.rs：Chat 模式工具拦截",
+          "lines": "L104-L110",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置模式代码检查核对",
+          "note": "GooseMode::Chat 在代码层拦截工具执行，而非仅靠提示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单：(1) 默认模式 Auto 不声明限制；(2) 可切换内置模式 Approve/SmartApprove 由 PermissionInspector 代码拦截，Chat 由 ops_remaining_tool_calls.rs / ops_skills.rs 在代码层拦截工具调用；(3) 默认调用的内置子代理 summon 无可选的具名只读角色（delegate 描述里的 Research (read-only) 仅为一般建议，非具名角色）；(4) 文档列出的限制设置 permission.yaml、SECURITY_PROMPT_ENABLED、adversary.md 均由各自 Inspector 在代码中检查。全部交代的限制均有代码检查，故 prompt_only 记 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "无专门审计账本，但默认 SQLite messages 表按顺序持久记录用户请求及模型文本/思考/工具请求（intent）、带唯一调用编号 id 与工具名及参数的 ToolRequest（actual_operation）和匹配同一调用编号 id 的 ToolResponse 结果（result）。sessions.goose_mode 仅记录模式名 'auto'，默认 Auto 模式下无逐次批准/拒绝决定持久化（不计 approval）；无多账户登录或用户身份字段（不计 identity）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/session/session_manager.rs#L1211-L1227",
+          "locator": "crates/goose/src/session/session_manager.rs：messages 表",
+          "lines": "L1211-L1227",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 SQLite 消息持久化",
+          "note": "messages 表按自增 id 顺序持久化用户消息、助手推理/文本、ToolRequest 与 ToolResponse（JSON 内容），无独立审批或用户身份列。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/tool_approval.rs#L74-L84",
+          "locator": "crates/goose/src/agents/state_machine/tool_approval.rs：GooseToolApproval::check",
+          "lines": "L74-L84",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 Auto 模式审批记录",
+          "note": "Auto 模式下直接返回 Allow，不产生 ActionRequired 审批记录。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认启用的 summon 平台扩展向主代理注册 delegate 工具以创建并跟踪 SessionType::SubAgent 子代理会话（Auto 模式下默认开放）；此外桌面版以 --enable-scheduler 启动且 scheduler 扩展默认启用，定时任务到点时直接创建 SessionType::Scheduled 独立会话运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/mod.rs#L128-L140",
+          "locator": "crates/goose/src/agents/platform_extensions/mod.rs：PLATFORM_EXTENSIONS 中的 summon",
+          "lines": "L128-L140",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认扩展",
+          "note": "summon 平台扩展 default_enabled 为 true，为默认会话加载知识与委派子代理工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L410-L445",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：create_subagent_session",
+          "lines": "L410-L445",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认配置",
+          "note": "delegate 工具创建 SessionType::SubAgent 会话并记录 parent_session_id。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-agent/src/subagent.rs#L243-L295",
+          "locator": "crates/goose-agent/src/subagent.rs：SubagentOperation::run",
+          "lines": "L243-L295",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主执行链",
+          "note": "状态机中的 SubagentOperation 跟踪并运行待处理的子代理会话，直至完成或取消。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "event_scheduling"
+      ],
+      "unknown_reason": null,
+      "value_note": "main_agent：主代理通过默认启用的 summon__delegate 工具创建或续跑子代理。event_scheduling：桌面版默认以 --enable-scheduler 启动且 scheduler 扩展默认启用，定时任务触发时 execute_job 直接创建 SessionType::Scheduled 会话并调用 services.reply 执行，不经主代理决定。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L849-L885",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：handle_delegate",
+          "lines": "L849-L885",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主代理委派",
+          "note": "主代理调用 delegate 工具触发子代理创建或续跑，子代理内部禁止再次委派。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/scheduler/full.rs#L878-L992",
+          "locator": "crates/goose/src/scheduler/full.rs：execute_job",
+          "lines": "L878-L992",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "定时调度",
+          "note": "定时任务到点后直接创建 SessionType::Scheduled 会话并调用 services.reply 运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/gooseServe.ts#L365-L375",
+          "locator": "ui/desktop/src/gooseServe.ts：startGooseServe",
+          "lines": "L365-L375",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面版启动参数",
+          "note": "桌面版默认以 --enable-scheduler 启动本地 goose serve。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对：user（自定义代理 @agent 只作为提示或由主代理调 delegate，无直接由用户命令不经主代理创建子代理的路径）、workflow（无按脚本批量派生子代理的运行时）、framework_internal（会话命名等均为单次模型调用，无多步调工具的内置辅助代理）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "independent_context：每个子代理拥有独立的 SessionType::SubAgent 会话与 subagent_system.md 提示，定时任务会话也是独立上下文。messages：主代理可通过 delegate(resume=subagent_id, instructions=...) 向已创建或已完成的子代理继续发送消息并保留其原有上下文。shared_files：子代理默认继承父会话的 working_dir（或限制在其子目录内），与父代理及并行子代理共享同一工作目录读写文件。权限继承：create_subagent_session 复制父会话的 goose_mode。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L410-L434",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：create_subagent_session",
+          "lines": "L410-L434",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理会话与权限",
+          "note": "创建独立 SessionType::SubAgent 会话并从父会话继承 goose_mode。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L516-L545",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：create_delegate_tool",
+          "lines": "L516-L545",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作目录与续跑参数",
+          "note": "working_dir 默认为父会话工作目录且要求并行写操作自行分区文件；resume 参数允许向既有子代理追加 instructions 继续执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L886-L925",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：resume_subagent",
+          "lines": "L886-L925",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理续跑",
+          "note": "resume_subagent 加载原 subagent_id 会话并追加用户消息以保留上下文继续执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/summon.rs#L1000-L1010",
+          "locator": "crates/goose/src/agents/platform_extensions/summon.rs：create_subagent",
+          "lines": "L1000-L1010",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "启动上下文",
+          "note": "新子代理只接收任务说明（task）与可选 context，不复制父会话历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "shared_state 未计入：todo 默认关闭且按会话隔离，各代理之间无框架维护的共享结构化任务表或黑板。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "synchronous_return：delegate 工具调用先返回 subagent_session_id，随后状态机在下次模型推理前通过 SubagentOperation 等待子代理运行完毕并将结果作为消息交回父代理（后台子代理已移除，见 ops_subagent.rs 注释）。cancel_propagation：父会话取消时（包括打断当前回合与关闭/释放父会话），SubagentOperation 将父取消令牌传入 ForegroundSubagentRunner 并在 finalize_cancellation 中丢弃任务句柄触发 AbortOnDropHandle 与 SubagentEnding 释放子代理；因禁止子代理再次委派，树深为 1 层（direct_children）。event_scheduling 路径无父调用方，不参与本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_subagent.rs#L13-L16",
+          "locator": "crates/goose/src/agents/state_machine/ops_subagent.rs：DELEGATED_META_KEY 注释",
+          "lines": "L13-L16",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "前台委派",
+          "note": "说明后台子代理已被移除，现行路径只运行前台委派。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-agent/src/subagent.rs#L210-L295",
+          "locator": "crates/goose-agent/src/subagent.rs：SubagentOperation::finalize_cancellation 与 run",
+          "lines": "L210-L295",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "等待与取消传播",
+          "note": "在下一次推理前等待子代理完成，并在父取消时中止并记录已取消的子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/subagent_handler.rs#L168-L216",
+          "locator": "crates/goose/src/agents/subagent_handler.rs：spawn_run 与 SubagentEnding",
+          "lines": "L168-L216",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "任务中止",
+          "note": "AbortOnDropHandle 在流被丢弃时中止子代理任务并释放会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/acp/server.rs#L2367-L2384",
+          "locator": "crates/goose/src/acp/server.rs：on_cancel",
+          "lines": "L2367-L2384",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "打断当前回合",
+          "note": "用户打断回合时触发会话 cancel_token。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/session_runtime.rs#L196-L209",
+          "locator": "crates/goose/src/agents/session_runtime.rs：SessionRuntime::forget",
+          "lines": "L196-L209",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "关闭会话取消",
+          "note": "关闭或释放父会话时调用 runs.cancel_agent_run 取消运行中的任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "cancel_coverage 逐项判定：1) 用户打断当前回合（on_cancel -> token.cancel）：连带取消；2) 取消等待中的调用：默认路径无独立于回合取消的单工具取消，均走回合/运行取消；3) 取消父运行（on_close_session -> detach_session -> release -> runtime.forget -> cancel_agent_run）：连带取消。三项中默认路径有的方式均连带，故记 all_ways。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "all_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code：内置工具与平台扩展（developer、summon、analyze、apps、extensionmanager、tom、skills、scheduler）在核心代码中实现并默认启用。external_protocol_service：用户可通过配置文件、桌面端设置或插件加入外部 MCP 服务（添加内容）；空白默认安装无外部 MCP 服务在用。embedder_declared：同提交随附的官方构件库 goose-agent（GDK）允许嵌入方通过 ToolOperation / Operation::inference_tools 为会话声明工具（总则 R5），不进 via_default_entry。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/platform_extensions/mod.rs#L33-L213",
+          "locator": "crates/goose/src/agents/platform_extensions/mod.rs：PLATFORM_EXTENSIONS",
+          "lines": "L33-L213",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置工具",
+          "note": "核心代码内置并默认启用 developer、analyze、apps、extensionmanager、scheduler、summon、tom、skills。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/tutorials/custom-extensions.md#L1-L22",
+          "locator": "documentation/docs/tutorials/custom-extensions.md：Building Custom Extensions with goose",
+          "lines": "L1-L22",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "外部协议服务",
+          "note": "文档说明自定义扩展以 MCP 服务器形式接入 goose。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/plugins/mcp_servers.rs#L1-L40",
+          "locator": "crates/goose/src/plugins/mcp_servers.rs",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件 MCP 服务",
+          "note": "插件目录可携带外部 MCP 服务定义并随默认发现加载。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/gdk/hello-world.md#L73-L92",
+          "locator": "documentation/docs/gdk/hello-world.md：Assemble the agent",
+          "lines": "L73-L92",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "GDK 构件库",
+          "note": "调用方可通过 goose-agent 的 ToolOperation::with_async_tool 等接口在会话中声明工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "plugin_api 未计入：Open Plugins 在 goose 中只提供 skills、hooks 与 MCP 服务，不提供进程内注册工具的插件 API；user_script 未计入：技能附带脚本由模型通过 shell 工具运行，框架不将其注册为独立工具。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "project_rules：自动加载工作目录到 Git 根的 .goosehints 与 AGENTS.md（及用户全局 .goosehints）。skill_directory：skills 扩展自动发现 ~/.agents/skills、.agents/skills 等目录及插件内技能与内置技能，支持模型按需加载及 /<skill> 按名调用（总则 R8 只记本项）。role_template：发现 ~/.agents/agents/ 与 .agents/agents/ 等目录下的自定义代理 Markdown 角色文件，支持按名加载或委派给子代理。prompt_template：recipe 文件可通过桌面端 Recipes 或配置 slash_commands 绑定为 /<command> 展开成提示；recipe 的 retry.checks 与 retry.on_failure 允许在指导中附带由框架直接执行的检查与失败处理命令，因此 prompt_template 记入 executable_items。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/hints/load_hints.rs#L10-L21",
+          "locator": "crates/goose/src/hints/load_hints.rs",
+          "lines": "L10-L21",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "项目规则",
+          "note": "默认自动加载 .goosehints 与 AGENTS.md。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/context-engineering/using-skills.md#L50-L58",
+          "locator": "documentation/docs/guides/context-engineering/using-skills.md：技能目录",
+          "lines": "L50-L58",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "技能目录",
+          "note": "从 ~/.agents/skills、.agents/skills 及兼容目录发现 SKILL.md，按需或按名加载。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/context-engineering/custom-agents.md#L12-L55",
+          "locator": "documentation/docs/guides/context-engineering/custom-agents.md：Create an Agent File",
+          "lines": "L12-L55",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "角色模板",
+          "note": "支持在 ~/.agents/agents/ 与 .agents/agents/ 编写可复用角色文件并按名选用或委派。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/context-engineering/slash-commands.md#L16-L75",
+          "locator": "documentation/docs/guides/context-engineering/slash-commands.md：Create Slash Commands",
+          "lines": "L16-L75",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "提示模板",
+          "note": "将 recipe 绑定为自定义斜杠命令，调用时展开为一条提示。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/recipes/recipe-reference.md#L413-L445",
+          "locator": "documentation/docs/guides/recipes/recipe-reference.md：retry",
+          "lines": "L413-L445",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "可执行检查命令",
+          "note": "recipe 支持定义 retry.checks 与 on_failure shell 命令，由框架在回合结束后自动执行校验。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "workflow_definition 未计入：recipe 仅展开为单次提示与配置，不由框架按步骤推进多步工作流；另外 ~/.config/goose/prompts/ 支持覆盖内置提示模板，属于同构文本模板。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": [
+          "prompt_template"
+        ]
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "插件 hooks.json（默认通过 .agents/plugins 与 ~/.agents/plugins 开放）支持：SessionStart（session_start，仅观察）、UserPromptSubmit（input，仅观察）、PreToolUse（tool_before_after，可阻断）、PreToolUseResult/PostToolUse/PostToolUseFailure/BeforeReadFile/AfterFileEdit/BeforeShellExecution/AfterShellExecution（tool_before_after，仅观察）、Stop（end，可阻断）与 SessionEnd（end，仅观察）。官方构件库 goose-agent（GDK）另开放 InferenceRequestPreparer::prepare（model_call，可改写系统提示、工具与消息，不进 via_default_entry）。空白安装没有预置插件，故 in_use_by_default 为空。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/context-engineering/hooks.md#L135-L154",
+          "locator": "documentation/docs/guides/context-engineering/hooks.md：Supported Events",
+          "lines": "L135-L154",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件钩子事件",
+          "note": "列出 SessionStart、SessionEnd、Stop、UserPromptSubmit、PreToolUse 及各工具前后事件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/context-engineering/hooks.md#L242-L246",
+          "locator": "documentation/docs/guides/context-engineering/hooks.md：Blocking a Tool Call",
+          "lines": "L242-L246",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "钩子阻断能力",
+          "note": "明确只有 PreToolUse 与 Stop 可阻断，UserPromptSubmit 等其余事件均为仅观察。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/plugins/discovery.rs#L48-L152",
+          "locator": "crates/goose/src/plugins/discovery.rs：filter_by_config",
+          "lines": "L48-L152",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认发现插件",
+          "note": "默认自动发现并启用用户与项目插件目录中的插件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose-agent/src/inference.rs#L35-L45",
+          "locator": "crates/goose-agent/src/inference.rs：InferenceRequestPreparer",
+          "lines": "L35-L45",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "GDK 构件库回调",
+          "note": "InferenceRequestPreparer::prepare 在每次模型推理前调用，可修改请求参数与提示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对：hooks.md 与 hooks/mod.rs 均无 save 或 context_compaction 钩子事件；goose run --output-format stream-json 未在官方文档中给出事件格式，按规则不计入。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "tool_before_after",
+          "end",
+          "session_start"
+        ],
+        "observe_only": [
+          "input",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "value_note": "cli_subprocess：goose run 支持非交互模式与 --output-format json/stream-json。library：同提交随附的官方构件库 goose-agent（GDK）可在调用方进程内运行状态机代理循环（需另装官方 Rust 包）。public_protocol：goose acp 与 goose serve 对外提供 Agent Client Protocol（ACP）服务端。桌面版自动拉起的 goose serve 使用每次启动随机生成的 GOOSE_SERVER__SECRET_KEY 保护，按总则 R5 不算所选入口直接开放，故 via_default_entry 为空。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/goose-cli-commands.md#L423-L456",
+          "locator": "documentation/docs/guides/goose-cli-commands.md：run [options]",
+          "lines": "L423-L456",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 非交互子进程",
+          "note": "goose run 支持命令行传任务、标准输入与 json/stream-json 结构化输出。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/gdk/index.md#L11-L55",
+          "locator": "documentation/docs/gdk/index.md：GDK 与 goose",
+          "lines": "L11-L55",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "官方构件库",
+          "note": "文档明确 GDK（含 goose-agent）是构建 goose 的可复用代理运行时组件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/goose-cli-commands.md#L702-L756",
+          "locator": "documentation/docs/guides/goose-cli-commands.md：acp 与 serve",
+          "lines": "L702-L756",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "公共协议服务端",
+          "note": "goose acp（stdio）与 goose serve（HTTP/WebSocket）均作为 ACP 服务端对外提供代理能力。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/gooseServe.ts#L321-L375",
+          "locator": "ui/desktop/src/gooseServe.ts：startGooseServe",
+          "lines": "L321-L375",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面版后端鉴权",
+          "note": "桌面版拉起 goose serve 时传入随机生成的 GOOSE_SERVER__SECRET_KEY，外部程序无法不另配凭据直连。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "goose mcp 仅暴露单个 MCP 扩展工具，不跑完整代理循环，不记 public_protocol；goose-sdk 的 uniffi 绑定目前仅暴露 provider 补全，不跑代理循环。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": [
+          "library"
+        ]
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_interaction：用户在桌面端界面输入消息发起任务（所选入口直接开放）。api：同发行版经 F32 的 CLI 子进程、GDK 库与 ACP 协议服务端提交任务（不进 via_default_entry）。schedule：桌面版默认启用 scheduler，用户和模型均可创建原生定时任务（所选入口直接开放）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/hooks/useChatSession.ts#L137-L148",
+          "locator": "ui/desktop/src/hooks/useChatSession.ts：submitToAcpSession",
+          "lines": "L137-L148",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面端用户交互",
+          "note": "桌面端界面直接向会话提交用户消息启动任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/gooseServe.ts#L365-L375",
+          "locator": "ui/desktop/src/gooseServe.ts：startGooseServe",
+          "lines": "L365-L375",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面版定时调度",
+          "note": "桌面版默认以 --enable-scheduler 启动，原生定时任务在默认入口直接开放。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/documentation/docs/guides/goose-cli-commands.md#L423-L456",
+          "locator": "documentation/docs/guides/goose-cli-commands.md：run [options]",
+          "lines": "L423-L456",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "API 触发",
+          "note": "同发行版支持通过 goose run、goose acp/serve 与 GDK 等程序化方式触发任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对：快照源码与文档中无 webhook 接收器或外部事件源订阅机制，不记 external_event；experimental/remote-access/telegram-gateway.md 为实验性人工聊天网关，属于 user_interaction。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "桌面版（Electron 主进程）在启动时拉起随包 goose serve 子进程，并在应用退出（will-quit）时通过 gooseServeLeases.cleanupAll() 停止后端进程，因此退出应用后执行中的任务随之停止。注：在 macOS 上若保留托盘图标，仅关闭窗口而不退出应用时主进程仍存活。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/gooseServe.ts#L365-L398",
+          "locator": "ui/desktop/src/gooseServe.ts：startGooseServe",
+          "lines": "L365-L398",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "桌面版后端进程",
+          "note": "Electron 桌面应用作为前台应用直接拉起 goose serve 子进程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/main.ts#L3095-L3125",
+          "locator": "ui/desktop/src/main.ts：will-quit 与 window-all-closed",
+          "lines": "L3095-L3125",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "应用退出生命周期",
+          "note": "app.on('will-quit') 清理并停止所有 goose serve 后端租约。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "可选：用户可在文档 remote-goose-server.md 指引下手动将 goose serve 配置为 macOS launchd 服务并切换到外部后端（externalGoosed），但默认配置为前台随应用启停。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "桌面版默认启用调度器，定时任务定义持久化存盘，进程重启时 Scheduler::new 调用 load_jobs_from_storage 重新加载并注册到 tokio_scheduler 按计划继续触发（取最强一层保证记 persistent）。运行中的用户后续消息则通过 on_steer_session 进入内存队列 SteerQueue（VecDeque），由 SteerOperation 在回合间取出，崩溃后丢失（interactive_queue 记 in_memory）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/scheduler/full.rs#L112-L141",
+          "locator": "crates/goose/src/scheduler/full.rs：Scheduler::new",
+          "lines": "L112-L141",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "定时任务持久化",
+          "note": "启动时调用 load_jobs_from_storage 并启动 tokio_scheduler。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/scheduler/full.rs#L417-L485",
+          "locator": "crates/goose/src/scheduler/full.rs：load_jobs_from_storage",
+          "lines": "L417-L485",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "重启恢复调度",
+          "note": "从磁盘读取已保存的 ScheduledJob，重置过期运行标记并重新创建 cron 任务加入调度器。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_steer.rs#L20-L79",
+          "locator": "crates/goose/src/agents/state_machine/ops_steer.rs：SteerQueue 与 SteerOperation",
+          "lines": "L20-L79",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互输入排队",
+          "note": "运行中提交的后续消息保存在内存 VecDeque 中，回合间由 SteerOperation 消费。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "桌面版默认开启系统通知（enableNotifications 默认为 true），任务完成且桌面窗口未处于聚焦状态时发送系统通知。可选：切到 Approve / SmartApprove 模式或启用安全检测/对抗审查后会触发工具审批弹窗（blocking_approval: permission）；接入支持 elicitation 的外部 MCP 服务后可触发提问弹窗（blocking_approval: question）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/utils/settings.ts#L80-L92",
+          "locator": "ui/desktop/src/utils/settings.ts：defaultSettings",
+          "lines": "L80-L92",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认通知开关",
+          "note": "enableNotifications 默认值为 true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/ui/desktop/src/hooks/useChatSession.ts#L117-L131",
+          "locator": "ui/desktop/src/hooks/useChatSession.ts：onFinish",
+          "lines": "L117-L131",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "任务完成系统通知",
+          "note": "当 enableNotifications 为 true 且无窗口聚焦时调用 showNotification 发送桌面系统通知。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/permission/permission_inspector.rs#L158-L166",
+          "locator": "crates/goose/src/permission/permission_inspector.rs：inspect",
+          "lines": "L158-L166",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 Auto 模式",
+          "note": "GooseMode::Auto 下工具调用直接放行，不触发权限审批阻塞。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/aaif-goose/goose/blob/5d03ef6ed07ba59826328f1aff18d9a754ff8ad2/crates/goose/src/agents/state_machine/ops_maxturns.rs#L53-L65",
+          "locator": "crates/goose/src/agents/state_machine/ops_maxturns.rs：MaxTurnsOperation::run",
+          "lines": "L53-L65",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "回合上限处理",
+          "note": "达到 max_turns 时发送提示文本并直接结束当前回合（yielded_with），不弹出阻塞式审批或提问。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对：默认 Auto 模式下无外部 MCP 服务、安全检测与对抗审查均关闭，默认启用扩展亦无 elicitation 调用，按总则 R2 不计入 blocking_approval；todo 扩展默认关闭且为代理自用清单，不计 resumable_todo；无结构化人工交接对象。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": null
+      }
+    }
+  }
+}

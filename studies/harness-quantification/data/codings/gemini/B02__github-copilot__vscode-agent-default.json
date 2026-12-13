@@ -1,0 +1,1705 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "B02__github-copilot__vscode-agent-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "在 Chat view 中选 Copilot harness 与默认 Agent 模式后，运行时进入“发送上下文→模型决定工具调用或最终回复→执行工具→回传结果”的模型循环，直到无工具调用或调用 task_complete 触发 session.idle。内置 Ask（只读工具）、Plan（/plan 或 /goal，先只读调研并出计划再批准实施）、Autopilot（/autopilot，自动放行与续跑）及 /fleet 均仍属 model_loop；dynamic_workflows_manage 与 run_dynamic_workflow 在 Agent Host 中默认排除。可选：编辑器内 Inline Chat（Cmd+I）为单次编辑确认界面，不属 Chat view Copilot harness 主路径。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/agent-loop",
+          "locator": "The tool-use loop / Who triggers each turn? / session.idle vs session.task_complete",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主循环控制方式",
+          "note": "说明 Copilot CLI 运行时按“模型请求工具→执行→回传模型”循环，由模型决定何时停止并触发 session.idle。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/agent-harnesses",
+          "locator": "Choose a built-in agent 表",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view Copilot harness 内置模式",
+          "note": "列出 Copilot harness 内置 Ask、Agent、Plan（/plan）及 Autopilot 模式，无显式工作流或事件调度模式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "CopilotSessionLauncher excludedTools",
+          "lines": "L1539-L1561",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 默认可用工具",
+          "note": "默认排除 run_dynamic_workflow 与 dynamic_workflows_manage，关闭动态工作流工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 agent-harnesses 内置模式（Ask、Agent、Plan、Autopilot）与 copilotConfigSlashCommands.ts（/yolo、/allow-all、/autopilot、/plan、/goal）及 copilotAgentSession.ts（/compact、/fleet），均不改变主循环为 user_stepwise、explicit_workflow 或 event_scheduling，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "Copilot harness 默认白名单开放 sql 与 session_store_sql 工具，运行时内置会话 SQLite 中的 todos 与 todo_deps 结构化待办表（含 pending、in_progress、blocked、done 状态与依赖），宿主通过 rpc.plan.readSqlTodosWithDependencies 读取并展示，但不强制按表顺序执行或拦截偏离。可选：通过 /plan 或代理选择器进入 Plan 模式（exit_plan_mode）可先生成 plan.md 供审阅。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts",
+          "locator": "COPILOT_ENABLED_BUILTIN_TOOL_NAMES",
+          "lines": "L28-L45",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认内置工具白名单",
+          "note": "白名单默认包含 sql、session_store_sql 与 exit_plan_mode。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts",
+          "locator": "CopilotAgentSession.getSessionPlan",
+          "lines": "L6189-L6204",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话计划与结构化待办读取",
+          "note": "通过 rpc.plan.readSqlTodosWithDependencies 读取结构化 todos（id、title、status、description）及 dependencies。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotTodoStoreTelemetry.ts",
+          "locator": "reportCopilotTodoStoreOperation",
+          "lines": "L1-L48",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "SQL 待办表遥测",
+          "note": "说明 Copilot CLI 通过 sql/session_store_sql 读写 todos 与 todo_deps 表。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "Copilot 运行时闭源，无法直接查看其默认系统提示词，但白名单、getSessionPlan 及 todoStoreOperation 遥测已直接证明默认开放结构化待办表。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "verification_condition",
+        "user_interrupt"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "model_end_signal：模型不再请求工具或调用 task_complete 后触发 session.idle 结束回合；verification_condition：默认开启文件钩子发现（enableFileHooks=true），按总则 R2 用户添加 agentStop/subagentStop 钩子返回 block 可拦住结束并强制继续；user_interrupt：用户可中止当前回合（session.abort()）。文档未涉及：闭源运行时在默认 Agent 模式下是否存在内部预算上限未知（见 F12）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/agent-loop",
+          "locator": "Who triggers each turn? / session.idle vs session.task_complete",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主循环结束信号",
+          "note": "模型不再请求工具或调用 task_complete 时结束循环并触发 session.idle。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "CopilotSessionLauncher.launchSession",
+          "lines": "L1704-L1722",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "文件钩子默认启用",
+          "note": "非虚拟工作区默认开启 enableFileHooks（允许加载 .github/hooks 等钩子）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/hooks/session-lifecycle",
+          "locator": "Agent stop hook / Output",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "停止钩子拦截结束",
+          "note": "agentStop 钩子可返回 decision: \"block\" 阻止代理结束并入队续跑（subagentStop 同理，见 features/hooks）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts",
+          "locator": "CopilotAgentSession.abort",
+          "lines": "L7435-L7460",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "用户中断",
+          "note": "取消回合时调用 _wrapper.session.abort() 中止当前执行。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "因 Copilot 运行时闭源且无法确认默认交互模式下是否存在内部步数/预算上限（F12 为 unknown），confidence 取 medium。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "model_self_repair",
+        "escalate_to_human"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "model_self_repair：工具失败结果（tool.execution_complete success=false）及 preToolUse 钩子拒绝理由均交回模型自行修正重试；escalate_to_human：MCP 工具调用触发认证失效或需要授权时，_doHandleMcpAuthRequest 暂停回合等待用户完成认证后继续原调用。可选：Autopilot 模式支持错误自动重试；文档未涉及闭源运行时在默认模式下是否对模型接口做 call_retry 或 framework_input_repair（_retryAfterClosedConnection 仅针对 stdio 进程断连重连）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/use-copilot-agents/use-agent-mode",
+          "locator": "Introduction / Using agents",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 Agent 模式错误处理",
+          "note": "说明代理在任务中迭代修正问题（iterates to remediate issues）直到任务完成。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/hooks",
+          "locator": "Decisions and failures",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "钩子拒绝回传模型",
+          "note": "preToolUse 拒绝或报错时阻止工具调用并将原因/stderr 交回模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts",
+          "locator": "CopilotAgentSession._doHandleMcpAuthRequest",
+          "lines": "L5937-L5995",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "MCP 认证暂停与恢复",
+          "note": "MCP 请求认证时挂起等待 _pendingMcpAuthRequests，用户完成后返回令牌继续执行。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "Copilot API 层的 session.error（如 rate_limit、quota、authentication）在 mapSessionEvents.ts L1032 直接以 TurnState.Error 结束当前回合，不自动暂停续跑；闭源运行时内部是否有瞬时 API 重试或参数清洗未在文档中说明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "subprocess_protocol",
+      "unknown_reason": null,
+      "value_note": "VS Code 前端（渲染层/扩展宿主）通过本地 MessagePort IPC 连接作为 Electron utility process 启动的本机 Agent Host（electronAgentHostStarter.ts），Agent Host 内的 CopilotAgent 再经 stdio（RuntimeConnection.forStdio）拉起随包的 Copilot 运行时子进程（copilotAgent.ts）。关闭单个编辑器窗口时只要 VS Code 应用仍在运行会话可继续，但退出整个 VS Code 应用后 Agent Host 与运行时子进程随之结束。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/electron-main/electronAgentHostStarter.ts",
+          "locator": "ElectronAgentHostStarter",
+          "lines": "L201-L209",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 进程生命周期",
+          "note": "Agent Host 作为 Electron utility process 由 VS Code 主进程拉起，随应用生命周期管理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgent.ts",
+          "locator": "CopilotAgent._createClient",
+          "lines": "L4850-L4863",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot 运行时连接方式",
+          "note": "适配层通过 RuntimeConnection.forStdio 连接并管理随包的 Copilot 运行时子进程。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/concepts/agent-host",
+          "locator": "Process architecture / Session lifetime and client dependencies",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "进程边界与生灭关系",
+          "note": "说明本地 Agent Host 作为 VS Code 实用进程运行，关闭窗口可继续但需保持 VS Code 应用运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess",
+        "frontend_host"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "main_process：Copilot 运行时内置文件与检索工具（view、create、edit、apply_patch、grep、rg、glob、web_fetch）在执行核心（Copilot 运行时进程）内运行；subprocess：内置 shell 工具（bash/powershell/local_shell）拉起 shell 子进程执行命令；frontend_host：VS Code 及扩展提供的客户端工具（custom:*）经 Agent Host 路由回 VS Code 客户端进程执行。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/tools",
+          "locator": "Manage tool availability for the Copilot harness / Run terminal commands",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置工具、客户端工具与终端工具执行位置",
+          "note": "写明 Copilot 组内置工具在 Copilot 运行时中运行（含内置 shell 工具），其他工具在 VS Code 客户端运行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/concepts/agent-host",
+          "locator": "Session lifetime and client dependencies",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "客户端工具路由",
+          "note": "Agent Host 将客户端贡献的工具定义加入会话，并把工具调用路由回对应客户端执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "CopilotSessionLauncher availableTools",
+          "lines": "L1539-L1546",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认可用工具集",
+          "note": "默认 availableTools 包含内置白名单、custom:*（客户端工具）及 mcp:*。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "Copilot 运行时进程内部实现闭源，内置文件工具归 main_process 与 shell 工具归 subprocess 依据官方工具与终端文档推断；frontend_host 有源码与文档直接证据。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "执行核心侧（Copilot 运行时与 Agent Host）持有并持久化会话权威状态（events.jsonl 存于 COPILOT_HOME/session-state/<id>/），VS Code 客户端仅订阅状态快照与增量动作用于展示。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/concepts/agent-host",
+          "locator": "Agent Host Protocol",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话状态权威副本",
+          "note": "明确写明“The host is the source of truth”，客户端订阅初始快照和有序动作。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "CopilotSessionLauncher.launchSession",
+          "lines": "L1718-L1766",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话存储开关与工作区目录",
+          "note": "默认开启 enableSessionStore 与 infiniteSessions，由运行时在 session-state 下持久化会话记录。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "每个会话分配独立的 sessionId（sdkConversationId），在 COPILOT_HOME/session-state/<id>/ 与 Git 检查点引用 refs/agents/<会话>/checkpoints/turn/<N> 下按逻辑编号分开存放；同一 Agent Host 下多个会话共用 CopilotClient 运行时进程，且在 Chat view 默认入口中共用当前工作区目录（可选：在 Agents 窗口可手动选 worktree 目录隔离）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/common/agentHostCheckpointService.ts",
+          "locator": "agentHostCheckpointService",
+          "lines": "L11-L43",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话编号隔离",
+          "note": "按会话编号存放检查点引用 refs/agents/<会话>/checkpoints/turn/<N>。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
+          "locator": "Permission levels",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view 工作区共享",
+          "note": "明确在编辑器 Chat view 中会话直接在当前工作区运行，无独立 worktree 隔离选择器（该选项在 Agents 窗口）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "protocol_gateway",
+      "unknown_reason": null,
+      "value_note": "推断：厂商云端。依据 Copilot 模型文档与自动选型文档，Copilot 运行时将模型请求统一发往 GitHub Copilot 云端服务（本配置使用 Auto 路由），由 GitHub Copilot 云端服务转发至多家模型提供方（OpenAI、Anthropic、Google 等）。可选：用户可配置 BYOK 接入第三方或本地端点。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/concepts/models/auto-model-selection",
+          "locator": "Overview / Policies and model availability",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "厂商云端统一网关",
+          "note": "Auto 路由通过 GitHub Copilot 服务按任务复杂度与可用性路由至多家受支持的模型。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/language-models",
+          "locator": "Use auto model selection / Use Copilot Fusion",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot 模型接入方式",
+          "note": "说明 Copilot 默认通过 GitHub Copilot 服务调用多模型（可选 BYOK）。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "Copilot 运行时内部模型请求客户端代码闭源，按总则 R6 依据官方文档推断为 protocol_gateway（厂商云端），confidence 为 low。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "native_structured：模型经接口发出带工具名与结构化参数的工具调用，运行时通过 tool.execution_start/complete 执行并回传结果；protocol_translation：默认放行 mcp:* 并开启 enableConfigDiscovery（发现 .vscode/mcp.json、.mcp.json）及内置 GitHub MCP 服务（COPILOT_ENABLE_BUILTIN_GITHUB_MCP=true），将 MCP 协议工具转为模型可调工具。run_dynamic_workflow 被排除，不计 script_dispatch。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/concepts/tools",
+          "locator": "Tools in the agent loop / Types of tools",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "结构化工具调用与 MCP 协议转换",
+          "note": "说明模型发出带输入参数的工具调用，并支持内置工具、扩展工具与 MCP 工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "CopilotSessionLauncher availableTools & enableConfigDiscovery",
+          "lines": "L1539-L1546",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "MCP 工具放行与发现",
+          "note": "默认 availableTools 含 mcp:*，且非虚拟工作区默认开启 enableConfigDiscovery 发现 MCP 配置。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgent.ts",
+          "locator": "COPILOT_ENABLE_BUILTIN_GITHUB_MCP",
+          "lines": "L4730",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置 GitHub MCP 服务",
+          "note": "启动运行时时按默认设置开启内置 GitHub MCP 服务。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "per_request_routing"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ],
+        "unresolved": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链默认使用 Auto（含 HYDRAFUSION），由服务端按每次请求复杂度与可用性动态路由型号（型号由服务端决定）；Copilot Free 档仅可选 Auto，故不计 model_selected_delegation。子维度未确认：copilotCliConfig.ts 默认开启 RubberDuck（true）与 ExploreAgent（true），文档写 rubber-duck 用互补模型、explore 用 gpt-5.6-luna，但文档亦写会话为 Auto 时子代理继承已解析的会话型号且运行时闭源，Free 档下子代理是否实际切换型号无法确认，将 per_role 列入 unresolved。auxiliary_models：标题生成与上下文摘要默认使用内置辅助模型（utility models，型号由服务端决定，记 per_role）；其他环境：付费档位下 image_generation 默认用 gpt-image-2.5-flare，但 Copilot Free 不可用；动作审核分类在 Manual permissions 下无；联网抓取与媒体理解无独立辅助模型。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/concepts/models/auto-model-selection",
+          "locator": "Auto with task optimization",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Auto 按请求路由",
+          "note": "说明 Auto 根据任务复杂度与实时可用性逐请求在服务端路由至最合适型号。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/concepts/models/utility-models",
+          "locator": "Utility models / How do utility models work?",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "辅助模型（标题、摘要等）",
+          "note": "所有计划默认启用独立的辅助模型处理标题生成、摘要等后台任务，不计入主计费。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/common/copilotCliConfig.ts",
+          "locator": "copilotCliConfigSchema",
+          "lines": "L289-L335",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置子代理默认开关",
+          "note": "默认开启 RubberDuck（true）与 ExploreAgent（true）；运行时 execution_subagent 默认 false。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference",
+          "locator": "Built-in agents / Custom agent frontmatter fields",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置子代理默认型号与 Auto 继承规则",
+          "note": "列出 explore（gpt-5.6-luna）、rubber-duck（complementary model），同时说明会话设为 Auto 时子代理继承已解析的会话型号。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/image-generation",
+          "locator": "About image generation",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot Free 图像生成不可用",
+          "note": "明确说明 Image generation 在 Copilot Free 与 Student 档位不可用。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：标题生成=per_role（utility 模型，agentHostSchema.ts L1000-1024）；上下文压缩或摘要=per_role（utility 模型，language-models.md）；动作审核分类=无（Manual permissions 为默认，Assisted permissions 需手动切换）；联网搜索与网页抓取=无；媒体理解=无；生成类工具=无（image_generation 在 Copilot Free 不可用）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "unknown",
+      "value": null,
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": "closed_source",
+      "value_note": "VS Code Agent Host 侧未设调用次数、总 Token、时长或金额上限（chat.agent.maxRequests=25 仅用于已弃用的 Local harness），copilotAgent.ts L6088 的 maxOutputTokens 取自服务端型号列表下发的 max_output_tokens（按 F12 规则不计入）；可选：Autopilot 模式下有 --max-autopilot-continues（默认 5）。由于 Copilot 运行时（1.0.108-0）闭源且文档未说明默认 Agent（interactive）模式下是否存在内部步数/预算上限或输出截断续写处理，记为 unknown (closed_source)。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgent.ts",
+          "locator": "CopilotAgent model limits mapping",
+          "lines": "L6086-L6090",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "单次输出上限来源",
+          "note": "maxOutputTokens 直接取自服务端下发的 capabilities.limits.max_output_tokens。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts",
+          "locator": "chat.agent.maxRequests",
+          "lines": "L3005-L3008",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Local harness 步数上限范围",
+          "note": "chat.agent.maxRequests（默认 25）仅属于工作台 Local harness，未在 agentHost 中使用。"
+        }
+      ],
+      "confidence": null,
+      "coder_note": "想查而查不到的是：闭源 Copilot 运行时（1.0.108-0）内部在默认 interactive Agent 模式下是否有隐藏的 maxTurns/步数上限、Token/时长预算或 output_limit 截断自动续写逻辑。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": null
+      },
+      "unknown_reason": null,
+      "value_note": "推断：官方 SDK 与概念文档说明 Copilot 运行时每轮向模型发送累积的完整对话历史（系统提示、用户消息、助手回复与工具调用/结果），接近上下文窗口上限时由后台摘要压缩替换旧历史；但构造请求的具体实现在闭源 Copilot 运行时（1.0.108-0）内，无法确认是否每轮从 events.jsonl 按控制条目逐类重建，layers 子维度留空。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/agent-loop",
+          "locator": "The tool-use loop",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主循环请求构造",
+          "note": "说明 Copilot CLI/运行时在工具循环的每次迭代中向模型发送完整对话历史（系统提示、用户消息与此前所有工具调用及结果）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/concepts/context",
+          "locator": "How VS Code assembles context; Context window and compaction",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主循环请求构造",
+          "note": "说明每次请求组装系统指令、自定义项、用户消息、对话历史、隐式/显式上下文与工具输出，接近上限时自动压缩为摘要。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "主执行循环与请求构造位于闭源 Copilot 运行时（1.0.108-0），按 F13 unknown_rule 与总则 R6 依官方文档推断为 sequential_messages（confidence=low）；运行时内部是否从事件流逐类重建或维护内存列表不可见，layers 写 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "truncation：超长工具输出由 Copilot 运行时溢出保存到临时文件（os.tmpdir()/copilot-tool-output-…txt），上下文中保留预览与文件路径，Agent Host 亦解析该溢出格式（copilotNonPtyShellTerminals.ts）；summarization：默认开启 infiniteSessions（enabled: true），接近窗口上限时自动调用辅助模型做历史摘要压缩（telemetry 记为 conversation-compaction）；可选：手动输入 /compact 触发压缩。闭源运行时内部未见交代的成员：tool_result_replacement、segment_selection（文档未涉及）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts (infiniteSessions)",
+          "lines": "L1765-L1770",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认非临时会话",
+          "note": "默认启用 infiniteSessions: { enabled: true }，由 Copilot 运行时执行自动上下文压缩。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotNonPtyShellTerminals.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotNonPtyShellTerminals.ts (spilledOutputPattern)",
+          "lines": "L87-L96",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "超长工具输出截断",
+          "note": "解析运行时超长输出溢出到文件并附带首段预览（Saved to / Preview）的文本格式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts (_handlePermissionRequest)",
+          "lines": "L8366-L8385",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "超长工具输出读取",
+          "note": "注释与逻辑确认 Copilot SDK 将超长工具结果写入 os.tmpdir()/copilot-tool-output-…txt 并允许后续按需读取。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/context-management",
+          "locator": "Managing large tool output for Copilot CLI; What compaction does",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "共享 Copilot 运行时",
+          "note": "说明超过 20 KiB 的工具输出默认保存为临时文件并向模型提供路径与预览，以及接近上限时由模型生成结构化摘要替换旧历史。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "truncation 与 summarization 在 Agent Host 源码与官方文档均有直接依据；闭源运行时内部是否另有 tool_result_replacement 或 segment_selection 未在快照文档中涉及，按总则 R6 不收。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword",
+        "semantic_retrieval",
+        "structural_index"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_specified：聊天输入支持 #-mention 引用文件/目录/符号与拖拽附件（mapSessionEvents.ts 映射 file/directory/selection/blob）；keyword：默认白名单含运行时 grep/rg/glob 及客户端文件/文本搜索；semantic_retrieval：默认启用客户端语义检索工具 copilot_searchCodebase（#codebase，同时禁用运行时内置 semantic_code_search）；structural_index：客户端默认开放 vscode_listCodeUsages（usages，查定义/引用/实现）。网页抓取（web_fetch）与技能目录不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/chat/copilot-chat-context",
+          "locator": "#-mentions; Add files as context",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view 默认入口",
+          "note": "用户可通过 # 引用文件、目录、符号或拖拽、+ 按钮将外部材料加入请求上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts (COPILOT_BUILTIN_TOOL_ALLOWLIST)",
+          "lines": "L28-L45",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认工具白名单",
+          "note": "默认放行运行时内置 grep、rg、glob、view 等关键词/文件检索工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts (configuredSdkExcludedTools / resolveToolConfiguration)",
+          "lines": "L1545-L1551",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认语义检索",
+          "note": "注释与配置说明禁用运行时 semantic_code_search 以改用客户端语义检索工具（copilot_searchCodebase / semantic_search）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/workbench/contrib/chat/browser/tools/usagesTool.ts",
+          "locator": "src/vs/workbench/contrib/chat/browser/tools/usagesTool.ts (UsagesToolId)",
+          "lines": "L32",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认客户端工具",
+          "note": "注册客户端结构索引工具 vscode_listCodeUsages（usages），在默认开启全部客户端工具时可供模型调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/reference/workspace-context",
+          "locator": "Search and read tools",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认工作区检索",
+          "note": "列出模型可用的 Semantic search（#codebase）、Text search、Grep、File search、Usages（Find All References / Implementation / Go to Definition）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "四项取值均有源码与官方文档直接支持。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "user_maintained_files：非虚拟工作区默认开启 enableConfigDiscovery，每次新会话自动发现并加载工作区 .github/copilot-instructions.md、AGENTS.md 及用户级自定义指令文件。其他环境：云端 Copilot Memory 仅对付费计划（Pro 及以上）开放，本配置钉住 Copilot Free 不可用；可选：仓库本地记忆（LocalMemory）默认 false；本地会话索引（localIndex.enabled 默认 true）仅用于 /chronicle:* 手动查询历史，不会在新会话自动载入上下文。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts (enableConfigDiscovery / LocalMemory)",
+          "lines": "L1704-L1722",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "非虚拟工作区默认会话",
+          "note": "enableConfigDiscovery 在非虚拟工作区默认开启，自动发现工作区指令等自定义文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
+          "locator": "Create the file directly",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 默认",
+          "note": "Copilot harness 自动发现并加载 .github/copilot-instructions.md 与 AGENTS.md 等项目和用户指令文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/copilot-memory",
+          "locator": "Copilot Memory availability",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot Free 档位",
+          "note": "明确写明 Copilot Memory 仅在所有付费计划可用，Copilot Free 不包含该功能。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/common/copilotCliConfig.ts",
+          "locator": "src/vs/platform/agentHost/common/copilotCliConfig.ts (LocalMemory)",
+          "lines": "L379-L383",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认配置",
+          "note": "本地记忆（LocalMemory）默认值为 false。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 environment_premises.account_tier=Copilot Free 判定，云端 Copilot Memory 不计入（写“其他环境：”）；LocalMemory 默认 false，不计入。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "event_log：Copilot 运行时将会话事件流持久化到 ~/.copilot/session-state/<sessionId>/events.jsonl，其中除用户/助手/工具消息外还包含 session.compaction_complete、session.model_change、session.context_cleared、permission.requested/permission.completed 等控制条目，因此记 event_log 不另记 messages；state_snapshot：Agent Host 为 Git 工作区默认开启每回合工作树检查点（refs/agents/<会话>/checkpoints/turn/<N>），落盘于 .git/refs/ 供恢复使用；external_reference：超长工具/Shell 输出溢出为独立文件并在 ISessionDatabase 与事件中保留引用供跨进程恢复读取。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgent.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgent.ts (getSessionStateFile)",
+          "lines": "L5295",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话持久化路径",
+          "note": "会话事件日志持久化在 session-state/<sdkConversationId>/events.jsonl。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/streaming-events",
+          "locator": "Overview; Session lifecycle & permission events",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "事件日志结构",
+          "note": "说明非 ephemeral 事件持久化到磁盘事件日志，包含 session.compaction_complete、session.model_change、permission.requested/completed 等控制条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/common/agentHostCheckpointService.ts",
+          "locator": "src/vs/platform/agentHost/common/agentHostCheckpointService.ts (IAgentHostCheckpointService)",
+          "lines": "L16-L43",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Git 仓库工作区",
+          "note": "每回合在 .git/refs/agents/<sid>/checkpoints/turn/<N> 持久化工作树快照，跨进程重启保留。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts (restoreStoredShellOutputs)",
+          "lines": "L72-L100",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "持久化终端输出",
+          "note": "从 ISessionDatabase 按 toolCallId 恢复关联的完整 Shell 输出外部引用，不依赖存活的运行时进程。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "events.jsonl 写入路径在闭源 Copilot 运行时内，由 SDK 文档与 Agent Host 读取逻辑共同印证；state_snapshot 与 external_reference 在 Agent Host 源码中直接可见。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "进程重启后从会话列表打开已有会话即可恢复：Agent Host 通过 readCopilotSessionEvents 与 session.resume 从磁盘读取 events.jsonl 重放历史对话与工具结果，重建上下文后等待下一条用户输入或新的模型调用（中断时未完成的工具调用不会不经模型重新决定而自动接续执行）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/sessions/manage-sessions",
+          "locator": "Find and resume a session",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view 默认入口",
+          "note": "用户可在会话列表选择已有会话以继续其对话，无需重新开始任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/session-persistence",
+          "locator": "How sessions work; Resuming a session",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "SDK 会话恢复",
+          "note": "说明恢复时从磁盘加载保存的会话记录与状态，并从上次中断处继续对话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts (readCopilotSessionEvents)",
+          "lines": "L17-L54",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "历史读取",
+          "note": "分页读取持久化 SDK 事件日志并经 mapSessionEvents 重建聊天回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgent.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgent.ts (_resumeTurnOnce)",
+          "lines": "L6708-L6750",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "恢复执行",
+          "note": "恢复会话时通过 entry.resume 唤醒 SDK 会话继续下一轮调用。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "闭源 Copilot 运行时未见记录中断瞬间工具调用可不经模型决定直接续跑的检查点机制（checkpoint_resume），按源码与文档判定为 rebuild_and_rerun。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "conversation：从 events.jsonl 重放用户与助手消息历史；task_plan：会话目录下的 plan.md 与规划上下文随会话持久化并在恢复时重新载入；tool_results：events.jsonl 中的 tool.execution_start/complete 与 ISessionDatabase 保存的 Shell 输出随会话恢复，无需重新执行调用。workspace 不在恢复时自动回退（属 F20）；外部副作用不在恢复范围内；闭源运行时文档未涉及跨进程恢复后按原编号向原子代理续发指令（文档未涉及：subagent_links）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/session-persistence",
+          "locator": "How sessions work",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "SDK 会话恢复",
+          "note": "说明会话持久化并恢复对话历史（conversation history）、工具状态（tool state）与规划上下文（planning context）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgent.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgent.ts (plan.md path)",
+          "lines": "L5301-L5307",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话计划存储",
+          "note": "会话在 session-state/<sdkConversationId>/plan.md 持久化计划文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts (restoreStoredShellOutputs)",
+          "lines": "L72-L100",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "工具结果恢复",
+          "note": "恢复会话时从数据库重新挂载已保存的 Shell 工具输出。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "subagent_links 在 CopilotSubagentTracking 中为会话内存态，闭源运行时未记录跨进程重启后按原 ID 续跑原子代理，依总则 R6 写“文档未涉及：subagent_links”。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "session_branch：支持通过 /fork 或在历史请求上点击 Fork Conversation 从指定检查点分叉出新会话（options.fork），原会话保留在会话列表中可继续；workspace_snapshot：支持工作集 Undo 撤销待审文件改动，以及默认开启的 Restore Checkpoint（chat.checkpoints.enabled 默认 true）将工作区文件回退到指定回合快照（Agent Host 通过 Git 引用 refs/agents/<会话>/checkpoints/turn/<N> 持久保存工作树）。无 compensation（文档明示不回滚已执行的终端命令、网络请求或外部服务）；闭源运行时未见持久化的工具调用级 idempotency_key（文档未涉及：idempotency_key）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/sessions/manage-sessions",
+          "locator": "Fork a chat session",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view 默认入口",
+          "note": "支持 /fork 或在历史检查点点击 Fork Conversation 分叉出新会话，原对话保留不变。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgent.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgent.ts (_resolveCreateWorkingDirectory / fork)",
+          "lines": "L6137-L6148",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话分叉实现",
+          "note": "Agent Host 支持 options.fork 从源会话创建分叉会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/review-code-edits",
+          "locator": "Review pending edits with the working set; Restore a checkpoint",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "工作区回退",
+          "note": "默认开启工作区检查点（chat.checkpoints.enabled）与工作集 Undo，可把工作区文件还原到检查点状态；同时明示不回滚终端命令或外部服务副作用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/chatContributions/checkpointAndChangeset/checkpointAndChangesetContribution.ts",
+          "locator": "src/vs/platform/agentHost/node/chatContributions/checkpointAndChangeset/checkpointAndChangesetContribution.ts (onTurnEnd)",
+          "lines": "L29-L53",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Git 工作区检查点",
+          "note": "每回合结束自动捕获 Git 工作树检查点引用。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "session_branch 与 workspace_snapshot 在 VS Code 文档与 Agent Host 源码中均有直接依据；idempotency_key 在 Agent Host 源码未发现工具调用级去重键，闭源运行时亦未见相关文档。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "review",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "tool_category：支持按权限档位（chat.permissions.default：Manual/Assisted/Allow all）、Chat: Manage Tool Approval 按工具/MCP 服务器/扩展配置预批准与后批准、chat.tools.eligibleForAutoApproval 及工具开关控制；command_rule：chat.tools.terminal.autoApprove 按命令名、前缀与正则匹配放行或要求确认；file_path：chat.tools.edits.autoApprove 按 glob 保护敏感文件，chat.tools.terminal.blockDetectedFileWrites 控制工作区外写入确认（沙箱另有 filesystem 规则）；network_target：chat.tools.urls.autoApprove 按 URL/域名/通配符分别控制请求与响应审批（沙箱另有 network.allowedDomains/deniedDomains）。默认效果（Manual permissions、已信任 Git 工作区、沙箱关闭）：工作区内普通文件修改直接放行（敏感路径如 .vscode/.git 需确认）；非白名单命令、工作区外写入及命令联网均需人工确认（review）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
+          "locator": "Permission levels; Tool approval; URL approval; Automatically approve terminal commands",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认权限规则",
+          "note": "完整说明权限档位、按工具/MCP 分组审批、chat.tools.terminal.autoApprove 命令规则与 chat.tools.urls.autoApprove URL 规则。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/review-code-edits",
+          "locator": "Require approval before sensitive edits",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "文件路径规则",
+          "note": "说明通过 chat.tools.edits.autoApprove 使用 glob 模式要求对特定路径修改先审批。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/quickstart",
+          "locator": "Chat view (Manual permissions)",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认权限模式",
+          "note": "明确写明 Manual permissions 下代理可在项目文件夹内改文件，运行工具或访问外部资源需确认。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/sessionPermissions.ts",
+          "locator": "src/vs/platform/agentHost/node/sessionPermissions.ts (getAutoApproval / _isEditAutoApproved)",
+          "lines": "L250-L325",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认效果判定",
+          "note": "实现自动放行顺序：工作区内普通写自动放行（敏感路径除外），工作区外写与非白名单命令落入确认（review）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "四个规则维度及四个默认效果均在官方文档与 sessionPermissions.ts 中有直接证据。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认 Manual permissions 下，_handlePermissionRequest 在工具调用执行前拦截（非白名单命令、工作区外文件读写、web_fetch、MCP 工具等），在界面弹出确认框由用户逐次决定（Allow Once / Allow in this Session / Always Allow / Deny）。可选：切到 Assisted permissions 模式后由自动审核模型（auto_reviewer）评估并放行，用户不再逐次确认；/plan 模式下批准计划不改变后续工具审批方式，不计 whole_task。闭源运行时内部未见单次调用执行中按子操作逐跳拦截的证据（文档未涉及：specific_operation）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts (_handlePermissionRequest)",
+          "lines": "L8263-L8320",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Manual permissions 默认路径",
+          "note": "在工具调用执行前接收 SDK 权限请求并交由用户确认，一次放行对应本次工具调用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
+          "locator": "Permission levels; Scope approvals in Copilot sessions",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Manual permissions 默认路径",
+          "note": "默认 Manual permissions 由用户在确认对话框中批准或拒绝每次需要确认的工具调用。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "Agent Host 审批拦截层在源码中直接可见；闭源运行时内是否存在 specific_operation（如跳转中拦截）在快照文档中未涉及。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": null
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下由应用层代码（SessionPermissionManager 与 _handlePermissionRequest）在工具执行前检查路径、命令规则、URL、工具启用与工作区信任状态，并暂停等待用户确认或拒绝；可选：开启 chat.agent.sandbox.enabled 后在 macOS 使用 Seatbelt、Linux 使用 bubblewrap 进行操作系统隔离（os_isolation 默认关闭）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/sessionPermissions.ts",
+          "locator": "src/vs/platform/agentHost/node/sessionPermissions.ts (getAutoApproval)",
+          "lines": "L250-L325",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认约束机制",
+          "note": "应用层代码在执行前按规则与路径范围判断是否放行或暂停要求用户确认。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/agent-sandboxing",
+          "locator": "Understand the sandbox boundary; Check platform availability",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "沙箱默认状态",
+          "note": "说明沙箱（macOS Seatbelt / Linux bubblewrap）默认关闭（chat.agent.sandbox.enabled 默认 off）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinAgents.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinAgents.ts (COPILOT_BUILTIN_AGENTS)",
+          "lines": "L28-L73",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置 Ask 模式",
+          "note": "内置 Ask 模式（vscode-ask）在工具列表层面限定为只读工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单检查结果：（1）默认 Agent 模式由 SessionPermissionManager 做代码级审批检查；（2）可切换内置 Ask 模式（vscode-ask）在 copilotBuiltinAgents.ts 限定只读工具列表；（3）可切换内置 Plan 模式（mode='plan'）与默认开启的内置子代理 Explore、Rubber Duck 实现位于闭源 Copilot 运行时内，快照源码与官方文档未说明其只读/规划限制是否完全由代码检查强制执行，故按总则 R6 与 prompt_only 规则填 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "approval",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "基于默认持久化的 ~/.copilot/session-state/<sessionId>/events.jsonl 与 ISessionDatabase（无单独的审计账本）：intent（按顺序写入的 user.message 与 assistant.intent/reasoning 可对应到后续工具调用）、actual_operation（tool.execution_start 与 assistant.message.toolRequests 持久化 toolCallId、toolName 与 arguments）、approval（permission.requested 含 permissionRequest.toolCallId 与 requestId，permission.completed 含 requestId 与 result.kind 记录 approved 及各类 denied-* 决定，并在事件流顺序相邻）、result（tool.execution_complete 持久化 toolCallId、success、result/error，ISessionDatabase 另存完整 Shell 输出）。不记录 identity：本地 events.jsonl 与 session.start 元数据仅含 sessionId、cwd、repository 等，不包含可区分不同人的登录账户标识。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/streaming-events",
+          "locator": "Assistant events; Tool execution events; Permission and user input events",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "events.jsonl 持久化事件",
+          "note": "列出持久化事件 user.message、assistant.intent、assistant.message、tool.execution_start、tool.execution_complete、permission.requested（含 requestId/permissionRequest）与 permission.completed（含 requestId/result.kind）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts (_handlePermissionRequest)",
+          "lines": "L8273-L8278",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "审批请求结构",
+          "note": "确认运行时发出的 PermissionRequest 携带 toolCallId，可与工具调用关联。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSessionHistory.ts (restoreStoredShellOutputs)",
+          "lines": "L72-L100",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "持久化工具输出",
+          "note": "ISessionDatabase 按 toolCallId 持久化并恢复完整的非 PTY Shell 输出。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "events.jsonl 的实际落盘写入在闭源 Copilot 运行时内，由 SDK 事件参考文档与 Agent Host 消费/读取代码共同佐证；本地会话记录中未发现 GitHub 登录账户身份字段。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "主代理通过默认启用的内置 `task` 工具（以及 `list_agents`、`read_agent`、`write_agent`、扩展/运行时 `execution_subagent`、内置 `Explore` 与 `Rubber Duck` 子代理）向子代理委派任务，Agent Host 在会话内跟踪活跃子代理状态与事件。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/subagents",
+          "locator": "Subagents by harness（Copilot 页签）",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view Copilot harness 默认子代理委派",
+          "note": "文档说明 Copilot harness 通过原生 `task` 工具管理向内置或自定义子代理的委派，可由用户要求或由主代理自行决定委派。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts#L38-L41",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts (COPILOT_ENABLED_BUILTIN_TOOL_NAMES)",
+          "lines": "L38-L41",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 默认允许的运行时内置工具白名单",
+          "note": "默认白名单放行 `task`、`execution_subagent`、`list_agents`、`read_agent`、`write_agent` 等子代理与代理间通信工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSubagentTracking.ts#L29-L87",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSubagentTracking.ts (CopilotSubagentTracking)",
+          "lines": "L29-L87",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 会话内子代理跟踪",
+          "note": "Agent Host 维护子代理的创建、活跃集合、恢复与完成状态跟踪。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "Chat view 默认 Copilot harness 下 `task` 等子代理工具默认开放，且存在 `CopilotSubagentTracking` 跟踪子代理生命周期。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认路径上由主代理模型在运行中调用 `task` 工具（以及默认启用的 `Explore`、`Rubber Duck` 等内置子代理和自定义子代理）直接创建并调度子代理。可选：`/fleet` 命令可在对话中触发并行委派编排，但仍由主代理分析并通过 `task` 工具调度。所选入口为 Chat view，不涉及 Agents 窗口的定时自动化；`run_dynamic_workflow` 默认被排除。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/subagents",
+          "locator": "Subagents by harness（Copilot 页签）",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view Copilot harness",
+          "note": "用户可在提示中请求或由主代理自行决定委派，Copilot 使用原生 `task` 工具创建子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts#L40",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts (COPILOT_ENABLED_BUILTIN_TOOL_NAMES)",
+          "lines": "L40",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 默认工具白名单",
+          "note": "主代理默认可用 `task` 工具发起子代理创建与委派。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "用户在下拉框选定自定义代理是切换主会话代理而非直接创建子代理；未见不经主代理直接创建子代理的默认路径。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "子代理在独立上下文窗口运行（`independent_context`），启动时接收主代理传入的任务说明而不继承父对话历史（`start_context=task_brief`）；Agent Host 默认放行 `list_agents` 与 `write_agent` 且 `CopilotSubagentTracking.resume` 支持对已创建子代理续发消息（`messages`）；子代理在同一会话本地工作目录运行，默认不按子代理隔离目录（`shared_files`）。可选：`/fleet` 模式下文档提到用 SQL todos 作共享协调状态，但默认非 `/fleet` 路径是否以 `sql` 作跨代理共享状态因运行时闭源未确认。权限继承细节由闭源运行时决定，未完全核实。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/subagents",
+          "locator": "开头与 Subagents by harness（Copilot 页签）",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 子代理上下文",
+          "note": "文档说明子代理在自己的上下文中工作并向主代理返回聚焦结果，并指向 Copilot 原生代理文档说明其独立上下文行为。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts#L33-L40",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts (COPILOT_ENABLED_BUILTIN_TOOL_NAMES)",
+          "lines": "L33-L40",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 默认工具白名单",
+          "note": "默认放行 `write_agent`、`list_agents`（代理间消息与发现）以及 `view`/`create`/`edit`/`apply_patch` 等同一工作区文件工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotSubagentTracking.ts#L43-L83",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotSubagentTracking.ts (start / resume)",
+          "lines": "L43-L83",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 子代理启动与恢复跟踪",
+          "note": "`start` 记录 `taskPrompt` 作为子代理初始任务说明，`resume` 支持重新激活已有 `agentId` 继续工作。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
+          "locator": "Custom agents reference -> Agent communication / Repository custom instructions for subagents",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot 运行时 `task` / `write_agent` / `list_agents` 行为",
+          "note": "说明通过 `task` 派生的子代理在独立上下文窗口运行（默认不含仓库指令），并可通过 `write_agent` 向已运行的子代理或同级/子级代理发消息。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "因 Copilot 运行时闭源，`shared_files` 依据 Agent Host 单一会话工作目录与共享文件工具推断/确认；默认 `task` 路径下是否使用 `sql` 作 `shared_state` 在闭源运行时中不可见，未计入。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "主代理调用 `task` 工具默认同步等待子代理完成并收回结果（`synchronous_return`）；模型也可选用后台模式（`mode: 'background'`）并借助 `read_agent` 与系统通知异步等待（`async_wait`）。用户或销毁会话触发 `abort()` 时，Agent Host 标记子代理结束并调用 `session.abort()` 向运行时传播取消（`cancel_propagation`）。因 Copilot 运行时闭源，取消是否穿透多层后代子代理（`cancel_depth`）及各类取消方式的完整覆盖（`cancel_coverage`）无法从快照源码核实，故两个取消子维度留 `null`。可选：`/fleet` 模式下使用 SQL todos 协调状态。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/mapSessionEvents.ts#L1100-L1104",
+          "locator": "src/vs/platform/agentHost/node/copilot/mapSessionEvents.ts (tool.execution_complete)",
+          "lines": "L1100-L1104",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot 子代理前景与后台模式区分",
+          "note": "区分非后台模式（`info.parameters?.mode !== 'background'`）在工具完成时直接结束子代理回合与后台模式子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts#L1454-L1459",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts (hasActiveSubagents)",
+          "lines": "L1454-L1459",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "后台子代理生命周期",
+          "note": "注释与实现表明后台子代理可在主回合结束后继续运行并随后结算。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts#L40",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts",
+          "lines": "L40",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 默认工具白名单",
+          "note": "默认放行 `read_agent` 供查询后台子代理状态与结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts#L7428-L7454",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts (abort)",
+          "lines": "L7428-L7454",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "回合取消与会话中止",
+          "note": "`abort()` 在存在活跃子代理时完成其跟踪状态并调用 `this._wrapper.session.abort()` 中止运行时会话（注释注明被中止的子代理不一定再发结束事件）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "因 Copilot 运行时闭源，`cancel_depth`（是否传到孙代子代理）与 `cancel_coverage`（无单独子代理取消按钮，回合取消与会话释放均走 `abort()`，但运行时内部对后台/嵌套子代理的具体处理不可见）留 `null`。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "发行版开放四类边界：`internal_code`（Copilot 运行时内置工具与 Agent Host 服务端工具）；`plugin_api`（VS Code 扩展通过语言模型工具 API 注册工具并在 Tools 选项卡管理与从市场安装）；`external_protocol_service`（MCP 服务器配置与默认启用的内置 GitHub MCP 服务）；`embedder_declared`（VS Code Agent Host 作为前端/嵌入方将客户端与内置扩展工具以 `custom:*` 声明给 Copilot SDK 会话，且 `@github/copilot-sdk` 亦供外部嵌入方为会话声明工具）。其中 `embedder_declared` 需另用 SDK 或编写扩展，不进 `via_default_entry`。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/tools",
+          "locator": "开头；Manage tool availability for the Copilot harness；Add extension tools for the Copilot harness",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "VS Code Copilot harness 工具扩展面",
+          "note": "说明 Copilot harness 默认可用内置工具、MCP 服务器工具（`mcp:*`）以及由 VS Code 与扩展提供的客户端工具（`custom:*`），且可在 Tools 选项卡浏览安装扩展。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts#L28-L56",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts",
+          "lines": "L28-L56",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 默认 `availableTools`",
+          "note": "默认放行内置工具白名单、`custom:*`（宿主/扩展声明的客户端工具）与 `mcp:*`（MCP 服务工具）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/common/agentHostStarter.config.contribution.ts#L340-L346",
+          "locator": "src/vs/platform/agentHost/common/agentHostStarter.config.contribution.ts",
+          "lines": "L340-L346",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置 GitHub MCP 服务默认开关",
+          "note": "`chat.agentHost.githubMcpServer.enabled` 默认 `true`，使 `external_protocol_service` 默认已有内容在用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "Agent Plugins（`chat.plugins.enabled`）可打包 MCP 服务、技能、代理与钩子，不直接提供进程内工具注册 API；进程内工具注册来自 VS Code 扩展 API 与 SDK 嵌入声明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service",
+          "embedder_declared"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "Copilot harness 在所选入口自动装载项目与个人指令文件（`.github/copilot-instructions.md`、`AGENTS.md`、`.github/instructions/*.instructions.md` 等，记 `project_rules`）；按需装载技能目录（`.github/skills/`、`~/.copilot/skills/` 等，亦可在对话中以 `/` 按名调用，只记 `skill_directory`）；支持 `.github/agents/*.agent.md` 与 `~/.copilot/agents/` 自定义代理角色模板（`role_template`）；另通过默认启用的 Agent Plugins（`chat.plugins.enabled=true`）读取 `com.github.copilot/commands/` 下的斜杠命令提示模板（`prompt_template`），而旧版 `.prompt.md` 仅限已弃用的 Local harness。自定义代理文件头可声明 `hooks` 由框架在生命周期事件执行，故 `executable_items` 记 `role_template`。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
+          "locator": "Create the file directly；Apply instructions to specific files or tasks",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 项目规则与指令文件",
+          "note": "说明 Copilot harness 自动读取 `.github/copilot-instructions.md`、`AGENTS.md` 及 `.github/instructions/*.instructions.md`。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/agent-skills",
+          "locator": "开头；Where skills come from",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 技能目录",
+          "note": "说明 Agent Skills 为按需加载的技能目录，Copilot harness 默认启用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/custom-agents",
+          "locator": "Create a custom agent",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 自定义代理角色模板",
+          "note": "说明 Copilot harness 支持在 `.github/agents/` 等位置创建 `.agent.md` 角色模板并按名选用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference",
+          "locator": "Package structure；Client extensions",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot harness 插件斜杠命令",
+          "note": "说明 Agent Plugins 从 `com.github.copilot/commands/` 读取 Copilot 斜杠命令（`chat.plugins.enabled` 默认 `true`）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/hooks",
+          "locator": "Agent-scoped hooks",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "自定义代理内嵌钩子执行",
+          "note": "说明 `.agent.md` 的 `hooks` frontmatter 在 Copilot harness 中保留并由框架在代理激活时执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/prompt-files",
+          "locator": "开头 IMPORTANT 提示",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Local 与 Copilot harness 差异",
+          "note": "明确说明 `.prompt.md` 提示文件仅在 Local harness 运行，Copilot harness 应改用 Agent Skills。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "排除 `.prompt.md`（仅 Local harness）；`prompt_template` 仅因 Agent Plugins `com.github.copilot/commands/` 默认开放计入。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": [
+          "role_template"
+        ]
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "所选入口直接开放 `.github/hooks/*.json`、`~/.copilot/hooks/` 与插件钩子：`sessionStart`（`session_start`）、`userPromptSubmitted`（`input`，命令钩子输出忽略、仅观察，但 `@github/copilot-sdk` 的 `onUserPromptSubmitted`/`onUserPromptTransformed` 可改写故不进 `observe_only`）、`preToolUse`/`postToolUse`/`subagentStart`（`tool_before_after`）、`preCompact`（`context_compaction`，仅通知不可阻断）、`agentStop`/`subagentStop`/`sessionEnd`（`end`，`agentStop`/`subagentStop` 可阻断结束）。另在 `@github/copilot-sdk` 事件流中提供 `assistant.turn_start`/`assistant.turn_end` 标出每次模型调用起止（`model_call`，仅观察且不在 `via_default_entry`）。默认安装后无预置钩子处理器（`in_use_by_default=[]`）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/hooks",
+          "locator": "Events and payloads；Agent-scoped hooks",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "VS Code Copilot harness 命令钩子",
+          "note": "列出 Copilot harness 支持的 9 个钩子事件：`sessionStart`、`userPromptSubmitted`、`preToolUse`、`postToolUse`、`preCompact`、`subagentStart`、`subagentStop`、`agentStop`、`sessionEnd`，并注明命令钩子对 `userPromptSubmitted` 忽略输出。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agent-customization/migrate-customizations",
+          "locator": "Event mapping 表（PreCompact 行）",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot `preCompact` 钩子语义",
+          "note": "明确说明 `preCompact` 是通知事件，不能阻止上下文压缩。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/hooks/user-prompt-transformed",
+          "locator": "Input and output",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot SDK 编程式提示改写钩子",
+          "note": "说明 SDK 的 `onUserPromptTransformed`（以及 `onUserPromptSubmitted`）可返回改写后的提示内容。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/agent-loop",
+          "locator": "Counting LLM calls",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot SDK 类型化事件流",
+          "note": "说明每对 `assistant.turn_start` / `assistant.turn_end` 事件精确对应一次 LLM API 调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未见 `save` 阶段（会话保存或 Git 检查点落盘前后）的官方钩子或事件订阅接口；恢复文字增量块不计入 `model_call`。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "model_call",
+          "context_compaction"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library"
+      ],
+      "unknown_reason": null,
+      "value_note": "发行版随附并依赖官方 `@github/copilot-sdk`（及其多语言 SDK）：默认以 stdio 子进程方式拉起 Copilot 运行时（`cli_subprocess`）；同时提供实验性进程内原生库连接 `RuntimeConnection.forInProcess()`（无需子进程，直接在调用方进程运行核心循环），以及经 SDK 连接无公开线协议文档的后台服务端，二者记 `library`。上述接口均需另装官方 SDK 包（`needs_official_package`），所选 Chat view 入口不直接开放（`via_default_entry=[]`）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/setup/bundled-cli",
+          "locator": "How it works",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot SDK 默认子进程接入",
+          "note": "说明安装 SDK 后默认作为子进程启动 Copilot 运行时并通过 stdio 通信。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/setup/in-process-runtime",
+          "locator": "开头；How it works；SDK requirements",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot SDK 进程内运行时",
+          "note": "说明 `RuntimeConnection.forInProcess()` 将原生 Copilot 运行时加载到调用方进程中运行，不启动独立子进程。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/setup/backend-services",
+          "locator": "How it works",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot SDK 连接后台无头服务",
+          "note": "说明后端代码通过 SDK 的 `URIConnection` 连接无头服务，未提供脱离 SDK 的公开线协议文档。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/package.json#L113",
+          "locator": "package.json",
+          "lines": "L113",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "VS Code 对 `@github/copilot-sdk` 的依赖",
+          "note": "确认 VS Code 使用并随包携带 `@github/copilot-sdk` 1.0.30-preview.0。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "VS Code 扩展 API 的 `vscode.chat.createChatParticipant` 用于扩展自建参与者而非向 Copilot 代理循环提交任务，故不记 `host_extension_api`；`code agent host` 与独立 `copilot --acp` 分别属于 VS Code 内部/远程协议与 Copilot CLI 入口，不计入本发行版公开嵌入协议。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": [
+          "cli_subprocess",
+          "library"
+        ]
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule"
+      ],
+      "unknown_reason": null,
+      "value_note": "同一发行版支持三种新任务来源：用户在 Chat view / Agents 窗口直接发起（`user_interaction`，所选入口直接开放）；经 `@github/copilot-sdk` 程序化提交（`api`，不在 `via_default_entry`）；在 Agents 窗口使用默认开启的本地 Automations 创建按固定周期触发的本地定时任务（`schedule`，需切到 Agents 窗口，不在 `via_default_entry`）。云端 Automations 的仓库事件触发托管在 GitHub 云端，按总则 R5 不计入本地发行版。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/quickstart",
+          "locator": "Chat view 页签",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view 用户交互入口",
+          "note": "用户在 VS Code Chat view 输入框直接发起新任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/automations",
+          "locator": "Prerequisites；Create an automation（Local 页签）",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "VS Code 本地自动化定时触发",
+          "note": "文档说明 `chat.automations.enabled` 默认开启，可在 Agents 窗口创建按重复周期（recurring schedule）触发的本地自动化任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/setup/bundled-cli",
+          "locator": "Quick start",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Copilot SDK API 触发",
+          "note": "外部程序可通过 `@github/copilot-sdk` 创建会话并提交新任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未发现本地外部事件（webhook 或文件监听自动新开任务）触发机制；云端仓库事件触发属于 GitHub 云服务，不计入。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "默认桌面版 VS Code 由主进程以 Electron utility process 拉起 Agent Host，再经 stdio 启动 Copilot 运行时子进程；关闭单个编辑器窗口时只要 VS Code 应用仍在运行，活跃回合可在 Agent Host 中继续，但整体退出 VS Code 应用后主进程与 Agent Host 及运行时子进程随之结束（`continues_after_ui_exit=no`）。可选：通过 `code agent host` 可独立运行 Agent Host 服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/electron-main/electronAgentHostStarter.ts#L201-L233",
+          "locator": "src/vs/platform/agentHost/electron-main/electronAgentHostStarter.ts",
+          "lines": "L201-L233",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "VS Code 桌面端 Agent Host 进程归属",
+          "note": "Agent Host 由 VS Code Electron 主进程作为 `UtilityProcess` 启动并连接。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/concepts/agent-host",
+          "locator": "Session lifetime and client dependencies",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view 会话生命周期",
+          "note": "明确说明关闭单个项目窗口后回合可继续，但本机桌面 VS Code 管理的会话要求保持应用本身运行（区别于关闭窗口与退出应用）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按 F34 范围规则，应用整体退出（退出 VS Code）为“退出界面”，此时实用进程与运行时子进程随之停止。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "value_note": "任务运行中用户可继续提交消息，默认动作为转向当前回合（`chat.requestQueuing.defaultAction` 默认 `steer`），亦可加入等待队列（`queue`）；待处理消息（`queuedMessages` / `steeringMessage`）存放在 Agent Host 的内存状态管理器（`AgentHostStateManager`）与内存备忘中，进程崩溃或重启后队列执行状态丢失，不会自动恢复继续执行（`interactive_queue=in_memory`）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/chat/chat-overview",
+          "locator": "Send messages while a request is running",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Chat view 运行中排队与转向",
+          "note": "说明请求进行中发送按钮提供 Add to Queue、Steer with Message（默认）与 Stop and Send，多条待处理消息可重排。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/chatContributions/queueDrain/queueDrainContribution.ts#L55-L150",
+          "locator": "src/vs/platform/agentHost/node/chatContributions/queueDrain/queueDrainContribution.ts (QueueDrainContribution)",
+          "lines": "L55-L150",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Agent Host 内存队列与转向调度",
+          "note": "在内存状态管理器与 chat memento 中维护 `queuedMessages` 与 `steeringMessage`，回合结束或取消时调度或清理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 `agentHostStateManager.ts` 与 `COPILOT_ENABLE_INTERRUPTED_SESSION_RESTORE`，未发现对 `queuedMessages` 的持久化与重启自动续跑。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 Manual permissions 下工具执行（如非只读终端命令、工作区外读写、网页抓取、MCP 调用）会暂停等待用户批准，且默认放行的 `ask_user` 工具可暂停向用户提问（`blocking_approval`，`block_kind` 含 `permission` 与 `question`）。同时 `chat.notifyWindowOnConfirmation` 与 `chat.notifyWindowOnResponseReceived` 均默认设为 `windowNotFocused`，窗口失焦时发出系统通知与窗口角标（`message_notification`）。工作区已完成的编辑留在审阅区供 Keep/Undo 属产出而非待办；代理自用待办清单不计 `resumable_todo`；无固定字段结构化交接对象。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
+          "locator": "Permission levels 表；Automatically approve terminal commands",
+          "lines": "",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 Manual permissions 阻塞审批",
+          "note": "说明默认 Manual permissions 下风险命令、工作区外文件操作、MCP 与网页抓取需用户确认后继续。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts#L38",
+          "locator": "src/vs/platform/agentHost/node/copilot/copilotBuiltinToolAllowlist.ts",
+          "lines": "L38",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认非审批提问工具",
+          "note": "默认放行 `ask_user` 工具，允许代理暂停向用户提问。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts#L733-L743",
+          "locator": "src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts (NotifyWindowOnConfirmation)",
+          "lines": "L733-L743",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "确认与提问系统通知默认设置",
+          "note": "`chat.notifyWindowOnConfirmation` 默认 `windowNotFocused`，窗口未聚焦时发送 OS 通知提示与窗口角标。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts#L1148-L1158",
+          "locator": "src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts (NotifyWindowOnResponseReceived)",
+          "lines": "L1148-L1158",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "回复完成系统通知默认设置",
+          "note": "`chat.notifyWindowOnResponseReceived` 默认 `windowNotFocused`，窗口未聚焦时发送 OS 通知提示与窗口角标。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未发现持久的 `resumable_todo` 或固定字段的 `structured_handoff`。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

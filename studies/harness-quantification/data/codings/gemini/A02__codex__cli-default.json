@@ -1,0 +1,1558 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A02__codex__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "CLI 交互式 TUI 的每轮任务通过 RegularTask 调 run_turn，在循环内发起模型采样并执行工具调用、把结果写回历史再继续采样，直到模型不再请求工具且无待处理输入或被用户中断。/goal、/plan、/review、codex exec 等路径内部仍为模型循环；/side（/btw）为单次附带提问不进任务路径；! 壳命令不经模型。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/turn.rs",
+          "locator": "codex-rs/core/src/session/turn.rs › run_turn",
+          "lines": "L490-L650",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认入口主循环",
+          "note": "主循环不断采样模型响应并执行工具、将结果交回模型，直到 needs_follow_up 为假。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tasks/regular.rs",
+          "locator": "codex-rs/core/src/tasks/regular.rs › RegularTask::run",
+          "lines": "L115-L145",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认入口任务调度",
+          "note": "常规任务循环调用 run_turn 并在无待处理输入时结束任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 codex-rs/cli/src/main.rs 的 Subcommand 枚举（L144-L255：exec、review、resume、fork、cloud、app-server、agents、mcp、plugin、sandbox 等）与 codex-rs/tui/src/slash_command.rs 的 SlashCommand 枚举（L13-L85：/plan、/goal、/review、/side、/btw、/compact、/worktree、/daybreak 等）及 docs-llms-full.txt 命令总览。所有包含模型调用的本地 CLI 路径均为 model_loop（/goal 仅在回合间自动续发、内部仍为 model_loop；/side 与 /btw 为单次附带提问；codex cloud 为云端任务形态），无 user_stepwise、explicit_workflow 或 event_scheduling 备选控制方式，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known_absent",
+      "value": "none",
+      "unknown_reason": null,
+      "value_note": "默认路径下不注册计划工具（tools.update_plan.enabled 默认为 false），默认型号 gpt-6.1-sol 的基础指令也未要求先写出计划再动手。可选：用户可通过 /plan 斜杠命令或快捷键切换到 Plan 协作模式（默认禁用该模式外的显式切换，需用户主动触发）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/spec_plan.rs",
+          "locator": "codex-rs/core/src/tools/spec_plan.rs › add_core_utility_tools",
+          "lines": "L1295-L1304",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具注册",
+          "note": "仅当 turn_context.config.update_plan_enabled 为 true 时才注册 PlanHandler（update_plan）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/config/mod.rs",
+          "locator": "codex-rs/core/src/config/mod.rs › resolve_update_plan_enabled",
+          "lines": "L2826-L2832",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认配置",
+          "note": "未显式配置 tools.update_plan.enabled = true 时返回 false。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/models-manager/models.json",
+          "locator": "codex-rs/models-manager/models.json › gpt-6.1-sol",
+          "lines": "L250-L280",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认型号系统提示",
+          "note": "gpt-6.1-sol 的 instructions_template 要求直接推进任务（明确写不要停在 proposing a plan），未要求先产出独立计划。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对默认系统提示（models.json 与 collaboration-mode-templates/templates/default.md）、默认工具注册（spec_plan.rs）与斜杠命令表（/plan 需用户主动输入）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "模型不再请求工具且无待处理输入时结束本轮（若模型通过默认工具 create_goal 创建了目标，则在 update_goal 标为完成后停止自动续发，仍属 model_end_signal）；用户可通过 Esc/Ctrl+C 发送 Op::Interrupt 取消 CancellationToken 中止当前回合。默认未配置 Stop 钩子、无子代理结构校验，也无除单次输出外会硬停的预算上限（见 F12）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/turn.rs",
+          "locator": "codex-rs/core/src/session/turn.rs › run_turn",
+          "lines": "L750-L855",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认主循环结束判定",
+          "note": "needs_follow_up 为假且无阻塞 Stop 钩子时 break 结束本轮。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/handlers.rs",
+          "locator": "codex-rs/core/src/session/handlers.rs › Op::Interrupt",
+          "lines": "L514-L517",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "用户中断",
+          "note": "收到 Op::Interrupt 时调用 interrupt(&sess) 取消当前回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/ext/goal/src/extension.rs",
+          "locator": "codex-rs/ext/goal/src/extension.rs › on_thread_idle",
+          "lines": "L181-L207",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "goals 默认扩展",
+          "note": "线程空闲时若目标仍为 Active 则续发，模型标为 complete 后不再续发。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "run_turn_stop_hooks 默认无内置钩子；F12 无默认硬性用量上限，故不记 budget。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "流/网络/限流等可重试错误由 handle_response_stream_error 按退避自动重发并在耗尽后尝试 WebSocket 回退 HTTPS；工具解析失败、执行报错与审批/策略拒绝通过 FunctionCallError::RespondToModel 回传模型自修；默认 on-request 审批模式下网络策略拦截时 ToolOrchestrator 会暂停并请求用户批准，批准后重试该调用（allow_on_request_network_prompt）。此外 ContextWindowExceeded 在开启自动压缩时会触发压缩后继续，UsageLimitReached/认证失效则报错结束当前回合（若处于 goal 续跑则把目标标为 UsageLimited 等恢复）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/responses_retry.rs",
+          "locator": "codex-rs/core/src/responses_retry.rs › handle_response_stream_error",
+          "lines": "L58-L170",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型流请求重试",
+          "note": "对可重试错误按退避重试并在重试耗尽时切换 HTTPS 回退。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/router.rs",
+          "locator": "codex-rs/core/src/tools/router.rs › ToolRouter::build_tool_call",
+          "lines": "L305-L330",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具调用参数错误回传",
+          "note": "参数解析或工具校验失败返回 FunctionCallError::RespondToModel 交回模型改正。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/orchestrator.rs",
+          "locator": "codex-rs/core/src/tools/orchestrator.rs › ToolOrchestrator::run",
+          "lines": "L440-L515",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 on-request 模式下网络拦截升级人工",
+          "note": "OnRequest 下网络策略拒绝时通过 allow_on_request_network_prompt 向用户发起审批并在批准后重试。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "未发现框架在执行前静默修改畸形工具参数或映射未声明工具名后再执行的通用路径，故不记 framework_input_repair。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "默认情况下 features.daemon_auto_start 为 true（Stable），CLI TUI 启动时自动拉起或复用脱离终端的共享后台 app-server 守护进程，经本地 Unix 域套接字通信，退出 TUI 后守护进程继续存活。可选：传 --no-daemon 等参数时退回进程内嵌入（in_process）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs",
+          "locator": "codex-rs/features/src/lib.rs › Feature::DaemonAutoStart",
+          "lines": "L1099-L1104",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认特性开关",
+          "note": "daemon_auto_start 为 Stage::Stable 且 default_enabled: true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/startup_orchestration.rs",
+          "locator": "codex-rs/tui/src/startup_orchestration.rs › AppServerTarget::LocalDaemon",
+          "lines": "L753-L772",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "TUI 启动连接目标",
+          "note": "默认连接或自动拉起 LocalDaemon（app-server 后台守护进程）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 daemon_auto_start 默认开启及 TUI 连接 LocalDaemon 的实现。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "apply_patch、view_image、goal 工具、code_mode V8 运行时以及向云端后端发起请求的 web.run/imagegen 均在执行核心（app-server-daemon）主进程内运行；exec_command/write_stdin（unified_exec）在 macOS Seatbelt 沙箱下另起子进程执行 shell 命令。codex_apps（HostedApps）连接 ChatGPT 托管云端服务，不混入本地基线。可选：用户自行在 config.toml 添加本地 stdio MCP 服务时该服务按子进程运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/runtimes/apply_patch.rs",
+          "locator": "codex-rs/core/src/tools/runtimes/apply_patch.rs › ApplyPatchRuntime",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件补丁工具执行位置",
+          "note": "ApplyPatchRuntime 在执行核心进程内复用 TurnEnvironment 文件系统执行补丁。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/runtimes/unified_exec.rs",
+          "locator": "codex-rs/core/src/tools/runtimes/unified_exec.rs › UnifiedExecRuntime",
+          "lines": "L605-L645",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "命令执行工具位置",
+          "note": "unified_exec 在沙箱封装下另起本地命令子进程运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "主进程工具与命令子进程均有直接源码依据。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "执行核心（codex-core / app-server-daemon）持有内存会话状态并将历史与运行状态持久化到 CODEX_HOME 下的 rollout JSONL 文件与本地 SQLite 状态库；TUI 客户端仅展示并在恢复时从执行核心读回线程历史。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/rollout/src/rollout_file_name.rs",
+          "locator": "codex-rs/rollout/src/rollout_file_name.rs › RolloutFileName",
+          "lines": "L1-L55",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话持久化",
+          "note": "执行核心侧的 rollout 模块按 ThreadId/RolloutId 将会话历史写入 JSONL 文件并供恢复读取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/app_server_session.rs",
+          "locator": "codex-rs/tui/src/app_server_session.rs",
+          "lines": "L2390-L2396",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "TUI 读取会话历史",
+          "note": "TUI 通过 app-server 协议请求 Paginated 线程历史，而非由前端持有权威副本。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对 rollout 持久化归执行核心管理，TUI 通过 app-server 读取。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "每个会话分配独立的 ThreadId，各自写入独立的 rollout JSONL 文件并在共享后台 app-server-daemon 内按线程 ID 隔离；默认新会话共用当前工作目录（不默认新建工作树，也不为每会话起独立进程、覆盖文件系统或容器）。可选：用户可通过 /worktree 命令或 --worktree 参数手动在独立 Git 工作树中开启会话。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/rollout/src/rollout_file_name.rs",
+          "locator": "codex-rs/rollout/src/rollout_file_name.rs › RolloutFileName",
+          "lines": "L13-L25",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话标识与存储隔离",
+          "note": "每个会话以唯一 ThreadId 命名并分离各自的 rollout 历史文件。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "共享后台守护进程内可并发多个线程，仅按逻辑 ThreadId 隔离，/worktree 为可选斜杠命令。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "vendor_sdk",
+      "unknown_reason": null,
+      "value_note": "执行核心仅实现 OpenAI Responses 一种线协议（WireApi::Responses，请求发往 /v1/responses 或兼容端点）；其他提供方（如 Ollama、LM Studio、Bedrock 等）均复用同一 Responses 协议，仅切换端点地址、认证或外层封装。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/model-provider-info/src/lib.rs",
+          "locator": "codex-rs/model-provider-info/src/lib.rs › WireApi",
+          "lines": "L116-L128",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型接口协议",
+          "note": "WireApi 枚举仅包含 Responses 一种协议。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已确认 WireApi 枚举仅剩 Responses 单一协议。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "主循环经 Responses API 原生结构化工具字段（FunctionCall / CustomToolCall）收发工具调用；默认开放 MCP 协议转换（含默认接入的 codex_apps 及 config.toml 中用户可添加的 MCP 服务）；默认型号 gpt-6.1-sol 声明 tool_mode = code_mode_only，使普通工具通过 V8 code_mode（exec）脚本分派执行（多代理工具等除外，走直接原生调用）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/router.rs",
+          "locator": "codex-rs/core/src/tools/router.rs › ToolRouter::build_tool_call",
+          "lines": "L295-L335",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "从模型响应的 FunctionCall / CustomToolCall 结构化条目解析工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/ext/mcp/src/lib.rs",
+          "locator": "codex-rs/ext/mcp/src/lib.rs › HostedPluginRuntimeExtension",
+          "lines": "L30-L62",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "MCP 协议转换",
+          "note": "apps 默认开启时将 ChatGPT 应用以 codex_apps MCP 服务接入，且核心支持用户配置外部 MCP 服务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/models-manager/models.json",
+          "locator": "codex-rs/models-manager/models.json › gpt-6.1-sol",
+          "lines": "L193",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认型号脚本分派模式",
+          "note": "gpt-6.1-sol 声明 tool_mode 为 code_mode_only，由 CodeModeExecuteHandler 在 V8 沙箱内分派嵌套工具调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "三项均有直接源码依据；未使用纯文本解析工具调用。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链默认使用同一型号，内置角色（default、worker、explorer，其中 explorer.toml 为空）均继承父型号；但默认开启的多代理 V2 工具 spawn_agent 向主模型开放 model 与 reasoning_effort 参数，主模型可在任务中自行为子代理指定型号或推理强度（实际可用型号列表在 ChatGPT 登录后由服务端下发替换内置目录）。辅助调用中，会话标题自动生成固定优先使用 gpt-5.6-luna（per_role），图像生成工具 imagegen 固定使用 gpt-image-2（per_role）；上下文压缩使用当前会话型号，动作审核分类（guardian）与记忆提取默认未启用，web.run 调托管搜索后端、view_image 随主请求发送。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs",
+          "locator": "codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs › SpawnAgentArgs",
+          "lines": "L124-L210",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主执行链子代理型号自选",
+          "note": "spawn_agent 接受模型传入的 model 与 reasoning_effort 参数并传给 thread_spawn::spawn。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/app/thread_title.rs",
+          "locator": "codex-rs/tui/src/app/thread_title.rs › generate_thread_title",
+          "lines": "L32-L95",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "辅助调用：标题生成",
+          "note": "ChatGPT 账号下若目录含 THREAD_TITLE_MODEL（gpt-5.6-luna）则固定用该型号生成会话标题。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/ext/image-generation/src/tool.rs",
+          "locator": "codex-rs/ext/image-generation/src/tool.rs › IMAGE_MODEL",
+          "lines": "L65",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "辅助调用：图像生成",
+          "note": "默认注册的 imagegen 工具固定使用 IMAGE_MODEL（gpt-image-2）。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "ChatGPT 登录后服务端目录会整份替换内置 models.json，实际可见型号列表取决于服务端（按 R2 取 medium）。auxiliary_models 清单逐项判断：标题生成=per_role（gpt-5.6-luna）；上下文压缩=使用当前主型号（compact_remote_v2.rs L309，memories 默认关）；动作审核分类=无（approvals_reviewer 默认 user）；联网搜索与网页抓取=无客户端模型分配（调托管搜索服务）；媒体理解=无（view_image 直接附于主请求）；生成类工具=per_role（imagegen 固定 gpt-image-2）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "hard_stop": null,
+        "soft_notice": null,
+        "mode_unknown": null
+      },
+      "unknown_reason": null,
+      "value_note": "默认配置下 Harness 自身不设默认生效的任务用量上限或阈值提醒：主模型请求未设默认 max_output_tokens（仅辅助搜索端点 search.rs 设 2500），且 ResponseIncomplete 直接报错结束回合、无自动续写或重试；默认型号 gpt-6.1-sol 的 token_budget.enabled 与 supports_experimental_context 均为 false；rollout_budget 与 max_goal_token_budget 默认均为 None；未设默认调用次数/轮数、任务总时长或金额上限（time_reminder 仅定时提示当前时间，非时长上限；账户订阅限额属于服务商侧限制）。可选：用户可在配置中显式设置 token_budget、max_goal_token_budget 等。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/models-manager/models.json",
+          "locator": "codex-rs/models-manager/models.json › gpt-6.1-sol",
+          "lines": "L325-L337",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认型号 token_budget 配置",
+          "note": "gpt-6.1-sol 的 token_budget.enabled 与 supports_experimental_context 均为 false。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/agent/control.rs",
+          "locator": "codex-rs/core/src/agent/control.rs › LocalAgentControl::new",
+          "lines": "L105-L115",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理共享 rollout_budget",
+          "note": "默认构造时 rollout_budget 为 None。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/protocol/src/error.rs",
+          "locator": "codex-rs/protocol/src/error.rs › retry_delay",
+          "lines": "L438-L456",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "输出截断处理",
+          "note": "ResponseIncomplete 返回 None（不自动重试或续写），直接结束本轮。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对完整配置模式（config_toml.rs）、默认型号配置（models.json）及主循环/流错误处理（turn.rs、error.rs），确认无默认生效的五维用量上限或阈值提醒。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主循环每轮从内存中的 ContextManager 克隆当前 items 列表，经 for_prompt 做调用/输出配对与不支持媒体剥离、不可用图片占位后直接构造成 Prompt；压缩时以 replace_compacted_history 原地替换列表。ResponseItem::Compaction 与 ConfigurationUpdate 等控制条目由客户端原样追加和透传给服务端解释（因此 confidence 记 medium）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/turn.rs#L1839-L1859",
+          "locator": "codex-rs/core/src/session/turn.rs › run_sampling_request",
+          "lines": "L1839-L1859",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环请求构造",
+          "note": "每轮从 session 克隆 ContextManager 历史并调用 for_prompt 归一化后构造 Prompt。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/context_manager/history.rs#L631-L658",
+          "locator": "codex-rs/core/src/context_manager/history.rs › ContextManager::for_prompt",
+          "lines": "L631-L658",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环请求构造",
+          "note": "for_prompt 对内存列表执行 normalize_history 与不可用图片占位替换，不从磁盘重建也不按控制条目删段。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/protocol/src/models.rs#L1305-L1318",
+          "locator": "codex-rs/protocol/src/models.rs › ResponseItem",
+          "lines": "L1305-L1318",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "控制条目",
+          "note": "ResponseItem::Compaction 与 ConfigurationUpdate 作为输入控制条目由服务端解释。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "工具输出进入上下文前按模型 truncation_policy 截断（默认型号 gpt-6.1-sol 为 tokens 10000），code_mode 执行结果同样截断。上下文达到上限时触发 run_auto_compact：OpenAI/ChatGPT 后端走远端压缩（RemoteCompactionSupport::V2，生成客户端不可读的加密 ResponseItem::Compaction 产物），不支持远端压缩的提供方回退到本地模型摘要。未见按大小整块替换工具结果或按相关性分段挑选历史。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/context.rs#L251-L257",
+          "locator": "codex-rs/core/src/tools/context.rs › ToolOutput::into_function_call_output_payload",
+          "lines": "L251-L257",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具输出截断",
+          "note": "工具输出按 truncation_policy 调用 truncate_function_output_payload 截断。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/models-manager/models.json#L188-L191",
+          "locator": "codex-rs/models-manager/models.json › gpt-6.1-sol",
+          "lines": "L188-L191",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认型号截断上限",
+          "note": "默认型号 gpt-6.1-sol 声明 truncation_policy 为 tokens 10000。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/turn.rs#L1592-L1696",
+          "locator": "codex-rs/core/src/session/turn.rs › run_auto_compact",
+          "lines": "L1592-L1696",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "自动压缩",
+          "note": "达到上限时默认触发远端压缩（RemoteCompactionSupport::V2）或本地摘要压缩（run_inline_auto_compact_task）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可通过 TUI 粘贴/附带本地图片或 --image 参数（UserInput::LocalImage）由框架读入并送入上下文；TUI 中输入 @ 可搜索工作区文件并将路径插入提示（仅插路径，由模型再用命令工具读取）。默认未注册框架自带的关键词、语义检索或结构索引工具，代码检索由模型通过通用命令行工具 exec_command 自行执行；联网搜索 web.run 与按需读取的 system skills 不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/keymap.rs#L2573-L2574",
+          "locator": "codex-rs/tui/src/keymap.rs › paste_image",
+          "lines": "L2573-L2574",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "TUI 图片附件",
+          "note": "TUI 支持 Ctrl+V 粘贴图片为 UserInput::LocalImage 附入请求。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "Codex CLI › Interactive shortcuts / image attachments（docs-llms-full.txt L9816, L10104）",
+          "lines": "docs-llms-full.txt L9816-L10104",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 文件引用与图片附件",
+          "note": "支持 --image 附带图片；@ 用于搜索工作区文件并将路径加入提示。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/spec_plan.rs#L1244-L1454",
+          "locator": "codex-rs/core/src/tools/spec_plan.rs › add_shell_tools / add_core_utility_tools",
+          "lines": "L1244-L1454",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认注册工具清单",
+          "note": "默认仅注册 exec_command/write_stdin、apply_patch、view_image 等，无内置 keyword、semantic_retrieval 或 structural_index 工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "每次新会话启动时自动从 ~/.codex/ 及项目根至当前目录逐层加载 AGENTS.override.md / AGENTS.md 注入上下文。可选：memories 特性（Feature::MemoryTool）在默认配置下关闭（default_enabled: false），开启后才提供跨会话记忆生成与检索。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/context/world_state/agents_md.rs#L15-L80",
+          "locator": "codex-rs/core/src/context/world_state/agents_md.rs › AgentsMdState",
+          "lines": "L15-L80",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "新会话说明文件加载",
+          "note": "新会话自动加载 AGENTS.md 说明文件并随工作区状态注入上下文。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "Custom instructions with AGENTS.md（docs-llms-full.txt L563-L575）",
+          "lines": "docs-llms-full.txt L563-L575",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "全局与项目 AGENTS.md",
+          "note": "Codex 在每次工作前自动读取全局 ~/.codex/AGENTS.md 与项目目录树中的 AGENTS.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L1398-L1403",
+          "locator": "codex-rs/features/src/lib.rs › Feature::MemoryTool",
+          "lines": "L1398-L1403",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "记忆特性默认开关",
+          "note": "Feature::MemoryTool（memories）Stage::Stable 但 default_enabled: false。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认非临时 TUI 会话将运行过程以 JSONL RolloutLine 持久化，包含 SessionMeta、ResponseItem、Compacted（含 replacement_history 压缩边界）、TurnContext、EventMsg（Paginated 模式下保留全部 ItemCompleted）等控制与消息条目。工作区回退快照（GhostCommit/undo）已标记为 Stage::Removed 且默认关闭，故无 state_snapshot。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/history/src/lib.rs#L215-L237",
+          "locator": "codex-rs/history/src/lib.rs › RolloutItem",
+          "lines": "L215-L237",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "持久化记录条目类型",
+          "note": "RolloutItem 包含 SessionMeta、ResponseItem、Compacted、TurnContext、EventMsg 等多种控制与事件条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/rollout/src/policy.rs#L253-L285",
+          "locator": "codex-rs/rollout/src/policy.rs › persisted_item_completed_event",
+          "lines": "L253-L285",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Paginated 持久化策略",
+          "note": "CLI TUI 默认使用 Paginated 模式，ItemCompleted 事件完整落盘。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L1130-L1135",
+          "locator": "codex-rs/features/src/lib.rs › Feature::GhostCommit",
+          "lines": "L1130-L1135",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作区快照状态",
+          "note": "Feature::GhostCommit（undo）为 Stage::Removed 且 default_enabled: false。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "通过 codex resume 或 /resume 从 rollout 事件日志重建上下文（reconstruct_history_from_rollout），对中断未完成的工具调用由 normalize_history 补入合成的 aborted 输出并等待下一轮用户输入或由模型重新决定（若会话有活跃的 goal 持续目标，恢复后自动续办新回合）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/rollout_reconstruction.rs#L188-L237",
+          "locator": "codex-rs/core/src/session/rollout_reconstruction.rs › reconstruct_history_from_rollout",
+          "lines": "L188-L237",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话恢复重建",
+          "note": "从最新有效 Compacted 检查点及后续 rollout 条目回放重建对话历史。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/context_manager/normalize.rs#L51-L68",
+          "locator": "codex-rs/core/src/context_manager/normalize.rs › ensure_call_outputs_present",
+          "lines": "L51-L68",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "未完成调用处理",
+          "note": "缺少输出的未完成工具调用在构造上下文时补入 aborted 合成输出，不接续原进程调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复时从 rollout 重建消息历史（conversation）与已完成工具调用结果（tool_results）；默认开启的 goals 特性在恢复后通过 restore_after_resume 恢复持续目标并在空闲时续办（task_plan；注：update_plan 默认关闭）；多代理 V2 下父会话可通过 send_message/followup_task 按原目标重新唤醒或恢复已落盘的子代理并保留其上下文（subagent_links）。不自动还原工作区文件；外部副作用不在恢复范围内。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/mod.rs#L1876-L1928",
+          "locator": "codex-rs/core/src/session/mod.rs › apply_rollout_reconstruction",
+          "lines": "L1876-L1928",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "对话与工具结果恢复",
+          "note": "恢复时安装从 rollout 重建的 ResponseItem 历史（含对话消息与工具调用结果）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/ext/goal/src/extension.rs#L165-L202",
+          "locator": "codex-rs/ext/goal/src/extension.rs › on_thread_resume / on_thread_idle",
+          "lines": "L165-L202",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "持续目标恢复",
+          "note": "默认开启的 goals 扩展在会话恢复时调用 restore_after_resume 并续办活跃目标。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs#L57-L82",
+          "locator": "codex-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs › handle_message_string_tool",
+          "lines": "L57-L82",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理关联恢复",
+          "note": "恢复后父会话用 send_message/followup_task 按原目标发消息时通过 resume_config 从 rollout 恢复原子代理上下文。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "支持会话分叉（codex fork、/fork 或 TUI 空输入框连按两次 Escape 编辑旧消息并从该点分叉出新会话），原会话保留在会话列表中可继续打开。GhostCommit/undo 工作区快照功能已移除且默认关闭；无外部副作用补偿操作，也无跨重启的工具调用幂等去重键。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/thread_manager.rs#L1702-L1715",
+          "locator": "codex-rs/core/src/thread_manager.rs › fork_thread_from_history",
+          "lines": "L1702-L1715",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话分支",
+          "note": "从指定历史点分叉出新线程并保留原会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "Codex CLI › Interactive shortcuts（docs-llms-full.txt L10111）",
+          "lines": "docs-llms-full.txt L10111",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "TUI 分叉快捷键",
+          "note": "空输入框连按两次 Escape 可编辑上一条用户消息并从该点分叉会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L1130-L1135",
+          "locator": "codex-rs/features/src/lib.rs › Feature::GhostCommit",
+          "lines": "L1130-L1135",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工作区快照已移除",
+          "note": "undo/GhostCommit 特性已移除（Stage::Removed，default_enabled: false）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "可配置规则覆盖：tool_category（approval_policy、sandbox_mode、tools.* 开关及 MCP/App 工具策略）、command_rule（~/.codex/rules/*.rules 的 Starlark prefix_rule）、file_path（sandbox_workspace_write.writable_roots 与 [permissions.<profile>.filesystem] read/write 路径规则）、network_target（sandbox_workspace_write.network_access 进程级开关及 [permissions.<profile>.network] allowed_domains/denied_domains）。在默认已信任项目的 workspace-write + on-request 下，工作区内改文件与沙箱内运行命令直接放行；写工作区外或命令联网在沙箱受限后可经 on-request 向用户申请审批放行（其他环境：未标记信任的目录默认为 read-only）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/config/permissions.rs#L72-L121",
+          "locator": "codex-rs/core/src/config/permissions.rs › default_builtin_permission_profile_name / builtin_permission_profile",
+          "lines": "L72-L121",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限档与网络开关",
+          "note": "已信任项目默认 workspace-write（工作区可写、默认断网）；file_path 与 network_target 规则通过 PermissionsToml 表达。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/runtimes/apply_patch.rs#L120-L156",
+          "locator": "codex-rs/core/src/tools/runtimes/apply_patch.rs › ApplyPatchRuntime",
+          "lines": "L120-L156",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件修改默认效果与越界升级",
+          "note": "OnRequest 下工作区内补丁直接放行，工作区外或沙箱失败时向用户请求批准（escalate_on_failure=true）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/runtimes/unified_exec.rs#L151-L160",
+          "locator": "codex-rs/core/src/tools/runtimes/unified_exec.rs › UnifiedExecRuntime",
+          "lines": "L151-L160",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "命令执行默认效果与升级",
+          "note": "沙箱内命令直接放行；因沙箱拦截（写工作区外或联网）失败时 escalate_on_failure=true 触发用户审批。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/exec_policy.rs#L456",
+          "locator": "codex-rs/core/src/exec_policy.rs",
+          "lines": "L456",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "命令规则",
+          "note": "execpolicy 支持按命令前缀规则配置 allow/prompt/forbidden。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认 approval_policy = on-request 且 approvals_reviewer = user：在单次工具调用（如越权 apply_patch、请求提权的 exec_command 或沙箱失败升级重试、MCP/App 工具调用）执行前于 TUI 暂停等待用户批准，一次批准放行该次调用（选“本会话允许”会追加会话级规则）。可选：配置 approvals_reviewer = guardian_subagent 可改由自动审核子代理审批；/plan 模式可呈现计划但不构成强制拦截门。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/approvals.rs#L464-L515",
+          "locator": "codex-rs/core/src/tools/approvals.rs › ReviewDecision",
+          "lines": "L464-L515",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "调用层审批",
+          "note": "工具执行前或升级重试时暂停等待 ReviewDecision，单次批准放行该调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/config/mod.rs#L3984-L3996",
+          "locator": "codex-rs/core/src/config/mod.rs › approvals_reviewer",
+          "lines": "L3984-L3996",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认批准者",
+          "note": "approvals_reviewer 未配置时默认为 User。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "os_isolation",
+        "runtime_sandbox"
+      ],
+      "facets": {
+        "prompt_only": "present"
+      },
+      "unknown_reason": null,
+      "value_note": "三层强制机制并存：application_check（execpolicy 规则、assess_patch_safety 路径检查、on-request 审批门）、os_isolation（macOS Seatbelt 与 Linux Landlock/seccomp/bwrap 限制工作区写与断网）、runtime_sandbox（默认型号 gpt-6.1-sol 的 tool_mode = code_mode_only，普通工具调用经受限 V8 JS 隔离运行时仅通过登记宿主函数交互，无直接文件/进程/网络能力；多代理工具为 DirectModelOnly）。prompt_only 记 present：不改设置即可切换的内置 /plan 模式在开发者提示（plan.md）中要求模型不执行修改操作，但代码层面（apply_patch、exec_command 等）未对 ModeKind::Plan 做拦截检查。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/safety.rs#L67-L87",
+          "locator": "codex-rs/core/src/safety.rs › assess_patch_safety",
+          "lines": "L67-L87",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "应用层路径与审批检查",
+          "note": "在应用层检查补丁路径权限并决定直接放行或请求用户批准。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/agent-approvals-security",
+          "locator": "Agent approvals & security（OS-level sandbox：Seatbelt on macOS / Landlock & seccomp on Linux）",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "操作系统级隔离",
+          "note": "macOS 使用 Seatbelt、Linux 使用 Landlock/seccomp 在操作系统层面限制子进程写范围与网络。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/models-manager/models.json#L193",
+          "locator": "codex-rs/models-manager/models.json › gpt-6.1-sol tool_mode",
+          "lines": "L193",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认代码模式 V8 运行时沙箱",
+          "note": "默认型号声明 tool_mode = code_mode_only，经 code-mode-runtime V8 isolate 宿主函数执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/collaboration-mode-templates/templates/plan.md#L1-L28",
+          "locator": "codex-rs/collaboration-mode-templates/templates/plan.md",
+          "lines": "L1-L28",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Plan 模式仅靠提示限制",
+          "note": "内置 /plan 模式在提示中禁止 mutating actions，但工具执行器不检查 ModeKind::Plan。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "核对清单：1) 默认模式（workspace-write + on-request）有 OS 沙箱与应用检查；2) 可切换内置模式（/plan）仅靠提示限制写操作，无代码拦截，故 prompt_only=present；3) 内置角色（default/worker/explorer）中 explorer.toml 为空、无额外只读声明；4) 权限配置项均有对应应用/沙箱检查。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "approval",
+        "result",
+        "identity"
+      ],
+      "unknown_reason": null,
+      "value_note": "无独立审计账本，以上均记录在默认非临时 TUI 会话的 Paginated 模式 rollout JSONL 文件中：intent（顺序记录中的用户请求及推理摘要）、actual_operation（按 call_id 关联的 FunctionCall/CustomToolCall 参数与 ItemCompleted）、approval（FileChangeItem 持久化 auto_approved 与 Declined 状态以区分人工批准、自动放行与拒绝；CommandExecution 记录 Declined 但不记 auto_approved，瞬时审批请求事件不落盘）、result（同 call_id 的 FunctionCallOutput 及 ItemCompleted 输出/退出码）、identity（SessionMeta 记录登录的 ChatGPT creator_user_id 与 creator_account_id）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/protocol/src/protocol.rs#L3418-L3424",
+          "locator": "codex-rs/protocol/src/protocol.rs › SessionMeta",
+          "lines": "L3418-L3424",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "登录账户身份关联",
+          "note": "SessionMeta 在 rollout 首行持久化 ChatGPT 登录的 creator_user_id 与 creator_account_id。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/app_server_session.rs#L2392",
+          "locator": "codex-rs/tui/src/app_server_session.rs",
+          "lines": "L2392",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Paginated 持久化模式",
+          "note": "CLI TUI 对非临时会话显式请求 Paginated 线程历史模式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/events.rs#L213-L258",
+          "locator": "codex-rs/core/src/tools/events.rs › emit_file_change_completed",
+          "lines": "L213-L258",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "审批决定持久化",
+          "note": "FileChange 完成事件在 Paginated 模式下落盘，含 auto_approved 与 Declined 状态。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "默认型号 gpt-6.1-sol 在内置目录中声明 multi_agent_version = v2，且 multi_agent 特性默认开启，主代理默认注册 V2 多代理协作工具（spawn_agent、send_message、followup_task、interrupt_agent、list_agents、wait_agent），由框架创建并跟踪子代理线程。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/models-manager/models.json#L177-L194",
+          "locator": "codex-rs/models-manager/models.json",
+          "lines": "L177-L194",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认型号与多代理版本",
+          "note": "内置目录中默认型号 gpt-6.1-sol 声明 multi_agent_version 为 v2。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L1592-L1603",
+          "locator": "codex-rs/features/src/lib.rs",
+          "lines": "L1592-L1603",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "多代理特性开关",
+          "note": "multi_agent 特性为 Stage::Stable 且 default_enabled: true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/handlers/multi_agents_v2.rs#L28-L33",
+          "locator": "codex-rs/core/src/tools/handlers/multi_agents_v2.rs",
+          "lines": "L28-L33",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "多代理工具处理器",
+          "note": "V2 多代理协作工具面包含 spawn_agent、send_message、followup_task、interrupt_agent、list_agents 与 wait_agent。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "ChatGPT 登录后服务端下发型号目录可替换内置目录（codex-rs/models-manager/src/manager.rs L771-L801），此处按配置记录钉住的 gpt-6.1-sol 与默认开启路径判。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认路径仅由主代理通过 spawn_agent 工具直接发起子代理创建；/agents 与 /subagents 仅用于查看或切换已有子代理，/review 在同一会话内执行，/side（/btw）为不交回结果的临时分叉，memories 特性默认关闭，approvals_reviewer 默认为 user（未启用 guardian 子代理）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs#L94-L152",
+          "locator": "codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs › handle_spawn_agent",
+          "lines": "L94-L152",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主代理委派工具",
+          "note": "主代理模型调用 spawn_agent 后由 thread_spawn::spawn 创建受控子代理线程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L1399-L1403",
+          "locator": "codex-rs/features/src/lib.rs › Feature::MemoryTool",
+          "lines": "L1399-L1403",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "框架内部记忆代理开关",
+          "note": "memories 特性 default_enabled: false，默认不启用后台记忆代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/slash_command.rs#L144-L148",
+          "locator": "codex-rs/tui/src/slash_command.rs › SlashCommand::description",
+          "lines": "L144-L148",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "TUI 斜杠命令",
+          "note": "/agents 打开控制中心，/subagents 切换当前会话已有子代理，/side、/btw 为临时分叉对话。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 user（TUI 命令不直接创建交回结果的子代理）、main_agent（spawn_agent）、workflow（无工作流引擎）、event_scheduling（CLI 无原生定时器或事件调度）、framework_internal（memories 默认关且 approvals_reviewer 默认为 user）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {}
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个子代理拥有独立线程上下文；父代理可用 send_message 或 followup_task 按目标向已派出的子代理继续发消息；子代理默认继承父回合的 cwd，在同一工作目录读写文件。默认不传 fork_turns 时取 \"all\"，复制父对话完整历史（parent_copy）；模型可传 fork_turns = \"none\" 改为仅带任务说明。子代理继承父回合的 approval_policy、approvals_reviewer、cwd 与权限档。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs#L214-L240",
+          "locator": "codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs › SpawnAgentArgs::fork_mode",
+          "lines": "L214-L240",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认委派上下文参数",
+          "note": "省略 fork_turns 时默认值为 \"all\"，映射为 SpawnAgentForkMode::FullHistory；传 \"none\" 时返回 None。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs#L42-L82",
+          "locator": "codex-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs › handle_message_string_tool",
+          "lines": "L42-L82",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理消息通道",
+          "note": "send_message 与 followup_task 经 agent_control.send 向已派出的子代理投递消息或触发续办回合。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/agent/child_config.rs#L180-L195",
+          "locator": "codex-rs/core/src/agent/child_config.rs › apply_spawn_agent_runtime_overrides",
+          "lines": "L180-L195",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理工作目录与权限继承",
+          "note": "子代理复制父回合的 approval_policy、approvals_reviewer、cwd 与权限档。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "parent_copy"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "spawn_agent 立即返回 task_name 后子代理在后台异步运行，父代理可继续操作或调用 wait_agent 等待邮箱/完成通知（notify_parent_of_terminal_turn）。打断父代理当前回合（Op::Interrupt）或取消 wait_agent 不会连带取消已派出的子代理，但归档或挂起关闭父会话（thread/archive、suspend_turn_and_shutdown）会连带关闭整棵后代代理树（whole_tree）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/handlers/multi_agents_v2/wait.rs#L68-L110",
+          "locator": "codex-rs/core/src/tools/handlers/multi_agents_v2/wait.rs › Handler::handle_call",
+          "lines": "L68-L110",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "异步等待子代理",
+          "note": "wait_agent 订阅邮箱活动或用户输入并按超时等待子代理结果。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/agent/control/completion.rs#L27-L120",
+          "locator": "codex-rs/core/src/agent/control/completion.rs › LocalAgentControl::notify_parent_of_terminal_turn",
+          "lines": "L27-L120",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "子代理完成通知",
+          "note": "子代理回合结束时框架向父代理投递 InterAgentCommunication 完成消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server/src/request_processors/thread_processor.rs#L1823-L1886",
+          "locator": "codex-rs/app-server/src/request_processors/thread_processor.rs › thread_archive_response",
+          "lines": "L1823-L1886",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "父会话归档级联关闭",
+          "note": "归档父线程时查询整棵派生子树并在逆序中逐个关闭后代线程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tasks/mod.rs#L573-L601",
+          "locator": "codex-rs/core/src/tasks/mod.rs › Session::abort_all_tasks",
+          "lines": "L573-L601",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "父回合中断处理",
+          "note": "中断父回合仅取消当前任务的 cancellation_token，不向已派出的 V2 子代理传播取消。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "取消方式逐项判定：用户打断当前回合（Op::Interrupt）不连带取消子代理；取消等待中的调用（wait_agent）不连带取消子代理；取消/关闭父运行（thread/archive 与 suspend_turn_and_shutdown）连带关闭整棵后代代理树，故 cancel_coverage 记 some_ways、cancel_depth 记 whole_tree。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "whole_tree",
+        "cancel_coverage": "some_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "内置工具在核心代码中注册（internal_code）；MCP 客户端可通过配置或 codex mcp add 接入外部协议服务，且默认开启的 apps 特性在 ChatGPT 登录后默认挂载 codex_apps MCP 服务（external_protocol_service，计入 in_use_by_default）；codex app-server 的 thread/start 支持实验性 dynamicTools 参数由嵌入方为会话声明工具（embedder_declared），而默认拉起的后台 daemon 开放 unix:// app-server 接口，故三项均经默认入口开放。Codex 插件仅打包技能、MCP 服务、应用与钩子，无进程内工具注册 API。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/tools/spec_plan.rs#L1244-L1275",
+          "locator": "codex-rs/core/src/tools/spec_plan.rs › add_shell_tools",
+          "lines": "L1244-L1275",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置工具注册",
+          "note": "核心代码默认注册 exec_command、write_stdin、apply_patch、view_image 等内置工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/ext/mcp/src/lib.rs#L30-L62",
+          "locator": "codex-rs/ext/mcp/src/lib.rs › HostedPluginRuntimeExtension",
+          "lines": "L30-L62",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 MCP 服务接入",
+          "note": "apps 特性默认开启且 ChatGPT 登录时将 ChatGPT 应用作为 codex_apps MCP 服务注册给模型。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "# Codex App Server › dynamicTools；快照 docs-llms-full.txt",
+          "lines": "docs-llms-full.txt L4447-L4448",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "嵌入方声明工具",
+          "note": "app-server 的 thread/start 支持 dynamicTools 参数（需客户端在 initialize 声明 capabilities.experimentalApi = true）为会话注入工具并回调 item/tool/call。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core-plugins/src/manifest.rs#L50-L73",
+          "locator": "codex-rs/core-plugins/src/manifest.rs › RawPluginManifest",
+          "lines": "L50-L73",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件清单结构",
+          "note": "插件清单仅包含 skills、mcp_servers、apps、hooks 等声明，不提供进程内工具注册 API。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "external_protocol_service"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "external_protocol_service",
+          "embedder_declared"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "启动时自动读取项目与用户目录的 AGENTS.md / AGENTS.override.md（project_rules）；发现 .agents/skills、~/.codex/skills 与内置 .system 技能目录，支持模型按需装载与用户调用（skill_directory）；支持通过 .codex/agents/*.toml、~/.codex/agents/*.toml 或 config.toml 的 [agents.<name>] 定义可复用子代理角色（role_template）。文档中仍提及已弃用的 ~/.codex/prompts/，但固定提交源码已不再加载该目录；TUI 的 /presets 仅按数字槽位保存快速输入，不按名调用（总则 R10 以实现为准）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "# Custom instructions with AGENTS.md；快照 docs-llms-full.txt",
+          "lines": "docs-llms-full.txt L563-L610",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "项目规则",
+          "note": "官方文档说明 Codex 启动时自动发现并加载全局与项目层级 AGENTS.md。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/skills/src/lib.rs#L58-L104",
+          "locator": "codex-rs/skills/src/lib.rs",
+          "lines": "L58-L104",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "技能目录",
+          "note": "系统与用户/项目技能目录加载机制，技能目录中的脚本由模型自行运行，不由框架自动执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/agent/role.rs#L344-L389",
+          "locator": "codex-rs/core/src/agent/role.rs",
+          "lines": "L344-L389",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "角色模板",
+          "note": "支持内置与用户自定义角色配置并分派给子代理。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 project_rules、skill_directory、role_template 的装载内容均为提示文字或角色配置，executable_items 判为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "hooks 特性默认开启（hooks.json 或 config.toml 的 [hooks]），开放 UserPromptSubmit（input）、PreModelRequest/PostModelRequest（model_call）、PreToolUse/PermissionRequest/PostToolUse/SubagentStart（tool_before_after）、PreCompact/PostCompact（context_compaction）、Stop/SubagentStop/SessionEnd/Interrupt（end）、SessionStart（session_start）；无会话落盘阶段钩子（save）。其中 PreModelRequest 与 PostModelRequest 的 stdout 仅作诊断日志、不能阻断或改写请求，故 model_call 记为 observe_only；其余阶段均存在可阻断或注入上下文的钩子。默认安装未预置钩子处理器，故 in_use_by_default 为 []。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L1465-L1468",
+          "locator": "codex-rs/features/src/lib.rs › Feature::CodexHooks",
+          "lines": "L1465-L1468",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "生命周期钩子开关",
+          "note": "hooks 特性为 Stage::Stable 且 default_enabled: true。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "# Hooks；快照 docs-llms-full.txt",
+          "lines": "docs-llms-full.txt L35117-L35126",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "钩子事件清单",
+          "note": "官方文档列出全部生命周期钩子事件名。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/hooks/src/events/model_request.rs#L133-L150",
+          "locator": "codex-rs/hooks/src/events/model_request.rs › parse_completed",
+          "lines": "L133-L150",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型请求钩子仅观察",
+          "note": "PreModelRequest 与 PostModelRequest 的 stdout 仅作诊断输出，不解析控制指令，为仅观察阶段。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/hooks/src/events/pre_tool_use.rs#L119-L149",
+          "locator": "codex-rs/hooks/src/events/pre_tool_use.rs",
+          "lines": "L119-L149",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具前钩子干预",
+          "note": "PreToolUse 支持 should_block 与 updated_input 改写工具输入。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "model_call"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "service_api"
+      ],
+      "unknown_reason": null,
+      "value_note": "发行版提供 codex exec（含 --json JSONL 输出）及 @openai/codex-sdk（内部拉起 codex exec --experimental-json 子进程）（cli_subprocess）；同时提供 codex app-server（JSON-RPC over stdio/WebSocket/Unix socket）及官方 Python SDK openai-codex（连接本地 app-server）（service_api）。codex 默认自动拉起 app-server --listen unix:// 守护进程，且官方文档写明 unix:// 为默认控制套接字、无需另配凭据，故 service_api 计入 via_default_entry；两款官方 SDK 仅包装子进程或 app-server 协议，且 app-server 有公开线协议文档，故不记 library；codex mcp-server 已移除，无公共协议服务端或宿主扩展接口。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "# Codex App Server › Protocol；快照 docs-llms-full.txt",
+          "lines": "docs-llms-full.txt L3913-L3925",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "app-server 协议与传输",
+          "note": "文档说明 codex app-server 使用 JSON-RPC 2.0，支持 stdio、WebSocket 与默认 unix:// 套接字。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "# Codex SDK；快照 docs-llms-full.txt",
+          "lines": "docs-llms-full.txt L11521-L11618",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "SDK 与 mcp-server 移除说明",
+          "note": "文档确认 codex mcp-server 已移除，TypeScript SDK (@openai/codex-sdk) 与 Python SDK (openai-codex) 为另装官方包。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/sdk/typescript/src/exec.ts#L95-L203",
+          "locator": "sdk/typescript/src/exec.ts › CodexExec::run",
+          "lines": "L95-L203",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "TypeScript SDK 传输边界",
+          "note": "TypeScript SDK 通过 child_process.spawn 拉起 codex exec --experimental-json 子进程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server-daemon/src/backend/pid.rs#L393-L406",
+          "locator": "codex-rs/app-server-daemon/src/backend/pid.rs › command_args",
+          "lines": "L393-L406",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认拉起的后台服务套接字",
+          "note": "默认自动拉起的守护进程以 app-server --listen unix:// 启动，不附带额外认证令牌。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "TypeScript SDK 与 Python SDK 需另装官方包，但 cli_subprocess 与 service_api 本身也可不装 SDK 直接通过 codex exec 与 codex app-server 使用，故 needs_official_package 记为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "service_api"
+        ],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api"
+      ],
+      "unknown_reason": null,
+      "value_note": "发行版支持交互界面直接发起任务（user_interaction）以及经 codex exec、codex app-server 与官方 SDK 提交任务（api）；因 F32 的 via_default_entry 含 service_api，api 亦计入 via_default_entry。文档中的 Scheduled tasks 仅限 ChatGPT 网页端或桌面应用（其他形态），Codex CLI 与本地发行版无原生定时器，亦无外部事件推送/监视订阅机制。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "# Codex CLI › Running `codex`；快照 docs-llms-full.txt",
+          "lines": "docs-llms-full.txt L9816-L9848",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 交互与编程入口",
+          "note": "默认启动交互式 TUI，并支持 codex app-server 等编程入口。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://developers.openai.com/codex/llms-full.txt",
+          "locator": "# Scheduled tasks › cli；快照 docs-llms-full.txt",
+          "lines": "docs-llms-full.txt L7007-L7013",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "定时任务范围",
+          "note": "官方文档明确 Codex CLI 不提供 Scheduled 管理界面，定时任务属网页端或桌面端能力。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "api"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "background_daemon",
+      "unknown_reason": null,
+      "value_note": "features.daemon_auto_start 为 Stable 且默认开启（true），codex 启动时自动拉起或复用脱离终端的 app-server --listen unix:// 后台守护进程；退出 TUI 时不发送 Op::Shutdown，仍在执行的任务继续在后台守护进程中运行（continues_after_ui_exit = yes）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L1099-L1104",
+          "locator": "codex-rs/features/src/lib.rs › Feature::DaemonAutoStart",
+          "lines": "L1099-L1104",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "后台守护进程默认开关",
+          "note": "daemon_auto_start 默认开启，自动启动本地共享后台守护进程。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/app/exit_summary.rs#L16-L59",
+          "locator": "codex-rs/tui/src/app/exit_summary.rs › App::exit_info",
+          "lines": "L16-L59",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "退出 TUI 后任务继续",
+          "note": "连接 LocalDaemon 时退出界面仅断开前端，后台任务继续运行并提示重连与停止方式。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "交互输入排队层（interactive_queue）为进程内内存队列（input_queue），挂起或崩溃后丢失；但 goals 特性默认开启且注册 create_goal/update_goal/get_goal，目标持久化于本地状态库，会话恢复时 on_thread_resume 调用 restore_after_resume 与 continue_if_idle，若目标仍为 Active 则无需用户再发消息即自动续办，故整体取最强持久保证 persistent。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/features/src/lib.rs#L2114-L2119",
+          "locator": "codex-rs/features/src/lib.rs › Feature::Goals",
+          "lines": "L2114-L2119",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "目标工具默认开关",
+          "note": "goals 特性为 Stage::Stable 且 default_enabled: true。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/ext/goal/src/extension.rs#L165-L202",
+          "locator": "codex-rs/ext/goal/src/extension.rs › on_thread_resume / on_thread_idle",
+          "lines": "L165-L202",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "恢复后自动续办目标",
+          "note": "会话恢复后还原目标并在空闲时调用 continue_if_idle 自动续办 Active 目标。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/session/turn_suspension.rs#L83-L85",
+          "locator": "codex-rs/core/src/session/turn_suspension.rs › suspend_turn_and_shutdown",
+          "lines": "L83-L85",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互输入内存队列语义",
+          "note": "注释与 clear_pending 确认待处理输入队列仅驻留进程内存。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 approval_policy = on-request，沙箱外或规则要求审批的调用会暂停等待用户批准（blocking_approval，block_kind 仅含 permission，因 request_user_input 默认关闭）；TUI 默认开启通知（Notifications::Enabled(true)，经 OSC 9 或 BEL 发送，依赖终端支持）；goals 特性在回合中退出或中断时会把目标置为 Paused 并持久保存，恢复会话时弹窗请用户决定是否继续（resumable_todo）。无面向人类的结构化交接对象。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/config/mod.rs#L3956-L3988",
+          "locator": "codex-rs/core/src/config/mod.rs",
+          "lines": "L3956-L3988",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认权限审批",
+          "note": "已信任项目默认审批策略为 OnRequest，审批人为 User。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/core/src/config/config_tests.rs#L562-L580",
+          "locator": "codex-rs/core/src/config/config_tests.rs › load_config_resolves_experimental_request_user_input_enabled",
+          "lines": "L562-L580",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "提问工具默认开关",
+          "note": "experimental_request_user_input_enabled 默认为 false。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/config/src/types.rs#L730-L745",
+          "locator": "codex-rs/config/src/types.rs › Notifications / NotificationMethod",
+          "lines": "L730-L745",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "终端通知默认开启",
+          "note": "tui.notifications 默认为 Enabled(true)，NotificationMethod 默认为 Auto（OSC 9 或 BEL）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/tui/src/app/startup.rs#L1160-L1166",
+          "locator": "codex-rs/tui/src/app/startup.rs",
+          "lines": "L1160-L1166",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "暂停目标恢复提示",
+          "note": "恢复会话时检查 Paused 目标并调用 maybe_prompt_resume_paused_goal_after_resume 请用户确认恢复。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission"
+        ]
+      }
+    }
+  }
+}

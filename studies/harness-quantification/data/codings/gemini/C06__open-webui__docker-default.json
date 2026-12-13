@@ -1,0 +1,1390 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "C06__open-webui__docker-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认启用原生（Native/Agentic）工具调用循环：process_chat_response 中 while tool_calls 持续执行工具并将结果交回模型，直到无工具调用、触发停止条件或达到最大迭代次数。可选：将模型设置中的工具调用模式改为 Legacy 后走单次前置工具调度（chat_completion_tools_handler）；也可另配 Pipelines 服务或外部工作流。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L5855-L6305",
+          "locator": "backend/open_webui/utils/middleware.py: process_chat_response",
+          "lines": "L5855-L6305",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认原生聊天循环",
+          "note": "while tool_calls 循环执行解析后的工具调用、追加 function_call_output 并再次调用 generate_chat_completion。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L2069-L2075",
+          "locator": "backend/open_webui/utils/middleware.py: use_builtin_tools",
+          "lines": "L2069-L2075",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "网页界面默认模式",
+          "note": "网页界面请求带 session_id 且未显式设为 legacy 时默认启用内置工具与原生循环。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.openwebui.com/features/chat-conversations",
+          "locator": "Chat Features / Essentials: Tool Calling (Native vs Legacy)",
+          "lines": "docs-llms-full.txt",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认模式",
+          "note": "文档说明 Native（智能体）模式为默认工具调用方式，Legacy 为可选项。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "secondary_modes 核对清单（SlashCommands.svelte L61-L95 与 backend/open_webui/__init__.py L11-L60）：斜杠命令包括 /side(/btw)（只答一次的附带提问，不算任务路径）、/temporary（临时聊天，仍为 model_loop）、/compact（手动压缩上下文）、/fork（分支对话）、/status、/comments、/model、/settings、/compare、/skills:create，均不改变任务控制方式；CLI 子命令仅 serve、dev、mfa，无其他任务执行模式。因此 secondary_modes 判为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "在已保存的网页聊天中默认注册内置任务列表工具 create_tasks 与 update_task，模型可自行创建和更新结构化任务清单并在聊天界面展示进度，但框架不强制按清单顺序执行也不拦截清单外动作。（注：临时/未保存聊天中不注册这两个工具。）",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tools.py#L905-L908",
+          "locator": "backend/open_webui/utils/tools.py: get_builtin_tools",
+          "lines": "L905-L908",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认已保存聊天",
+          "note": "默认启用 tasks 内置工具时，为已保存聊天注册 create_tasks 和 update_task。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/tools/builtin.py#L4146-L4243",
+          "locator": "backend/open_webui/tools/builtin.py: create_tasks, update_task",
+          "lines": "L4146-L4243",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "任务清单工具实现",
+          "note": "create_tasks 与 update_task 将带 id、content、status 的任务表存入 chat.tasks 并通过事件推送到前端展示，未对后续工具调用做顺序或门禁约束。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型不再返回工具调用时结束循环（model_end_signal）；达到默认工具调用迭代上限 CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS=1024 时设置 round_error 并以 final_answer_payload 禁用工具后结束（budget）；用户在界面点击停止按钮调用 stopResponse 与 /api/tasks/stop/{id} 中止任务（user_interrupt）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L5855-L5863",
+          "locator": "backend/open_webui/utils/middleware.py: process_chat_response",
+          "lines": "L5855-L5863",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具循环结束与迭代上限",
+          "note": "while tool_calls 在无工具调用时退出；达到 max_tool_call_iterations 时设置 round_error。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/env.py#L1085-L1100",
+          "locator": "backend/open_webui/env.py: CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS",
+          "lines": "L1085-L1100",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认迭代上限",
+          "note": "CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS 默认为 1024。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/src/lib/apis/index.ts#L320-L330",
+          "locator": "src/lib/apis/index.ts: stopTask",
+          "lines": "L320-L330",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "前端用户中断",
+          "note": "用户触发 stopResponse 时向 /api/tasks/stop/{id} 发送中止请求。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "model_self_repair",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "工具参数校验失败、未找到工具、JSON 残缺或执行异常均作为错误结果（function_call_output）回传模型由模型自修；连续两次完全相同的失败调用触发 tool_repetition_error 注入纠正提示并设 stop_reason 强制结束工具使用（model_self_repair）。执行前框架通过 parse_arguments（剥离代码围栏、ast.literal_eval、解包双重编码 JSON）、normalize_arguments（按 schema 将字符串数字/布尔/对象/数组转为对应类型）及 split_tool_calls（拆分拼接的多个 JSON 对象）修正畸形输入后照常执行（framework_input_repair）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tool_calling.py#L102-L228",
+          "locator": "backend/open_webui/utils/tool_calling.py: parse_arguments, normalize_arguments, split_tool_calls",
+          "lines": "L102-L228",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具参数预处理与修复",
+          "note": "执行前剥离代码块、解析 Python 字面量、解包双重 JSON 字符串、按 schema 强制类型转换并拆分拼接对象。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tool_calling.py#L285-L318",
+          "locator": "backend/open_webui/utils/tool_calling.py: tool_repetition_error, prepare_tool_call",
+          "lines": "L285-L318",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "重复失败检测与参数错误回传",
+          "note": "连续两次相同调用失败时返回纠正错误；参数解析失败时返回可操作错误提示交回模型重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L5886-L5923",
+          "locator": "backend/open_webui/utils/middleware.py: process_chat_response",
+          "lines": "L5886-L5923",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "错误回传与循环终止",
+          "note": "prepare_tool_call 或 tool_repetition_error 产生的错误写入 function_call_output 交回模型；重复失败或未完成调用设置 stop_reason。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "local_service_api",
+      "unknown_reason": null,
+      "value_note": "Docker 容器中常驻运行 FastAPI/Socket.IO 后端服务（端口 8080 映射到宿主机 localhost:3000），浏览器网页前端通过 HTTP API 与 WebSocket 接入该独立存活的本地服务。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/open-webui/docs/blob/36b7e50e4140f3cca1de0aeef4ae776af21169cb/docs/getting-started/quick-start/tab-docker/ManualDocker.md#L1-L13",
+          "locator": "Quick Start / Docker: docker run 命令",
+          "lines": "L1-L13",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Docker 部署架构",
+          "note": "容器以 -d --restart always 后台常驻运行后端服务并映射 3000:8080 供浏览器访问。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/src/lib/components/chat/Chat.svelte#L4610-L4625",
+          "locator": "src/lib/components/chat/Chat.svelte: generateOpenAIChatCompletion",
+          "lines": "L4610-L4625",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "前后端通信",
+          "note": "网页前端通过 HTTP 请求后端 API 发起聊天补全并接收事件推送。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "container"
+      ],
+      "unknown_reason": null,
+      "value_note": "执行核心与默认内置工具（记忆、笔记、知识库检索、任务、自动化、日历、create_tool 等）均在同一个 Docker 容器内的 Python 主进程中执行（main_process + container）。可选：在聊天中手动打开代码解释器（execute_code）时，默认 Pyodide 引擎会经 WebSocket 交由前端浏览器执行（frontend_host）；也可另配服务端 Jupyter 或 Open Terminal。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L3248-L3256",
+          "locator": "backend/open_webui/utils/middleware.py: execute_tool_call",
+          "lines": "L3248-L3256",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "内置工具执行位置",
+          "note": "非 direct 工具在后端主进程中直接 await function(**params) 执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/Dockerfile#L230-L230",
+          "locator": "Dockerfile",
+          "lines": "L230-L230",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Docker 容器运行时",
+          "note": "整个后端主进程与内置工具均运行在 Docker 容器中。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已检索 builtin.py 确认无 subprocess/Popen 调用；execute_code 默认随聊天关闭（Chat.svelte L1145-L1190），因此不计入默认工具执行位置。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "默认使用后端进程内嵌的 SQLite 数据库（/app/backend/data/webui.db）持久化保存所有聊天历史、输出项与任务状态，执行核心在运行中直接写入并在恢复会话时从该库读回；前端仅作展示与发起请求。可选：配置 DATABASE_URL 连接外部 PostgreSQL 服务时归外部状态服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/env.py#L261-L261",
+          "locator": "backend/open_webui/env.py: DATABASE_URL",
+          "lines": "L261-L261",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认状态存储",
+          "note": "DATABASE_URL 默认为 sqlite:///{DATA_DIR}/webui.db，由后端进程直接读写。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/models/chats.py#L183-L205",
+          "locator": "backend/open_webui/models/chats.py: Chat",
+          "lines": "L183-L205",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话模型定义",
+          "note": "Chat 表在后端数据库中保存完整对话 JSON、任务列表与当前消息 ID。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L4808-L4810",
+          "locator": "backend/open_webui/utils/middleware.py: Chats.upsert_message_to_chat_by_id_and_message_id",
+          "lines": "L4808-L4810",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话持久化",
+          "note": "后端在响应与工具循环过程中持续将消息写入数据库。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "不同会话仅通过各自的 chat_id（数据库中按主键 id 区分，临时聊天亦分配独立会话标识）在逻辑上隔开；所有会话共享同一个后端进程与容器环境，无每会话独立进程、工作目录、文件系统或容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/models/chats.py#L183-L190",
+          "locator": "backend/open_webui/models/chats.py: Chat",
+          "lines": "L183-L190",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话逻辑标识",
+          "note": "每个会话以唯一的 Chat.id（逻辑标识）在数据库表中区分。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/chat.py#L68-L78",
+          "locator": "backend/open_webui/utils/chat.py: register_temporary_chat_session",
+          "lines": "L68-L78",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "临时会话标识",
+          "note": "临时聊天同样按 chat_id 与 session_id 进行逻辑隔离。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "后端内部内置了多种模型接口协议转换实现，支持将统一的 OpenAI 格式请求转换为 Ollama 接口格式（convert_chat_completions_payload_to_ollama）、OpenAI Chat Completions/Responses API 格式以及 Anthropic Messages 接口格式（utils/anthropic.py）；本配置钉住的环境前提实际使用本机 Ollama 接口。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/payload.py#L386-L410",
+          "locator": "backend/open_webui/utils/payload.py: convert_chat_completions_payload_to_ollama",
+          "lines": "L386-L410",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Ollama 协议转换",
+          "note": "将内部 OpenAI 风格请求转换为 Ollama 接口格式。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/routers/openai.py#L42-L130",
+          "locator": "backend/open_webui/routers/openai.py: is_anthropic_url",
+          "lines": "L42-L130",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "OpenAI 与 Anthropic 协议适配",
+          "note": "openai 路由内置 Anthropic 端点检测与请求/响应转换（utils/anthropic.py），同时支持 OpenAI Chat Completions 与 Responses API。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "text_parsing"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认原生模式通过模型接口的结构化 tools/tool_calls/function_call 字段发送与接收调用（native_structured）；当回复未包含结构化调用且未截断时，默认循环会调用 recover_tool_calls 从纯文本中的 <tool_call> 或 <function=...> 标记块恢复工具调用（text_parsing）。解析失败的参数由 prepare_tool_call 返回错误信息交回模型。可选：添加 MCP 或 OpenAPI 外部工具服务并在对话中选中或设为模型默认工具后，经协议转换包装为原生函数调用；将模型设为 Legacy 模式时可走提示词文本 JSON 解析。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L2854-L2870",
+          "locator": "backend/open_webui/utils/middleware.py: builtin tools registration",
+          "lines": "L2854-L2870",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "将工具 spec 注入请求体的 tools 字段以原生结构化方式调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L5682-L5722",
+          "locator": "backend/open_webui/utils/middleware.py: recover_tool_calls fallback",
+          "lines": "L5682-L5722",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "文本解析回退",
+          "note": "默认循环在无结构化 tool_calls 时调用 recover_tool_calls 从纯文本标记块提取工具调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/src/lib/components/chat/Chat.svelte#L4586-L4637",
+          "locator": "src/lib/components/chat/Chat.svelte: selectedToolIds",
+          "lines": "L4586-L4637",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "外部工具服务触发条件",
+          "note": "添加 MCP/OpenAPI 服务后仍需用户在会话中选中（selectedToolIds）或设为模型默认才传入请求，故不计入默认取值。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链整个任务循环始终使用用户在界面选定的同一个模型（single_fixed）；默认开启的标题生成、标签生成、跟进问题生成等辅助调用通过 get_task_model_id 解析，因 TASK_MODEL 与 TASK_MODEL_EXTERNAL 默认为空，同样使用当前聊天模型（auxiliary_models=single_fixed）。可选：可在 Admin > Settings > Tasks 配置独立的任务模型或上下文压缩模型。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L6120-L6279",
+          "locator": "backend/open_webui/utils/middleware.py: process_chat_response",
+          "lines": "L6120-L6279",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "主执行链模型分配",
+          "note": "工具循环后续迭代复用同一 form_data['model']。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py#L2246-L2264",
+          "locator": "backend/open_webui/config.py: TASK_MODEL, ENABLE_CONTEXT_COMPACTION, ENABLE_TOOL_PERMISSIONS_AUTO",
+          "lines": "L2246-L2264",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "辅助模型默认配置",
+          "note": "TASK_MODEL 与 TASK_MODEL_EXTERNAL 默认为空；上下文压缩与自动审批分类器默认关闭。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/task.py#L17-L32",
+          "locator": "backend/open_webui/utils/task.py: get_task_model_id",
+          "lines": "L17-L32",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "辅助模型解析",
+          "note": "未配置 TASK_MODEL 时直接返回当前聊天的 default_model_id。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 核对清单：标题生成（ENABLE_TITLE_GENERATION 默认 True，用当前聊天模型）；上下文压缩或摘要（ENABLE_CONTEXT_COMPACTION 默认 False，无）；动作审核分类（ENABLE_TOOL_PERMISSIONS_AUTO 默认 False，无）；联网搜索与网页抓取（ENABLE_WEB_SEARCH 默认 False，无）；媒体理解（无独立辅助模型调用）；生成类工具（ENABLE_IMAGE_GENERATION 默认 False，无）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "call_count"
+      ],
+      "facets": {
+        "hard_stop": [
+          "call_count"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认在 env.py 设置 CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS=1024；到达上限后设置 round_error='Tool-call iteration limit reached.' 并以 final_answer_payload 禁用工具，生成最后一条答复后强制结束循环（call_count，hard_stop）。主循环不设默认 max_tokens（output_limit）、总 Token、时长或金额上限；可选：可在模型参数中设置 max_tokens/num_predict。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/env.py#L1085-L1100",
+          "locator": "backend/open_webui/env.py: CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS",
+          "lines": "L1085-L1100",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认调用次数上限",
+          "note": "默认最大工具调用迭代次数为 1024。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L5804-L5862",
+          "locator": "backend/open_webui/utils/middleware.py: process_chat_response",
+          "lines": "L5804-L5862",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "迭代次数上限检查",
+          "note": "tool_call_iterations >= max_tool_call_iterations 时设置 round_error 停止继续调用工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L6267-L6272",
+          "locator": "backend/open_webui/utils/middleware.py: final_answer_payload",
+          "lines": "L6267-L6272",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "达到上限后强制结束",
+          "note": "触发上限后将 tools 置空并设 tool_choice='none'，请求最终回答后退出循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "每次向主模型发请求时，process_chat_payload 调用 load_messages_from_db 从数据库读取当前分支消息链，经 process_messages_with_output 将助手消息的 output（含 function_call 与 function_call_output）按顺序展开为 OpenAI 格式消息并经 sanitize_tool_pairs 配对清洗后发送；工具循环内每轮把新增工具消息追加到 messages。ENABLE_CONTEXT_COMPACTION 默认 False，默认路径不产生也不解释控制条目（可选：开启上下文压缩后可通过 contextSummary 或 open_webui:context_compaction 定位压缩起点）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py",
+          "locator": "backend/open_webui/utils/middleware.py (load_messages_from_db, process_messages_with_output, process_chat_payload)",
+          "lines": "L1860-L2015",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认主循环请求构造",
+          "note": "load_messages_from_db 从数据库按消息链读回历史，process_messages_with_output 将 output 中的工具调用与结果顺序展开为消息数组，sanitize_tool_pairs 清洗未配对调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py",
+          "locator": "backend/open_webui/utils/middleware.py (chat_completion_tools_handler 内部循环)",
+          "lines": "L6132-L6199",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认工具循环消息追加",
+          "note": "工具执行后通过 convert_output_to_messages 转为 tool_messages 并追加到 messages（messages = [*messages, *tool_messages]），再经 get_request_messages 构造下一轮请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py",
+          "locator": "backend/open_webui/config.py (ENABLE_CONTEXT_COMPACTION)",
+          "lines": "L2258-L2260",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "上下文压缩默认开关",
+          "note": "ENABLE_CONTEXT_COMPACTION 默认 False，默认路径不会触发上下文压缩或生成摘要检查点。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "每轮从 DB 重读消息链并展开 output，但无控制条目；layers 记 sequential_messages。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认不压缩或摘要对话历史（ENABLE_CONTEXT_COMPACTION 默认 False；可选：开启后超过 token 阈值会调用模型生成摘要并写入 contextSummary，或手动调用 /api/v1/chats/{id}/compact）。但默认注册的内置工具在结果进入上下文时有长度与条数截断：view_file 与 view_knowledge_file 受 VIEW_FILE_MAX_CHARS 硬上限截断并返回 truncated 与分页偏移；view_chat 受 chats.view_max_chars 截断；grep_chat_files 与 grep_knowledge_files 受 KNOWLEDGE_GREP_MAX_MATCHES 限制返回匹配条数。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/tools/builtin.py",
+          "locator": "backend/open_webui/tools/builtin.py (view_file, _grep_file_models, view_chat)",
+          "lines": "L2884-L2995",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认内置工具输出截断",
+          "note": "view_file 强制以 VIEW_FILE_MAX_CHARS 为硬上限对文件内容截断切片并标出 truncated。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/tools/builtin.py",
+          "locator": "backend/open_webui/tools/builtin.py (view_chat, _grep_file_models)",
+          "lines": "L1761-L1778",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认内置工具输出截断",
+          "note": "view_chat 按 chats.view_max_chars 截断聊天消息内容；L2512-L2528 的 _grep_file_models 将匹配结果上限截断为 KNOWLEDGE_GREP_MAX_MATCHES。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py",
+          "locator": "backend/open_webui/config.py (ENABLE_CONTEXT_COMPACTION)",
+          "lines": "L2258-L2260",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "上下文压缩默认关闭",
+          "note": "ENABLE_CONTEXT_COMPACTION 默认 False，默认路径不进行历史摘要缩减。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "无对话历史自动摘要，但默认工具输出有明确截断（truncation）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword",
+        "semantic_retrieval"
+      ],
+      "unknown_reason": null,
+      "value_note": "用户可在聊天输入中上传附件或粘贴图片（图片直接拼入消息，附件由 list_chat_files/view_file 读取；另可在输入框用 #网址 提取网页内容，网页抓取不计入取值）。默认注册的内置工具包含关键词/正则检索（grep_chat_files、grep_knowledge_files、search_knowledge_files、search_knowledge_bases）与语义向量检索（query_chat_files、query_knowledge_files、query_knowledge_bases，镜像默认内置 all-MiniLM-L6-v2 嵌入模型与 ChromaDB）。无代码结构索引。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py",
+          "locator": "backend/open_webui/utils/middleware.py (process_chat_payload 图片与附件注入)",
+          "lines": "L2118-L2135",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "用户指定材料进入上下文",
+          "note": "用户上传的图像直接注入消息 content，上传文件经 builtin_tools 或 file_context 供模型读取。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/tools/builtin.py",
+          "locator": "backend/open_webui/tools/builtin.py (grep_chat_files, query_chat_files, grep_knowledge_files, query_knowledge_files)",
+          "lines": "L2572-L2690",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "关键词与语义检索内置工具",
+          "note": "grep_chat_files/grep_knowledge_files 提供正则/字面文本检索，query_chat_files/query_knowledge_files/query_knowledge_bases 提供基于向量嵌入的语义检索。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "覆盖 user_specified、keyword、semantic_retrieval 三项；无 structural_index。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "structured_records",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "value_note": "memories.enable 与前端记忆开关默认开启，默认注册 8 个记忆工具（add_memory、update_memory、replace_memory_content、delete_memory、list_memories、list_memory_paths、read_memory_path、search_memories），将带路径、类型、标识和时间戳的记忆条目逐条存入数据库 memory 表；同时 ENABLE_MEMORY_SYSTEM_CONTEXT 默认 True，每次新回复开始时由服务端 preload_memory -> recall_memories 调用向量检索（user-memory-{user.id} 集合）与路径匹配取回相关记忆并作为隐藏 recall_memories 工具结果注入上下文。可选：开启 ENABLE_MEMORY_BACKGROUND_REVIEW（默认 False）后可按轮次在后台自动复盘总结记忆。无本地用户维护说明文件。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tools.py",
+          "locator": "backend/open_webui/utils/tools.py (get_builtin_tools 记忆工具注册)",
+          "lines": "L808-L827",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认记忆工具",
+          "note": "memories.enable 与默认 features.memory 为真时注册 8 个逐条存取记忆的内置工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/memory.py",
+          "locator": "backend/open_webui/utils/memory.py (recall_memories)",
+          "lines": "L290-L402",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "跨会话记忆检索注入",
+          "note": "recall_memories 查询 ChromaDB 向量集合 user-memory-{user.id} 并按字符上限截断后作为隐藏工具结果注入请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py",
+          "locator": "backend/open_webui/config.py (ENABLE_MEMORIES, ENABLE_MEMORY_SYSTEM_CONTEXT, ENABLE_MEMORY_BACKGROUND_REVIEW)",
+          "lines": "L406-L417",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "记忆默认配置",
+          "note": "ENABLE_MEMORIES 与 ENABLE_MEMORY_SYSTEM_CONTEXT 默认 True，ENABLE_MEMORY_BACKGROUND_REVIEW 默认 False。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "structured_records 与 retrieval_store 均在默认路径生效；auto_summary 默认关闭。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "运行记录按消息树（history.messages 与 messages）持久化在数据卷 /app/backend/data/webui.db 的 chat 表中，助手消息附带 output 列表（function_call、function_call_output、reasoning、message）与用量等消息元数据，默认配置下不写入控制条目（无 event_log）。用户上传的附件另存为 file 表记录与磁盘文件，消息记录中仅保存文件引用（files 中的 id/url）。不保存工作区或执行检查点状态快照。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/models/chats.py",
+          "locator": "backend/open_webui/models/chats.py (Chat 表结构与 upsert_message_to_chat_by_id_and_message_id)",
+          "lines": "L190-L220",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话持久化存储",
+          "note": "Chat ORM 模型将对话树、tasks、current_message_id 等持久化至 SQLite 数据库。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py",
+          "locator": "backend/open_webui/utils/middleware.py (emit_output 与 process_chat_payload 附件引用)",
+          "lines": "L2118-L2135",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "附件外部引用持久化",
+          "note": "上传文件在消息的 files 字段中以 id/url 引用外部 file 存储对象。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认模式下无控制条目，记 messages 与 external_reference。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "刷新页面、重开会话或重启容器后，打开历史会话发送新消息或点 Continue 时，load_messages_from_db 从数据库读回消息链，经 process_messages_with_output 重建为 OpenAI 格式消息并由 sanitize_tool_pairs 丢弃未完成/未配对的工具调用，再发起新的模型请求。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py",
+          "locator": "backend/open_webui/utils/middleware.py (load_messages_from_db, sanitize_tool_pairs)",
+          "lines": "L1860-L2015",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话恢复与继续路径",
+          "note": "恢复时从数据库重新读取消息链并转换为模型消息，未配对的半截工具调用被清除，交由新一次模型请求决定。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "典型 rebuild_and_rerun：从 DB 重建对话，未完成调用不自动续跑。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复会话时从数据库带回消息历史（conversation）及助手消息 output 中已完成的工具调用与结果（tool_results，经 process_messages_with_output 还原为上下文中的 tool_calls 与 tool 消息）。默认注册的 create_tasks/update_task 将任务清单持久化在 chat.tasks 列，重新加载会话时界面恢复显示且模型可继续调用 update_task 更新（task_plan）。无工作区目录，默认未启用子代理（ENABLE_SUBAGENTS=False）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py",
+          "locator": "backend/open_webui/utils/middleware.py (load_messages_from_db, process_messages_with_output)",
+          "lines": "L1860-L1994",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "对话与工具结果恢复",
+          "note": "从 DB 载入全部消息历史，并将保存的 output（function_call 与 function_call_output）还原进上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/tools/builtin.py",
+          "locator": "backend/open_webui/tools/builtin.py (create_tasks, update_task)",
+          "lines": "L4146-L4243",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "任务清单持久化与恢复更新",
+          "note": "create_tasks 与 update_task 将任务清单读写至 chat.tasks；Chat.svelte L3105 在加载会话时恢复 chatTasks。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/src/lib/components/chat/Chat.svelte",
+          "locator": "src/lib/components/chat/Chat.svelte (加载会话恢复 chatTasks)",
+          "lines": "L3104-L3106",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "前端恢复任务清单",
+          "note": "打开历史会话时从 chat.tasks 恢复任务清单展示。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "conversation、task_plan、tool_results 均在默认路径恢复。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "会话历史以 parentId/childrenIds 树形结构保存，编辑旧消息或重新生成回复会创建新分支并保留原分支可随时切换；此外提供 /api/v1/chats/{id}/fork（从指定消息分叉出新会话）与 /clone 接口。无工作区快照（技能版本史属附属资产，不计入）与外部副作用补偿；正常重试或重建会重新执行工具调用，不具备跨运行幂等去重标识（仅 tool_approval/ask_user 的 resume_tool_calls 会跳过已有 function_call_output 的 call_id，默认未开启工具审批）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/routers/chats.py",
+          "locator": "backend/open_webui/routers/chats.py (fork_chat_by_id, clone_chat_by_id)",
+          "lines": "L1841-L1970",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话分叉与克隆",
+          "note": "支持从任意历史消息分叉出新会话（保留原会话）以及克隆会话，同时消息树本身保留多分支。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "仅 session_branch 成立；无 workspace_snapshot、compensation、idempotency_key。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "unavailable",
+        "default_command": "unavailable",
+        "default_outside_write": "unavailable",
+        "default_network": "unavailable"
+      },
+      "unknown_reason": null,
+      "value_note": "可配置规则包括：按用户/组功能权限（user.permissions）、模型能力开关与工具列表过滤工具类别（tool_category），以及管理员配置工具审批模式（ENABLE_TOOL_PERMISSIONS 启用 full/ask/auto）；在网络目标维度（仅限网页抓取/URL 提取与联网搜索结果，不管命令联网），可通过 ENABLE_LOCAL_WEB_FETCH、WEB_FETCH_FILTER_LIST 与 WEB_SEARCH_DOMAIN_FILTER_LIST 限制主机与域名。无文件路径或 shell 命令规则。默认安装没有项目工作目录、没有文件系统或 shell 工具（可选：另连 Open Terminal 或在聊天中手动打开浏览器端 Pyodide 代码解释器），四个默认效果均记 unavailable（注：管理员账户默认注册 create_tool，保存时会在服务端执行模型写出的 Python 模块；其他环境：非管理员无 create_tool）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py",
+          "locator": "backend/open_webui/config.py (WEB_FETCH_FILTER_LIST, ENABLE_LOCAL_WEB_FETCH, WEB_SEARCH_DOMAIN_FILTER_LIST)",
+          "lines": "L1120-L1203",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "网络目标过滤规则配置",
+          "note": "提供 ENABLE_LOCAL_WEB_FETCH、WEB_FETCH_FILTER_LIST 与 WEB_SEARCH_DOMAIN_FILTER_LIST 配置网页抓取与搜索域名允许/拒绝列表。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py",
+          "locator": "backend/open_webui/config.py (USER_PERMISSIONS_FEATURES_*, ENABLE_TOOL_PERMISSIONS)",
+          "lines": "L1939-L1972",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具类别权限配置",
+          "note": "按工具/功能类别配置用户默认放行或禁止，另可在 L2262 开启 ENABLE_TOOL_PERMISSIONS。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "因默认无工作区与 shell/文件工具，四个默认效果记 unavailable；create_tool 属服务端工具创建入口而非文件编辑或命令工具，已在 value_note 说明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known_absent",
+      "value": [],
+      "facets": {
+        "ui_layers": [],
+        "approver": []
+      },
+      "unknown_reason": null,
+      "value_note": "默认工具审批开关 ENABLE_TOOL_PERMISSIONS 为 False，工具审批模式解析为 full，所有工具调用直接执行不暂停等待审批（ask_user 属模型主动向用户提问，不计为审批）。可选：管理员开启 ENABLE_TOOL_PERMISSIONS（实验功能，默认 False）后，支持调用层（tool_call）的 ask（用户逐次批准）与 auto（自动审核器或用户兜底）模式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tool_permissions.py",
+          "locator": "backend/open_webui/utils/tool_permissions.py (resolve_tool_approval_mode, requires_tool_approval)",
+          "lines": "L81-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认工具审批逻辑",
+          "note": "ENABLE_TOOL_PERMISSIONS 默认 False 时模式解析为 full，requires_tool_approval 直接返回 False。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py",
+          "locator": "backend/open_webui/config.py (ENABLE_TOOL_PERMISSIONS)",
+          "lines": "L2262-L2264",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具审批默认开关",
+          "note": "ENABLE_TOOL_PERMISSIONS、ENABLE_TOOL_PERMISSIONS_AUTO 默认均 False。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "默认模式下无任何审批拦截，ui_layers 与 approver 均为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "container_policy"
+      ],
+      "facets": {
+        "prompt_only": "absent"
+      },
+      "unknown_reason": null,
+      "value_note": "application_check 覆盖网址提取（默认聊天框 #网址 调用 process_url -> validate_url）：默认关闭 ENABLE_LOCAL_WEB_FETCH，拒绝非全局/内网 IP 及 DEFAULT_WEB_FETCH_FILTER_LIST 中的云元数据地址；工具审批检查（ENABLE_TOOL_PERMISSIONS）默认关闭。container_policy 来自官方 Docker 默认部署：服务端与内置工具、管理员 create_tool 运行在容器内，仅挂载 open-webui 数据卷到 /app/backend/data，宿主机其余目录不可见（但容器内以 root USER 0:0 运行且无出网限制）。可选：在聊天中手动打开代码解释器后，Python 代码在浏览器 Pyodide WebAssembly 沙箱中运行。无只靠提示落实的模式或角色限制（prompt_only=absent）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/retrieval/web/utils.py",
+          "locator": "backend/open_webui/retrieval/web/utils.py (validate_url, _assert_addresses_allowed)",
+          "lines": "L105-L170",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "URL 提取应用层范围检查",
+          "note": "默认在 URL 抓取前校验协议、主机过滤列表及非全局地址（ENABLE_LOCAL_WEB_FETCH 默认 False）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/Dockerfile",
+          "locator": "Dockerfile (USER 与容器默认运行环境)",
+          "lines": "L24-L25",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Docker 容器策略",
+          "note": "容器默认 UID/GID=0（L230 USER $UID:$GID），配合官方 docker run -v open-webui:/app/backend/data 限制宿主机挂载可见范围。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 逐项核对：1.默认模式无仅靠提示的动作限制；2.无不改设置可切换的内置模式；3.无默认内置子代理或角色（ENABLE_SUBAGENTS=False）；4.文档交代的限制设置（ENABLE_LOCAL_WEB_FETCH、WEB_FETCH_FILTER_LIST、user.permissions、ENABLE_TOOL_PERMISSIONS）均有代码检查。故 prompt_only 记 absent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result",
+        "identity"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认持久化在数据库 chat 表的会话记录中（无专门审计日志；可选：开启 AUDIT_LOG_LEVEL 后 AuditLoggingMiddleware 另有 HTTP 审计日志）：用户请求与助手消息通过 parentId 相连且按顺序保存（intent）；助手消息 output 中按 call_id 持久化每次工具调用的 function_call（name、arguments，actual_operation）与对应的 function_call_output（output、status，result）；默认开启多账户认证（WEBUI_AUTH=True），chat.user_id 与用户消息 user_id 记录发起人的登录账户编号（identity）。默认 full 模式下无逐次审批决定，不计 approval。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py",
+          "locator": "backend/open_webui/utils/middleware.py (tool_calls 保存为 function_call / function_call_output)",
+          "lines": "L5860-L5919",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具调用与结果持久化",
+          "note": "每次工具调用及结果按 call_id 写入 output 并经 save_current_response_stream / upsert_message_to_chat 持久化。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/models/chats.py",
+          "locator": "backend/open_webui/models/chats.py (Chat.user_id 与 insert_new_chat)",
+          "lines": "L194-L205",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "会话账户身份归属",
+          "note": "默认开启多账户认证（env.py L765 WEBUI_AUTH=True），每条会话记录绑定登录账户 user_id。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "会话记录可关联 intent、actual_operation、result、identity；无默认审批记录与默认开启的独立审计账本。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "ENABLE_AUTOMATIONS 默认为 True，内置 create_automation 等工具默认注册给管理员；scheduler_worker_loop 到点后调用 execute_automation 创建独立聊天并运行完整原生代理循环（带 session_id 与多步工具调用），同时在 AutomationRuns 记录每次运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py#L2094-L2096",
+          "locator": "backend/open_webui/config.py",
+          "lines": "L2094-L2096",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "默认配置",
+          "note": "ENABLE_AUTOMATIONS 默认 True，ENABLE_SUBAGENTS 默认 False。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/automations.py#L72-L120",
+          "locator": "backend/open_webui/utils/automations.py:scheduler_worker_loop",
+          "lines": "L72-L120",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时调度循环",
+          "note": "常驻调度循环轮询到期自动化任务并异步执行 execute_automation。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/automations.py#L310-L530",
+          "locator": "backend/open_webui/utils/automations.py:execute_automation",
+          "lines": "L310-L530",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "自动化独立代理运行",
+          "note": "创建新聊天并带 session_id 调用 CHAT_COMPLETION_HANDLER 跑完整代理循环，结果写入 AutomationRuns。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "配置记录中 subagents_enabled 为 false，对应的是 ENABLE_SUBAGENTS（delegate_task 与 timer）默认关闭；但按总则 R1 与 F25 计入清单，ENABLE_AUTOMATIONS 默认开启并由定时器直接起独立代理运行且在 AutomationRuns 跟踪，因此 F25 记 present。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "event_scheduling"
+      ],
+      "unknown_reason": null,
+      "value_note": "定时自动化到期后由 scheduler_worker_loop 直接调用 execute_automation 创建独立代理运行，中间不经主代理决定。可选：开启 ENABLE_SUBAGENTS 后主代理可通过 delegate_task/timer 委派子代理；开启 ENABLE_MEMORY_BACKGROUND_REVIEW 后可触发后台记忆复盘。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/automations.py#L96-L108",
+          "locator": "backend/open_webui/utils/automations.py:scheduler_worker_loop",
+          "lines": "L96-L108",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时触发创建",
+          "note": "scheduler_worker_loop 认领到期自动化并直接派生 execute_automation 任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tools.py#L799-L806",
+          "locator": "backend/open_webui/utils/tools.py:get_builtin_tools",
+          "lines": "L799-L806",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "主代理委派开关",
+          "note": "delegate_task 与 timer 仅在 subagents.enable 为真时注册，默认不开放。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "create_automation 由模型或用户在界面创建调度定义，实际代理运行由定时器到期时直接创建，按 F26 口径上游触发源不算创建者，记 event_scheduling。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context"
+      ],
+      "unknown_reason": null,
+      "value_note": "定时自动化路径（event_scheduling）：execute_automation 为每次运行新建独立 chat_id 与对话消息，与其他会话上下文完全隔离，无代理间消息通道、无共享工作目录文件、无共享运行状态黑板；启动时将自动化配置的 prompt 模板渲染后作为初始用户消息（task_brief）传入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/automations.py#L397-L470",
+          "locator": "backend/open_webui/utils/automations.py:execute_automation",
+          "lines": "L397-L470",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "自动化上下文构造",
+          "note": "每次运行新建独立 chat_id 与 session_id，仅传入渲染后的 prompt 作为初始消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "value_note": "F26 仅包含无调用方的定时调度路径（event_scheduling），调度器以异步任务启动后不等待或汇总到父代理；执行结果保存在新建的聊天记录中，状态记入 AutomationRuns 并通过 Socket.IO 发送 automation:result 通知。可选：开启 ENABLE_SUBAGENTS 后主代理委派支持同步等待与取消传播。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/automations.py#L96-L108",
+          "locator": "backend/open_webui/utils/automations.py:scheduler_worker_loop",
+          "lines": "L96-L108",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "调度任务派生",
+          "note": "scheduler_worker_loop 使用 asyncio.create_task 启动 execute_automation，无调用方等待或取消传播。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/automations.py#L510-L526",
+          "locator": "backend/open_webui/utils/automations.py:execute_automation",
+          "lines": "L510-L526",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "结果去向",
+          "note": "完成后向用户房间推送 automation:result 并调用 _record_run 写入 AutomationRuns。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "value_note": "internal_code 为内置系统工具（get_builtin_tools），默认在用；plugin_api 为工作区 Python 工具模块（ENABLE_TOOLS 默认 True，含管理员默认可用 create_tool）；external_protocol_service 为 MCP/OpenAPI 外部工具服务（ENABLE_TOOL_SERVERS 默认 True，可在后台添加连接）。默认安装未预置工作区工具或外部服务，故后两者不进 in_use_by_default。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tools.py#L366-L520",
+          "locator": "backend/open_webui/utils/tools.py:get_tools",
+          "lines": "L366-L520",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "工具加载边界",
+          "note": "分别加载数据库中的工作区 Python 工具模块（plugin_api）与 server: 前缀外部工具服务（OpenAPI/MCP）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tools.py#L634-L931",
+          "locator": "backend/open_webui/utils/tools.py:get_builtin_tools",
+          "lines": "L634-L931",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "内置工具",
+          "note": "默认注册时间、提问、记忆、笔记、知识库、自动化、日历、create_skill、create_tool 等内置工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/env.py#L1182-L1186",
+          "locator": "backend/open_webui/env.py",
+          "lines": "L1182-L1186",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "插件总开关",
+          "note": "ENABLE_PLUGINS、ENABLE_TOOLS、ENABLE_TOOL_SERVERS 均默认 True。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "project_rules 对应个人设置中的常驻 System Prompt（每轮会话自动注入）；skill_directory 对应 Workspace > Skills（存在数据库，Native 模式列出可用技能并由模型按需调用 view_skill/read_skill_file 装载）；role_template 对应 Workspace > Models（可建多个带独立系统提示、工具与知识库的模型预设并按名选用）；prompt_template 对应 Workspace > Prompts（存在数据库，以 /command 按名展开并支持参数表单）。上述四项均不装载由框架执行的插件代码。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/src/lib/components/chat/Chat.svelte#L4517-L4518",
+          "locator": "src/lib/components/chat/Chat.svelte",
+          "lines": "L4517-L4518",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "常驻系统提示",
+          "note": "用户设置中的 $settings.system 在每次聊天请求时自动作为 system 消息注入。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/tools.py#L886-L893",
+          "locator": "backend/open_webui/utils/tools.py:get_builtin_tools",
+          "lines": "L886-L893",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "技能按需装载",
+          "note": "有可用技能时注册 view_skill、read_skill_file、grep_skill_files 供模型按需读取。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.openwebui.com/features/workspace/models",
+          "locator": "Workspace > Models",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "角色模板",
+          "note": "可创建多个绑定独立系统提示、工具与知识库的自定义模型预设并在聊天中按名选用。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.openwebui.com/features/workspace/prompts",
+          "locator": "Workspace > Prompts",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "提示模板",
+          "note": "支持以 /command 斜杠命令按名调用保存的提示模板并展开变量。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核对工作区文档与源码：技能和提示均保存在数据库而非本地目录；Prompt 变量替换仅处理文本与内置变量（如 {{CURRENT_DATE}}），无框架执行用户脚本。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "save",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "ENABLE_FUNCTIONS 默认 True。Filter 函数提供可干预的 inlet（input）、request 与 stream（model_call）、outlet（end）；Event 函数以异步只读方式订阅系统事件（observe_only），包括 chat.created（session_start）、chat.updated（save）与 chat.compacted（context_compaction）。默认安装未预置任何函数，工具前后无钩子。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.openwebui.com/features/extensibility/plugin/functions/filter",
+          "locator": "Filter Functions：inlet / request / stream / outlet",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "干预点",
+          "note": "Filter 支持在用户输入、每次模型请求、流式分片与响应结束时修改或拦截载荷。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/middleware.py#L2333-L2338",
+          "locator": "backend/open_webui/utils/middleware.py",
+          "lines": "L2333-L2338",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Filter 调用",
+          "note": "process_filter_functions 分别在 inlet、request（L2981/L6258）、stream（L4975/L6634）与 outlet（L4011）阶段执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/events.py#L201-L225",
+          "locator": "backend/open_webui/events.py",
+          "lines": "L201-L225",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "Event 函数事件点",
+          "note": "定义 chat.created、chat.updated、chat.compacted 等事件，经 schedule_event_function_dispatch 异步派发给 Event 函数（只读观察）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核对 tool_before_after（无工具执行前后过滤器或事件）、in_use_by_default（默认镜像无预置 Function）及各阶段的 observe_only 属性。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "save",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "save",
+          "context_compaction",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "value_note": "对外提供 OpenAI 兼容的 POST /api/chat/completions 接口，传入 chat_id、id 与 stream=true 时可在服务端运行完整多轮原生工具调用循环。因 ENABLE_API_KEYS 默认为 False，外部程序使用 API Key 需管理员先在设置中开启该开关（浏览器 JWT 为交互登录会话令牌），故不计入 via_default_entry。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.openwebui.com/reference/server-side-tool-calling",
+          "locator": "Server-Side Tool Calling",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "外部程序调用",
+          "note": "说明通过 POST /api/chat/completions 在服务端执行完整多轮工具调用循环，且需管理员先开启 API Keys 开关。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/config.py#L2566-L2566",
+          "locator": "backend/open_webui/config.py",
+          "lines": "L2566-L2566",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "API 密钥默认开关",
+          "note": "ENABLE_API_KEYS 默认 False。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule"
+      ],
+      "unknown_reason": null,
+      "value_note": "浏览器聊天界面（user_interaction）与原生定时自动化（schedule，ENABLE_AUTOMATIONS 默认 True）由所选入口直接开放；OpenAI 兼容接口 POST /api/chat/completions（api）因 ENABLE_API_KEYS 默认 False 不进 via_default_entry。频道 Webhook（ENABLE_CHANNELS 默认 False）仅向频道写入消息，不触发代理运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/automations.py#L96-L108",
+          "locator": "backend/open_webui/utils/automations.py:scheduler_worker_loop",
+          "lines": "L96-L108",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "定时触发",
+          "note": "ENABLE_AUTOMATIONS 默认 True，定时器触发新任务运行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.openwebui.com/reference/server-side-tool-calling",
+          "locator": "Server-Side Tool Calling",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "API 触发",
+          "note": "支持经 POST /api/chat/completions 发起服务端代理任务（需先开启 API Keys）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/routers/channels.py#L2241-L2274",
+          "locator": "backend/open_webui/routers/channels.py:post_webhook_message",
+          "lines": "L2241-L2274",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "外部事件排查",
+          "note": "频道 Webhook 仅插入消息，不触发代理或模型执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "local_service",
+      "unknown_reason": null,
+      "value_note": "容器运行时托管：官方 Docker 快速开始命令以 -d 后台运行并带有 --restart always 重启策略，由 Docker 负责进程拉起与重启。聊天执行在后端独立异步任务中运行并将结果写入数据库，关闭浏览器标签页后任务继续跑完。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/open-webui/docs/blob/36b7e50e4140f3cca1de0aeef4ae776af21169cb/docs/getting-started/quick-start/tab-docker/ManualDocker.md#L3-L5",
+          "locator": "Quick Start / Docker 页签：docker run 命令",
+          "lines": "L3-L5",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "启动与重启策略",
+          "note": "官方命令含 -d 与 --restart always，由容器运行时托管生命周期。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/tasks.py#L160-L168",
+          "locator": "backend/open_webui/tasks.py:create_task",
+          "lines": "L160-L168",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "退出界面后继续",
+          "note": "聊天响应在服务端以独立 asyncio.Task 执行并持久化到数据库，不随浏览器页面关闭而取消。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "yes"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "定时自动化任务持久化保存在数据库 Automation 表中，容器重启后 scheduler_worker_loop 重新启动并通过 Automations.claim_due 按计划认领并执行到期任务；前端交互输入队列（Message Queue）默认开启，但仅保存在浏览器内存中，刷新或关闭标签页即清空。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/models/automations.py#L297-L350",
+          "locator": "backend/open_webui/models/automations.py:claim_due",
+          "lines": "L297-L350",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "持久调度队列",
+          "note": "自动化任务存库并由重启后自动拉起的 scheduler_worker_loop 认领执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://docs.openwebui.com/features/chat-conversations/chat-features/message-queue",
+          "locator": "Message Queue：Persistence & Default Behavior",
+          "lines": "",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "交互输入队列",
+          "note": "消息队列默认开启，但仅存于浏览器内存，刷新或关闭标签页后清空。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "blocking_approval：内置 ask_user 工具默认注册，模型调用时暂停等待用户在界面回答（question 类型）；message_notification：用户切到其他对话或应用内其他页面、或标签页在后台时，回复完成会默认弹出应用内 NotificationToast 并播放提示音（notificationSound 默认 True）。可选：开启 ENABLE_TOOL_PERMISSIONS 后可有 permission 类型审批；开启浏览器通知或 ENABLE_USER_WEBHOOKS 后可有系统桌面通知或外部 Webhook 推送。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/backend/open_webui/utils/ask_user.py#L91-L130",
+          "locator": "backend/open_webui/utils/ask_user.py:stage_ask_user_tool_calls",
+          "lines": "L91-L130",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "阻塞提问",
+          "note": "默认注册的 ask_user 工具将调用挂起为 pending，暂停代理等待用户回答。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/open-webui/open-webui/blob/b0e6098e940942281d9c83f3529ea117287a3a22/src/routes/+layout.svelte#L796-L845",
+          "locator": "src/routes/+layout.svelte:chatEventHandler",
+          "lines": "L796-L845",
+          "retrieved_at": "2026-12-09",
+          "configuration_scope": "应用内通知",
+          "note": "在非当前对话或后台标签页时，chat:completion 完成默认触发 NotificationToast 并播放提示音（notificationSound 默认 True）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "question"
+        ]
+      }
+    }
+  }
+}

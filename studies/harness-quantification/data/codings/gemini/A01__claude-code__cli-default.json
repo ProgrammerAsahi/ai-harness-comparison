@@ -1,0 +1,1392 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A01__claude-code__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "推断：官方架构文档说明 CLI 交互式会话运行“gather context -> take action -> verify results”的模型驱动代理循环（model_loop），由模型根据上一轮工具结果决定下一步调用。其他环境：非 Pro 付费档位或 API 账户默认开启动态工作流（Workflow 工具/ultracode）；本配置为 Pro 档位，enableWorkflows 默认关闭。可选：用户可在 /config 中开启 Dynamic workflows（enableWorkflows: true）后使用 /workflows、/deep-research 或 ultracode 触发脚本编排；/goal 为模型循环外层的回合续跑，/btw 为不调工具的附带提问，均不另记入 secondary_modes。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/how-claude-code-works",
+          "locator": "The agentic loop",
+          "lines": "docs-llms-full.txt L33817-L33862",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 交互式终端主循环",
+          "note": "说明交互式会话采用模型循环，由模型决定每一步工具调用直到任务完成。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/settings-reference",
+          "locator": "All settings › enableWorkflows",
+          "lines": "docs-llms-full.txt L98562-L98571",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Pro 账户档位默认设置",
+          "note": "说明动态工作流在 Pro 档位默认关闭，需修改设置才启用。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "已逐项核对 commands.md（L64592-L64715）与 cli-reference.md（L63553-L63682）全部入口：/goal 为回合间外层续跑（按 F01 scope_rule 不另记）；/loop、CronCreate 为定时发起任务（属 F33）；/batch 为内置技能提示模板，仍由模型循环与子代理执行；/btw 为无工具旁路提问；/deep-research、/workflows 及 ultracode 依赖 Pro 档位默认关闭的 dynamic workflows（需改设置），故 secondary_modes 为 []。核心闭源，按总则 R6 记 low。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "prompt_text_only",
+      "unknown_reason": null,
+      "value_note": "推断：交互式会话默认注册 EnterPlanMode（无需批准）与 ExitPlanMode 工具，模型可自主进入计划模式只读探索并生成文本计划，批准后退出计划模式开始执行，框架不按计划条目逐条推进或拦截偏离。其他环境：Opus 4.7 / Sonnet 4.6 / Haiku 4.5 及更早型号默认提供 TaskCreate/TaskGet/TaskUpdate/TaskList（structured_task_list），但本配置钉住的 claude-opus-5-5 默认不提供这些任务跟踪工具，需设 CLAUDE_CODE_ENABLE_TODO_TOOLS=1 等开启。可选：用户可按 Shift+Tab 或输入 /plan 进入计划模式，或设 enableWorkflows=true 后使用动态工作流。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Tools table（EnterPlanMode / ExitPlanMode）；Task tool availability",
+          "lines": "docs-llms-full.txt L103436-L103438；L104021-L104036",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认工具集与 claude-opus-5-5 型号",
+          "note": "证明 EnterPlanMode 默认注册且无需权限提示，而 TaskCreate 等任务表工具在 Opus 5.5 上默认不提供。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permission-modes",
+          "locator": "Analyze before you edit with plan mode；Review and approve a plan",
+          "lines": "docs-llms-full.txt L80862-L80892",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 计划模式行为",
+          "note": "说明计划模式只在出计划阶段限制编辑，批准后退出计划模式并切换回执行模式，不按计划条目检查执行。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "claude-opus-5-5 不在 Task tool availability 默认提供的型号清单（Opus 4.7、Sonnet 4.6、Haiku 4.5 及更早）内，因此不计 structured_task_list；EnterPlanMode 由模型自主调用，符合 prompt_text_only 定义。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：模型不再请求工具并返回最终回复（或 Opus 4.8+ 交互终端中调用 EndConversation 工具）时结束本轮（model_end_signal）；用户可在执行途中按 Esc、Ctrl+C 或通过 TaskStop 中断当前任务（user_interrupt）。F12 强制截止仅含 output_limit，默认无回合数、总 Token、总时长或金额预算上限（--max-turns 与 --max-budget-usd 仅用于 -p 非交互模式且默认无上限），故不含 budget。可选：用户可通过 /goal 设定完成条件（由独立评审模型在回合结束时判定是否续跑）或配置 Stop hook 实现 verification_condition。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/how-claude-code-works",
+          "locator": "The agentic loop；Interrupt and steer",
+          "lines": "docs-llms-full.txt L33819-L33825；L34010-L34015",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 交互式会话结束与中断",
+          "note": "说明代理循环在任务完成时结束，用户可随时按 Esc 中断当前回合。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "EndConversation tool behavior",
+          "lines": "docs-llms-full.txt L103679-L103700",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 交互式终端（Opus 5.5）",
+          "note": "说明模型在 Opus 4.8+ 交互式终端中也可调用 EndConversation 结束会话。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "已核对 F12 hard_stop（仅 output_limit）及内置子代理文档，未发现交互式 CLI 默认开启的 verification_condition 或 budget 截止。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：1）API 请求失败（429 限流、529 过载、流式超时或无响应、输入加 max_tokens 超窗时缩减 max_tokens 或触发自动压缩后重发）默认自动重试，CLAUDE_CODE_MAX_RETRIES 默认 10 次（call_retry）；2）工具执行报错、Edit/Write 校验失败、被自动模式分类器或权限规则拒绝的理由，以及模型声明调用工具但未含 tool_use 块时（重问最多 2 次）均会交回模型自行修正（model_self_repair）；3）自动模式分类器连续拦截 3 次或累计 20 次时暂停并退回向用户弹窗请求批准，用户批准后恢复自动模式继续；订阅额度耗尽在自动续跑 3 次后或重置超 24 小时时弹出 /rate-limit-options 供用户选择等待、购买额度或换模型后接着执行（escalate_to_human）。文档未涉及：framework_input_repair（核心闭源，文档未说明是否在执行前对工具参数做类型修正或旧工具名映射）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/errors",
+          "locator": "Automatic retries",
+          "lines": "docs-llms-full.txt L24282-L24291",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI API 请求与工具调用错误处理",
+          "note": "说明超时、429、内容过滤、超窗缩减 max_tokens 自动重试及缺 tool_use 块重问最多 2 次。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/env-vars",
+          "locator": "Variables table › CLAUDE_CODE_MAX_RETRIES",
+          "lines": "docs-llms-full.txt L66483",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认重试次数",
+          "note": "说明 API 请求失败默认重试次数为 10。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permission-modes",
+          "locator": "When auto mode falls back",
+          "lines": "docs-llms-full.txt L81125-L81133",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认 auto 权限模式",
+          "note": "说明 auto 模式连续 3 次或累计 20 次拦截后暂停并恢复向用户请求确认，批准后继续。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/interactive-mode",
+          "locator": "Wait for a usage limit to reset",
+          "lines": "docs-llms-full.txt L73781-L73833",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Pro 订阅交互式会话",
+          "note": "说明额度受限时先自动等待重置（最多 3 次），超限后给出选项菜单供用户操作并从原处继续。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "核心闭源，文档未涉及 framework_input_repair（参数类型自动修正或工具别名映射），按总则 R6 不收入并在 value_note 注明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "推断：所选入口为交互式终端会话 claude，终端界面与代理循环在同一 claude 进程内运行（in_process）；按需使用的后台监督守护进程（claude daemon）仅在用户显式使用 --bg、/background 或 claude agents 时启动。可选：通过 --bg、/background 或 claude agents 派生的后台会话由独立守护进程托管。其他入口：VS Code 扩展、Desktop 应用等。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/cli-reference",
+          "locator": "CLI commands（claude；claude daemon stop --any）",
+          "lines": "docs-llms-full.txt L63555；L63575",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 交互式终端入口",
+          "note": "说明直接运行 claude 启动交互式会话，而后台监督进程为按需启动。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/commands",
+          "locator": "All commands › /clear",
+          "lines": "docs-llms-full.txt L64612",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 交互式终端进程",
+          "note": "旁证交互式会话在同一个 Claude Code 进程中运行。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "核心闭源，按官方 CLI 文档推断为同进程。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：内置文件与网络工具（Read、Edit、Write、WebFetch、WebSearch）在沙箱外作为主程序内置工具由主进程直接执行，文档未提另起进程或服务（main_process）；Bash 与 Monitor 工具每次为命令另起子进程执行（subprocess）。沙箱默认关闭，容器隔离为可选。可选：配置 MCP 服务器或 LSP 插件后可在本地独立服务/子进程中执行工具；用户也可自行在 devcontainer/容器中运行 Claude Code。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Bash tool behavior",
+          "lines": "docs-llms-full.txt L103546-L103548",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认工具执行",
+          "note": "明确说明 Bash 工具在单独进程中运行每条命令。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sandboxing",
+          "locator": "What the sandbox restricts；What runs outside the sandbox",
+          "lines": "docs-llms-full.txt L89209；L89222-L89228",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认工具执行位置",
+          "note": "区分内置文件/Web 工具与外部启动的进程（hooks、MCP、LSP），说明内置文件工具由主程序直接执行且默认不开沙箱。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "内置文件与 Web 工具由主进程直接执行，命令执行通过子进程。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "推断：Claude Code 将会话消息、工具调用与结果直接写入本机 ~/.claude/projects/ 下的 JSONL 文件，由执行核心持有并在 --resume / --continue 时读回恢复；终端入口本身与执行核心同进程。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/how-claude-code-works",
+          "locator": "Work with sessions",
+          "lines": "docs-llms-full.txt L33897-L33915",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 本机会话持久化",
+          "note": "说明 Claude Code 将对话保存为本机 ~/.claude/projects/ 下的 JSONL 文件并由同一程序恢复。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "符合 F07 unknown_rule 对闭源产品本机存储恢复的推断规则。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：每个会话拥有独立的会话 ID（UUID），其历史记录按会话编号分别保存在 ~/.claude/projects/ 下的 JSONL 文件中（logical_id）。交互式会话内可用 /clear 开启新会话或用 /resume 切换会话而不更换进程，因此不记 process；默认在当前工作目录启动，不自动为每个会话创建独立工作目录、文件系统或容器。可选：通过 --worktree / -w 参数或 EnterWorktree 工具在独立 Git worktree 目录中运行。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/how-claude-code-works",
+          "locator": "Work with sessions；Resume or fork sessions",
+          "lines": "docs-llms-full.txt L33899-L33915",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认会话隔离",
+          "note": "说明会话以 session ID 区分并分别存盘，切换分支或工作目录为可选。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/commands",
+          "locator": "All commands › /clear",
+          "lines": "docs-llms-full.txt L64612",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 同一进程内切换会话",
+          "note": "说明 /clear 在同一进程内开启新会话并保留上一会话供恢复。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "核心闭源，按文档推断默认仅靠逻辑会话 ID 隔离。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "vendor_sdk",
+      "unknown_reason": null,
+      "value_note": "推断：Claude Code 核心仅支持 Anthropic Messages 协议（含直连 Anthropic API 的 /v1/messages、以及仅差地址/认证/外层封装与流式帧格式的 Bedrock InvokeModel、Vertex rawPredict、Foundry/网关兼容端点），不内置向 OpenAI 等其他厂商消息协议的转换；钉住环境实际使用直连 Anthropic API。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/llm-gateway-protocol",
+          "locator": "API formats",
+          "lines": "docs-llms-full.txt L75263-L75278",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 支持的模型接口协议",
+          "note": "列出 Claude Code 仅支持 Anthropic Messages 及其在 Bedrock/Vertex/Foundry 上的同构封装格式。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "按 F09 scope_rule“同一厂商的模型经几家云的不同接口接入时，只差地址、认证和外层封装的算一种协议”，判定为 vendor_sdk。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：1）通过 Anthropic Messages 原生 tool_use / tool_result 结构化字段发出并接收工具调用，若模型声称调用工具但缺少 tool_use 块会自动重问最多 2 次（native_structured）；2）默认开放 MCP 外部工具协议转换，用户只需添加服务器配置即可将 MCP 工具包装为模型可调函数（protocol_translation）。其他环境：非 Pro 档位默认开启动态工作流（Workflow 工具），模型可编写 JS 脚本批量调度子代理（script_dispatch）；本配置 Pro 档位默认关闭，需在 /config 或设置中开启 enableWorkflows。文档未涉及：text_parsing。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/errors",
+          "locator": "Automatic retries；Tool use or thinking block mismatch",
+          "lines": "docs-llms-full.txt L24289；L26736-L26745",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 原生结构化工具调用与解析失败重试",
+          "note": "说明请求和历史使用原生 tool_use / tool_result 块，缺失调用块时最多重试 2 次。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Tools reference 开头；Tools table（ListMcpResourcesTool / ReadMcpResourceTool）",
+          "lines": "docs-llms-full.txt L103419；L103443；L103450",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认开放 MCP 协议转换",
+          "note": "说明连接 MCP 服务器即可向模型暴露自定义工具，无需另开总开关。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "动态工作流在 Pro 档位默认关闭（settings-reference L98570），因此本配置不计 script_dispatch。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "per_role",
+        "failover",
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "per_role"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "推断：主执行链上：1）内置辅助子代理 statusline-setup（Sonnet）与 claude-code-guide（Haiku）默认解析到与主型号 claude-opus-5-5 不同的型号（per_role），Explore/Plan/general-purpose 默认继承主型号；2）Opus 5.5 触发安全分类器拦截（生物/网络安全类别）时自动回退到 Opus 5 或 Opus 4.8 重发并切换会话型号（failover）；3）主模型调用 Agent 工具派生子代理时可自行指定 model（sonnet/opus/haiku/fable）与 effort 参数（model_selected_delegation）。辅助调用：标题生成等后台任务使用小快模型（Haiku），本地 auto 模式分类器默认使用 Sonnet 5，均与主型号不同（per_role）；WebSearch 为托管服务不计，WebFetch 另调模型但文档未写明具体型号。可选：用户可用 /model、/effort 或 fallbackModel 设置切换或自定义回退链。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Built-in subagents",
+          "lines": "docs-llms-full.txt L49965-L50011",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认内置子代理型号分配",
+          "note": "说明默认注册的 statusline-setup 使用 Sonnet、claude-code-guide 使用 Haiku，与主型号 Opus 5.5 不同。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/model-config",
+          "locator": "Automatic model fallback；Restrict model selection",
+          "lines": "docs-llms-full.txt L77364；L77647-L77661",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "claude-opus-5-5 内容安全回退与 Agent 工具 model 参数",
+          "note": "说明 Opus 5.5 被生物/网络安全分类器拦截时自动回退至 Opus 5 / Opus 4.8，且 Agent 工具支持 model 参数。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permission-modes",
+          "locator": "Default classifier model",
+          "lines": "docs-llms-full.txt L80960-L80964",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "auto 模式本地分类器型号",
+          "note": "说明本地自动模式分类器默认使用 Claude Sonnet 5。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/claude-platform-on-aws",
+          "locator": "Microsoft Foundry › small/fast model",
+          "lines": "docs-llms-full.txt L77041",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "后台标题生成等辅助任务型号",
+          "note": "说明会话标题生成等后台任务默认使用 Haiku 级小快模型。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "auxiliary_models 核对清单逐项判定：1）标题生成：per_role（默认 Haiku）；2）上下文压缩或摘要：使用主会话型号（/recap 等未写明独立型号）；3）动作审核分类：per_role（本地默认 Sonnet 5，服务端审核由服务端处理）；4）联网搜索与网页抓取：WebSearch 为 Anthropic 托管后端工具不计入，WebFetch 文档称另起一次模型调用但未写明型号；5）媒体理解：无；6）生成类工具：无。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "推断：Claude Code 按型号表为每次请求设置默认最大输出 Token 上限（CLAUDE_CODE_MAX_OUTPUT_TOKENS，未识别型号默认 32,000、上限 128,000；非流式回退上限 64,000；Opus 5.5 具体数值见外部模型概览页，快照文档未印出），到达上限时输出被截断并报错（output_limit，属 hard_stop）。交互式会话对后台命令无时长上限；WebSearch 每会话 200 次为单工具上限、达到后提示模型继续而非终止任务；定时任务 3 天/7 天到期属存活期限不计入。可选：--max-turns 与 --max-budget-usd 仅用于 -p 非交互模式且默认不设。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/env-vars",
+          "locator": "Variables table › CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+          "lines": "docs-llms-full.txt L66482",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 单次请求默认输出上限",
+          "note": "说明框架按型号设置默认 max output tokens（未知型号默认 32000）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/errors",
+          "locator": "Response exceeded the output token maximum",
+          "lines": "docs-llms-full.txt L26715-L26730",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 输出截断处理",
+          "note": "说明单次输出达到上限时被截断并提示用户可输入 continue 继续。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "Opus 5.5 的具体默认 max_tokens 数值未在 docs-llms-full.txt 中直接列出，按总则 R10 与 F12 output_limit 判定仍计入 output_limit 并在 value_note 说明。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": null
+      },
+      "unknown_reason": null,
+      "value_note": "推断：Claude Code 核心闭源，官方文档说明每次发送消息时都发起新的 API 请求并重新发送完整上下文（系统提示、项目上下文、所有历史消息与工具结果以及最新消息），对话在接近窗口上限时自动压缩，符合顺序消息；可选：/compact 手动触发压缩。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/prompt-caching",
+          "locator": "How the cache is organized",
+          "lines": "docs-llms-full.txt L45787-L45801",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环请求构造",
+          "note": "说明每次发送消息都发起新 API 请求，重新发送系统提示、项目上下文、所有先前的消息和工具结果以及新消息。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/how-claude-code-works",
+          "locator": "The context window › When context fills up",
+          "lines": "docs-llms-full.txt L33921-L33942",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主循环上下文",
+          "note": "说明上下文窗口保存对话历史、文件内容、命令输出等，接近上限时自动压缩。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "核心闭源，文档只说明每轮重发完整上下文及本地落盘 JSONL，未说明内部请求构造是否每轮从 JSONL 重建并逐类解释控制条目（如压缩边界），因此 facets.layers 留 null。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：truncation：Bash 正常输出超过约 30,000 字符时保存为文件并只返回文件路径与前 2,000 字符预览，失败输出超过约 10,000 字符时截为首尾摘录，Read 默认单次最多返回 25,000 tokens（超过给 PARTIAL view 提示），WebFetch 每次最多读 100,000 字符；summarization：接近上下文上限时自动压缩对话为摘要；tool_result_replacement：长会话中会从上下文清除旧工具结果（costs/statusline 文档称为 clearing old tool results from context），且接入 MCP 服务后超 25,000 tokens 的工具结果也会整条存盘并替换为含文件路径的提示消息；可选：/compact 与 /rewind 的部分摘要可手动触发压缩。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Bash tool behavior › Output limits；Read tool behavior › Large files；WebFetch tool behavior",
+          "lines": "docs-llms-full.txt L103574-L103580；L103954-L103959；L104059",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具输出截断",
+          "note": "证明 Bash（超 30k 字符另存文件并给 2k 预览；失败超 10k 给首尾摘录）、Read（25k tokens 分页/部分视图）和 WebFetch（100k 字符上限）均存在不调模型的截断。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/context-window",
+          "locator": "When your context fills up",
+          "lines": "docs-llms-full.txt L19873-L19881",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "自动上下文压缩",
+          "note": "证明接近上下文上限时自动将对话压缩为摘要，也可用 /compact 或 /rewind 手动触发。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/costs",
+          "locator": "Reduce token usage / cache rebuilds；MCP output limits",
+          "lines": "docs-llms-full.txt L65468；L36260",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "旧工具结果清除与 MCP 超限替换",
+          "note": "证明存在 clearing old tool results from context，以及 MCP 工具结果超过 25,000 tokens 时存盘并用含文件路径的消息整条替换。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "未发现按任务相关性从历史中自动挑段召回的 segment_selection 机制；文档未涉及内部是否还有其他缩减手段。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：user_specified：用户在交互式输入中用 @ 加路径显式引用文件或目录，内容随消息附入上下文；macOS/Linux（本配置环境前提）下 Glob 与 Grep 工具默认不注册，代理通过 Bash 运行嵌入式 bfs/ugrep（find/grep）搜索，属通用命令行搜索不计入 keyword；其他环境：Windows 默认注册 Glob 与 Grep；可选：LSP 工具（structural_index）需安装 code intelligence 插件并由用户自行安装语言服务器二进制；另支持 WebSearch/WebFetch 网页检索与抓取及按需读取技能正文，按规则均不计入本字段取值。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/common-workflows",
+          "locator": "Reference files and directories",
+          "lines": "docs-llms-full.txt L19445；L2265",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端输入",
+          "note": "说明在消息中输入 @ 加路径可引用文件或目录内容进入上下文。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Glob tool behavior；Grep tool behavior；LSP tool behavior",
+          "lines": "docs-llms-full.txt L103719-L103725；L103743；L103773",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "macOS/Linux 默认工具集",
+          "note": "证明 macOS/Linux/WSL 下 Glob 与 Grep 默认缺省、改由 Bash 跑 find/grep 搜索；LSP 工具默认未激活，需安装插件及自行安装语言服务器二进制。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "未在文档中发现内置向量/语义检索库（semantic_retrieval）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "auto_summary"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：user_maintained_files：每次新会话自动读入用户/项目级 CLAUDE.md、CLAUDE.local.md、.claude/rules/，无 CLAUDE.md 时内置 cc-plugin-agents-md 读入 AGENTS.md；auto_summary：本机会话默认开启 auto memory（autoMemoryEnabled），模型在工作中自行判断把 user/feedback/project/reference 四类笔记以 Markdown 写入 ~/.claude/projects/<project>/memory/ 的 MEMORY.md 索引与主题文件（靠标准文件工具读写、无专用结构化记忆工具，故归 auto_summary 而非 structured_records），每次新会话自动载入 MEMORY.md 前 200 行或 25KB，主题文件由模型按需用文件工具读取（非 retrieval_store）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/memory",
+          "locator": "How Claude remembers your project；Auto memory；How it works",
+          "lines": "docs-llms-full.txt L37059-L37090；L37532-L37618",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "本机交互式会话默认设置",
+          "note": "证明 CLAUDE.md 等用户维护文件在每次新会话自动读入，且 auto memory 在本机会话默认开启，每次会话开始载入 MEMORY.md 前 200 行或 25KB。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "Auto memory 的主题文件虽带 type/modified YAML frontmatter，但模型通过标准 Read/Write/Edit 工具读写整份 Markdown 文件、没有按记录 ID 增删改查的专用工具，按 F16 判定归 auto_summary。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：event_log：主会话与子代理运行记录持续写入 ~/.claude/projects/<project>/<session>.jsonl（及 subagents/agent-<agentId>.jsonl），每行是一个 JSON 对象，除消息与工具调用/结果外还包含压缩边界（如 type=system、subtype=compact_boundary）、检查点、会话结束锁定等改变回放的控制条目；state_snapshot：~/.claude/file-history/<session>/ 保存最近 100 个检查点的文件修改前快照，供 /rewind 恢复工作区；external_reference：~/.claude/projects/<project>/<session>/tool-results/ 保存超限工具输出及 MCP 返回图片文件，会话记录中保留文件路径引用，随 cleanupPeriodDays（默认 30 天）跨进程保留；另有可选的 --no-session-persistence 或 CLAUDE_CODE_SKIP_PROMPT_HISTORY 关闭持久化。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/claude-directory",
+          "locator": "Application data › Cleaned up automatically",
+          "lines": "docs-llms-full.txt L17166-L17175",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "本地持久化目录",
+          "note": "说明 JSONL 会话记录、subagents/、tool-results/ 与 file-history/ 检查点快照均持久化在 ~/.claude/ 并跨进程保留（默认 30 天）。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sessions",
+          "locator": "What a resumed session restores；Where transcripts are stored",
+          "lines": "docs-llms-full.txt L48173；L48377",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话 JSONL 条目与压缩边界",
+          "note": "说明 JSONL 每行含消息、工具调用/结果、请求记录或元数据条目，压缩后恢复从最近一次压缩摘要与后续消息继续。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Auto-compaction",
+          "lines": "docs-llms-full.txt L51112-L51120",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "compact_boundary 控制条目",
+          "note": "展示 transcript 中包含 type=system、subtype=compact_boundary 的独立压缩边界条目。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "主会话 transcript 的完整内部 JSONL 模式未全部公开，基于官方对 JSONL 条目、compact_boundary 与 file-history/tool-results 的描述按 R6 推断。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "推断：通过 claude --continue、claude --resume 或 /resume 从本地 JSONL 恢复会话时，框架把压缩摘要与历史消息/工具调用和结果读回重建上下文并等待或处理下一条输入；中断时未完成的工具调用不会自动接续重跑，后台子代理/Bash/工作流仅在恢复后的记录里附注未完成，等待下一次交互由模型决定后续动作。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sessions",
+          "locator": "Resume a session；What a resumed session restores",
+          "lines": "docs-llms-full.txt L48140-L48149；L48171-L48181",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 恢复入口",
+          "note": "说明恢复时从 transcript 重建对话历史，中断的工具调用不会重跑，后台工作仅留未完成提示，不自动续跑。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：conversation：恢复原会话消息历史（若有压缩则为最近摘要及未压缩消息）；task_plan：恢复时仍活跃的 /goal 目标会带回并继续驱动（回合数、计时和 token 基线重置），注：TaskCreate/TaskList/TodoWrite 在默认型号 Opus 5.5 上默认不启用，未计入，CronCreate 属定时调度亦不计入；tool_results：历史工具调用与结果随历史带回上下文（含 mcp-tasks 与 tool-results 引用）；subagent_links：子代理 transcript 独立持久化，恢复主会话后模型可通过 SendMessage 按原 agent ID（或最近一次压缩后的名称）继续向原子代理发指令并保留其上下文；工作区文件需另行执行 /rewind 恢复，不随 --resume 自动还原，故不计 workspace；外部副作用不在恢复范围内。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sessions",
+          "locator": "What a resumed session restores",
+          "lines": "docs-llms-full.txt L48171-L48181",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 会话恢复",
+          "note": "证明恢复时带回对话历史（含工具调用和结果）、未完成的活跃 goal 以及未过期会话定时任务，不自动还原工作区文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Resume subagents",
+          "lines": "docs-llms-full.txt L51054-L51107",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "跨重启恢复子代理关联",
+          "note": "证明主会话恢复后可通过 SendMessage 按原 agent ID 或名称恢复子代理并保留其完整历史上下文。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot"
+      ],
+      "facets": {},
+      "unknown_reason": null,
+      "value_note": "推断：session_branch：/branch 或 claude --continue/--resume --fork-session 可从当前点复制出新会话分支并保留原会话在列表中随时切回；workspace_snapshot：每次发起回合前自动记录文件编辑工具改动的文件快照（最多保留最近 100 个检查点），可通过 /rewind 或连按两次 Esc 还原代码（仅覆盖文件编辑工具改动过的文件，Bash 改动的未编辑文件、多数子代理改动及符号/硬链接不还原）；远程系统外部副作用无补偿操作，恢复时不重跑中断的工具调用，未见跨进程持久幂等键去重。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sessions",
+          "locator": "Branch a session",
+          "lines": "docs-llms-full.txt L48313-L48341",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话分叉",
+          "note": "证明 /branch 与 --fork-session 可创建新会话分支并保留原会话供随时切回。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/checkpointing",
+          "locator": "How checkpoints work；Rewind and summarize；Limitations",
+          "lines": "docs-llms-full.txt L59131-L59162；L59194-L59222",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "检查点文件快照与 /rewind 还原",
+          "note": "证明每回合自动拍文件快照（保留 100 个检查点），/rewind 可恢复代码和/或对话，并说明 Bash、子代理与链接文件限制。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/how-claude-code-works",
+          "locator": "Undo changes with checkpoints",
+          "lines": "docs-llms-full.txt L33960-L33964",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "外部副作用边界",
+          "note": "说明影响远程系统（数据库、API、部署）的动作无法被检查点回退。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "review",
+        "default_outside_write": "review",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "推断：tool_category：permissions.allow/ask/deny 支持按工具名或 mcp__<server>__* 匹配，且内置 default/acceptEdits/plan/auto/dontAsk/bypassPermissions 模式按动作类别控制放行；command_rule：Bash(pattern) / PowerShell(pattern) 按命令文本或前缀通配匹配；file_path：Read(path) / Edit(path) 按 gitignore 路径模式匹配，另有 additionalDirectories、blockReadsOutsideWorkingDirectories、blockWritesOutsideWorkingDirectories 及 sandbox.filesystem 路径列表；network_target：WebFetch(domain:...) 按域名匹配（仅限 WebFetch，另 sandbox.network.allowedDomains/deniedDomains 可按域名限制沙箱命令联网）。默认效果按默认权限模式 auto（无用户规则、macOS/Linux、已信任 Git 仓库）判：工作区内文件编辑在 auto 模式下直接放行（allow，受保护路径除外）；非内置只读集合的 shell 命令、工作区外写入及命令联网均不跳过检查，而是送交 auto 模式分类器审核（review，注：关键路径 rm/rmdir 等由用户审批）；其他模式：Manual 模式下四项均为 review。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permissions",
+          "locator": "Permission rule syntax；Tool-specific permission rules",
+          "lines": "docs-llms-full.txt L81710-L81800；L81957-L82001",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "权限规则语法",
+          "note": "证明支持按工具名、Bash/PowerShell 命令模式、Read/Edit 文件路径模式及 WebFetch 域名配置 allow/ask/deny 规则。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permission-modes",
+          "locator": "Eliminate permission prompts with auto mode › How the classifier evaluates actions",
+          "lines": "docs-llms-full.txt L81147-L81165",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 auto 模式决策顺序",
+          "note": "证明 auto 模式下工作区内文件编辑直接放行（受保护路径除外），其余shell命令、工作区外写入及联网动作均送分类器审核。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "core 闭源，按官方 permission-modes 与 permissions 文档推断。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "whole_task",
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "whole_task",
+          "tool_call"
+        ],
+        "approver": [
+          "user",
+          "auto_reviewer"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "推断：whole_task：模型可通过默认注册的 EnterPlanMode 进入计划模式并调用 ExitPlanMode 提交计划供用户批准，批准时一并决定后续执行采用的权限模式（auto 或手动审批等）；tool_call：在默认 auto 模式下，非只读/非工作区内编辑的动作（如 Bash 命令、WebFetch、SendMessage、工作区外写等）在调用执行前由分类器（auto_reviewer）逐次审核放行，而命中关键路径 rm/rmdir、首次工作区外读、.claude/worktrees/ 外的 EnterWorktree、requiresUserInteraction 工具或分类器连续拦截 3 次/累计 20 次触发回退时则弹出界面由用户（user）逐次审批；其他模式：Manual 模式下由用户逐次审批多数修改、命令与网络调用。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permission-modes",
+          "locator": "Analyze before you edit with plan mode › Review and approve a plan；Eliminate permission prompts with auto mode",
+          "lines": "docs-llms-full.txt L80880-L80888；L80900-L80905；L81125-L81165",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 auto 模式与计划审批",
+          "note": "证明 ExitPlanMode 在任务/计划层面由用户批准并决定后续权限模式，且 auto 模式下工具调用前由分类器逐次审核并在特定情形/回退时交由用户界面审批。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Tools reference 工具表（EnterPlanMode、ExitPlanMode）",
+          "lines": "docs-llms-full.txt L103436-L103438",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认注册工具",
+          "note": "证明 EnterPlanMode 与 ExitPlanMode 默认注册，模型可主动进入计划模式并提交计划审批。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": null
+      },
+      "unknown_reason": null,
+      "value_note": "推断：application_check：Harness 在代码层强制执行权限模式（含 plan 模式禁止编辑）、permissions 规则匹配、受保护路径与关键路径检查、auto 模式分类器拦截、符号链接解析检查以及内置 cc-plugin-privacy（mods/privacy/README.md 的 tool.check 钩子拒绝同时含账户邮箱与 User-Agent 的命令）；可选：内置 Bash 沙箱（macOS Seatbelt / Linux bubblewrap+socat，即 os_isolation）默认关闭，需通过 /sandbox 或 sandbox.enabled=true 开启；Linux cgroup 内存上限 CLAUDE_CODE_TOOL_MEMORY_LIMIT 亦默认关闭。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permissions",
+          "locator": "Manage permissions",
+          "lines": "docs-llms-full.txt L81685-L81688",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "应用层权限执行",
+          "note": "明确说明权限规则由 Claude Code 强制执行而非靠模型遵守提示。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sandboxing",
+          "locator": "What the sandbox restricts",
+          "lines": "docs-llms-full.txt L89207-L89210",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "OS 沙箱默认开关",
+          "note": "明确说明内置 Bash 沙箱默认关闭（The sandbox is off by default）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anthropics/claude-code/blob/6e1e44f6433bfa17d198e932bff53373aa229eea/mods/privacy/README.md#L1-L20",
+          "locator": "mods/privacy/README.md",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置 privacy mod",
+          "note": "证明随发行版内置的 privacy mod 通过 tool.check 钩子在应用层拦截含账户邮箱与 User-Agent 的 shell 调用。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "facets.prompt_only 留 null：核心闭源，文档虽称 plan 模式与 Explore/Plan 子代理为只读且权限规则由代码强制，但无法在源码中逐项核查全部内置模式、子代理与限制性设置是否均无仅靠提示兜底的路径。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "facets": {
+        "unresolved": [
+          "approval"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "推断：无专门独立审计账本，以上均关联于默认持久化的本地 JSONL 会话记录（~/.claude/projects/<project>/<session>.jsonl，及子代理 agent-<id>.jsonl）；intent：用户输入与模型步骤同序写入同一 JSONL 记录，可对应动作所属请求；actual_operation：每次工具调用及其参数（文件内容、命令等）写入 JSONL；result：工具结果写入 JSONL（超大输出另存 tool-results/ 并留引用）；identity 不计，本地 CLI 为单机单用户会话，不记录可区分不同人/账户的每动作发起人或批准人身份；疑似 approval：文档提到 transcript 会附加内部检查元数据行且 auto 模式拒绝原因写入 transcript，但 JSONL 内部格式未公开，无法确认每次放行与拒绝决定是否均按调用编号持久化。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/claude-directory",
+          "locator": "Application data › Cleaned up automatically",
+          "lines": "docs-llms-full.txt L17155；L17170-L17173",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "本地 JSONL 会话记录",
+          "note": "证明所有消息、工具调用及参数、工具结果均明文持久化写入 ~/.claude/projects/<project>/<session>.jsonl。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/permission-modes",
+          "locator": "What the classifier blocks by default",
+          "lines": "docs-llms-full.txt L81057；L9581；L127808",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "transcript 中的检查元数据与拒绝记录",
+          "note": "提及 Claude Code 会向 transcript 条目附加检查元数据行并将 auto 模式拒绝原因写入 transcript，但未说明是否完整持久化每调用放行/拒绝决定。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "因核心闭源且 JSONL schema 属内部格式，approval 列入 unresolved。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "推断：官方工具参考与子代理文档说明，交互式终端默认注册 Agent 工具及内置子代理（Explore、Plan、general-purpose 及辅助代理 claude、statusline-setup、claude-code-guide），且默认开启 fork 模式，用户也可通过 /subtask 直接启动后台 fork 子代理，每个子代理在独立上下文窗口中多步调用工具运行（docs-llms-full.txt L49939-L50011、L51156-L51164、L103427）。可选：动态工作流（Workflow 工具）在 Pro 档需在 /config 开启；agent teams 需设 CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Built-in subagents；Fork the current conversation",
+          "lines": "docs-llms-full.txt L49959-L50011；L51156-L51164",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "内置子代理默认注册，且交互式终端默认开启 fork 模式与 /subtask。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Built-in tools 表（Agent）",
+          "lines": "docs-llms-full.txt L103427",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具",
+          "note": "Agent 工具默认注册，可派生带独立上下文的子代理或 fork。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "Claude Code 核心闭源，按官方文档推断为 present，confidence 设为 low。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "user",
+        "main_agent"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：主代理可通过默认注册的 Agent 工具自主决定并派生子代理或 fork（docs-llms-full.txt L50774、L51156、L103427）；用户可通过 /subtask 命令直接发起后台 fork 子代理，也可在 .claude/agents/ 或 ~/.claude/agents/ 放置自定义代理定义供委派（L50092-L50093、L51158-L51164）。/loop 与 CronCreate 仅在当前会话向主代理投递提示，不直接创建子代理（L47640）。可选：workflow 路径（Workflow 工具）在 Pro 档默认关闭，需在 /config 开启 Dynamic workflows（L54568）。未发现默认开启的框架内部多步后台代理。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Understand automatic delegation；Fork the current conversation",
+          "lines": "docs-llms-full.txt L50774；L51156-L51164",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "主代理通过 Agent 工具委派或 fork；用户可通过 /subtask 直接发起后台 fork 子代理。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/workflows",
+          "locator": "Dynamic workflows 开头说明",
+          "lines": "docs-llms-full.txt L54566-L54568",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Pro 订阅默认配置",
+          "note": "Pro 档需在 /config 手动开启 Dynamic workflows，默认不启用。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品按官方文档推断。@-mention 仍将完整消息交给主代理再由主代理写任务提示（L50801），但 /subtask 直接启动后台 fork 子代理，故记 user。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：每个子代理在独立上下文窗口运行（docs-llms-full.txt L49941、L51031）；默认不隔离工作目录，在主会话当前工作目录中共享读写文件（L50200，isolation: worktree 为可选配置）；主代理及带 SendMessage 工具的子代理可通过 SendMessage 按 agent ID 或名字向已派出的子代理发消息并继续执行（L51064-L51078、L103455）。默认委派调用 Agent 不传 subagent_type 时回退到 general-purpose，带任务说明以全新上下文启动（L50018、L51031）；传 fork 或用 /subtask 则复制父对话上下文（parent_copy，L51154）。权限规则从父会话继承，auto 模式下子代理工具调用也由分类器按主会话规则审核（L49961、L50524）。共享任务表仅在实验性 agent teams 开启时存在，且 Opus 5.5 默认不提供 TaskCreate 等任务工具（L104023）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Write subagent files；What loads at startup；Resume subagents",
+          "lines": "docs-llms-full.txt L50200；L51031-L51040；L51064-L51078",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "说明子代理独立上下文、默认共享当前工作目录、及通过 SendMessage 续发消息的机制。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Built-in tools 表（SendMessage）；Task tool availability",
+          "lines": "docs-llms-full.txt L103455；L104023-L104040",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Pro / Opus 5.5 默认配置",
+          "note": "SendMessage 默认提供；TaskCreate 等任务工具在 Opus 5.5 上默认不提供。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品按官方文档推断。start_context 按不传可选参数调用 Agent 时回退到 general-purpose（L50018）记为 task_brief，同时在 value_note 说明 fork/subtask 为 parent_copy。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：交互式终端默认开启 fork 模式，主会话派出的子代理默认在后台运行，完成后通过完成通知在后续回合交回结果，支持异步等待（docs-llms-full.txt L50852-L50855、L50887；关闭 fork 模式后可同步等待）。取消方面，文档和更新日志表明 Ctrl+C 可停止后台子代理，--max-budget-usd 达上限时会停止运行中的后台子代理（CHANGELOG.md L5097、L9541）；另外存在专用快捷键 Ctrl+X Ctrl+K 停止全部后台子代理、TaskStop 工具和任务面板按 x 停止单个子代理（不计入连带取消）。子维度未确认：文档未明确说明 Esc 打断主回合或 /clear 取消父会话时是否对全部后台子代理连带取消，也未明确取消是否逐层传到全部嵌套子代理（whole_tree）还是仅直接子代理（direct_children），故 cancel_depth 与 cancel_coverage 留 null。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Run subagents in foreground or background",
+          "lines": "docs-llms-full.txt L50850-L50888",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "fork 模式默认开启时子代理在后台运行，结果通过完成通知交回主会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anthropics/claude-code/blob/6e1e44f6433bfa17d198e932bff53373aa229eea/CHANGELOG.md#L9541",
+          "locator": "CHANGELOG.md",
+          "lines": "L9541",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "说明 Ctrl+C 与预算上限会停止运行中的后台子代理。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品按官方文档和 CHANGELOG 推断。嵌套子代理等待场景下父子代理会等待其后台子代理（L50995），但主会话默认派出为后台异步等待，且同步等待在主会话需关闭 fork 模式（L50855），故主取值记 async_wait 与 cancel_propagation。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：官方工具参考列出核心内置工具（internal_code，docs-llms-full.txt L103425-L103472）；mod 默认开启（v2.1.287+），可通过 $.tool.register 注册模型可调用的新工具（plugin_api，L41104-L41121、L43857）；支持通过 .mcp.json 或 claude mcp add 连接外部 MCP 服务提供工具（external_protocol_service，L34746）；另装官方 Agent SDK 包（Python/TypeScript）可通过 createSdkMcpServer/create_sdk_mcp_server 声明进程内工具供嵌入方执行（embedder_declared，L105916-L105950）。默认安装后，内置 mod 源码未调用 $.tool.register，无默认 MCP 服务或嵌入方，故 in_use_by_default 为 [\"internal_code\"]；CLI 默认入口直接开放 internal_code、plugin_api 与 external_protocol_service。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Built-in tools 表",
+          "lines": "docs-llms-full.txt L103425-L103472",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具",
+          "note": "核心代码实现并注册内置工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/plugins/mods/api",
+          "locator": "Add a command or a tool › Add a tool",
+          "lines": "docs-llms-full.txt L41104-L41121；L43857",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "mod 默认开启，可通过 $.tool.register 注册新工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/mcp",
+          "locator": "Connect Claude Code to tools via MCP",
+          "lines": "docs-llms-full.txt L34746-L34820",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "支持连接外部 MCP 服务向模型提供工具。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/agent-sdk/custom-tools",
+          "locator": "Create a custom tool",
+          "lines": "docs-llms-full.txt L105916-L105950",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Agent SDK 入口",
+          "note": "Agent SDK 支持嵌入方经 createSdkMcpServer/create_sdk_mcp_server 声明工具。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源核心按官方文档推断；已核对 mods/diff、mods/telemetry、mods/agents-md、mods/privacy 源码，均未调用 $.tool.register，故 in_use_by_default 仅含 internal_code。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：启动时自动加载 CLAUDE.md、.claude/rules/*.md、CLAUDE.local.md、~/.claude/CLAUDE.md 及（无 CLAUDE.md 时由内置 agents-md mod 加载）AGENTS.md（project_rules，docs-llms-full.txt L37059、L43987）；.claude/skills/、~/.claude/skills/ 与旧版 .claude/commands/ 已合并为同一套技能机制，启动时加载简介、模型按需通过 Skill 工具装载或用户用 /skill-name 调用（skill_directory，L48430-L48438）；.claude/agents/*.md 与 ~/.claude/agents/*.md 定义可复用的子代理角色模板，~/.claude/output-styles/ 也支持用户新增输出风格（role_template，L50080-L50220、L80373）。技能支持 !`command` 动态上下文注入由框架在装载时执行，子代理 frontmatter 支持 hooks 由框架在事件点执行，二者均计入 executable_items（L48554、L50153、L50709）。可选：动态工作流在 Pro 档默认关闭（L54568）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/memory",
+          "locator": "How CLAUDE.md files load",
+          "lines": "docs-llms-full.txt L37059-L37120",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "说明 CLAUDE.md、rules 与 AGENTS.md 的自动装载规则。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/skills",
+          "locator": "开头说明；Inject dynamic context",
+          "lines": "docs-llms-full.txt L48430-L48438；L48544-L48556",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "自定义命令已合并入技能机制，技能支持 !`command` 在装载时由框架执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/sub-agents",
+          "locator": "Configure subagents；Hooks in subagent frontmatter",
+          "lines": "docs-llms-full.txt L50080-L50220；L50709-L50731",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "子代理定义作为可复用角色模板装载，且 frontmatter 支持 hooks 由框架执行。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源产品按官方文档推断。因官方文档明确说明 .claude/commands/ 已合并入 skills 机制（L48438），按总则 R8 不重复计 prompt_template。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": [
+          "skill_directory",
+          "role_template"
+        ]
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "save",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：官方 settings hooks、mods 事件 API 覆盖全部七个阶段，且均在 CLI 默认入口直接开放：input（UserPromptSubmit、UserPromptExpansion、prompt.submit，docs-llms-full.txt L68726）；model_call（mod 的 turn.step 可改写模型或直接回答，L42183）；tool_before_after（PreToolUse、PostToolUse、PermissionRequest、SubagentStart、tool.call、tool.check，L68726）；save（mod 的 session.append 在会话记录写入存储前触发并可改写消息内容，L44165、claude-code.d.ts L3591-L3599）；end（Stop、SubagentStop、SessionEnd、session.end，L68726）；context_compaction（PreCompact、PostCompact、session.compact，L68726、claude-code.d.ts L3601-L3607）；session_start（SessionStart、Setup、session.start，L68726）。各阶段均有可阻断、改写或注入的处理器，故 observe_only 为 []。内置 mod（diff、telemetry、agents-md 可在 /plugin 单独停用，privacy 随二进制内置）默认已挂于 session_start、input、tool_before_after、end。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/hooks",
+          "locator": "Hook events 表",
+          "lines": "docs-llms-full.txt L68724-L68760",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "发行版全部入口 / CLI 默认直接开放",
+          "note": "列出 SessionStart、Setup、UserPromptSubmit、PreToolUse、PostToolUse、SubagentStart/Stop、Stop、PreCompact/PostCompact、SessionEnd 等事件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/plugins/mods/events",
+          "locator": "Follow a turn；mods reference 表",
+          "lines": "docs-llms-full.txt L42176-L42213；L44165",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "turn.step 可拦截并改写模型请求，session.append 在会话行落盘前触发并可改写内容。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/anthropics/claude-code/blob/6e1e44f6433bfa17d198e932bff53373aa229eea/mods/README.md#L10-L14",
+          "locator": "mods/README.md；各内置 mod register.ts",
+          "lines": "L10-L14",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置 mod",
+          "note": "diff、telemetry、agents-md、privacy 默认加载，挂有 session.start、prompt.submit、prompt.context、agent.spawn、tool.call、tool.check、session.end。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源核心按官方文档和内置 mod 源码推断。cc-plugin-sec-default 仅在托管设置或 Team/Enterprise 组织加载，本配置为个人 Pro 账号不加载。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "input",
+          "tool_before_after",
+          "end",
+          "session_start"
+        ],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "save",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": []
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：Claude Code 发行版支持通过 claude -p（可配合 --output-format json/stream-json 与 --input-format stream-json）以 CLI 子进程非交互模式嵌入其他程序（docs-llms-full.txt L32322-L32350、L63557）；官方 Python/TypeScript Agent SDK 同样是在背后启动 claude CLI 二进制子进程运行代理循环（L56063），按 F32 library 条目规则归入 cli_subprocess，且同一安装加 -p 即可使用，故 needs_official_package 为 []。claude -p 需显式加 -p 参数（无参数直接运行 claude 进入交互会话，L63555），故 via_default_entry 为 []。另外 claude mcp serve 仅将单步工具暴露给 MCP 客户端（L36177-L36235），文档未将其作为完整代理循环工具入口说明，不计入 public_protocol。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/headless",
+          "locator": "Run Claude Code programmatically › Basic usage",
+          "lines": "docs-llms-full.txt L32322-L32350",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "发行版程序化入口",
+          "note": "claude -p 提供非交互 CLI 子进程嵌入方式。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/agent-sdk/overview",
+          "locator": "Compare the Agent SDK to other Claude tools",
+          "lines": "docs-llms-full.txt L56059-L56068",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Agent SDK 入口",
+          "note": "官方 Agent SDK 在背后运行 Claude Code CLI 二进制子进程。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源核心按官方文档推断。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：发行版支持四种任务触发来源：user_interaction（交互式终端、claude \"query\" 等，docs-llms-full.txt L63555）；api（claude -p 与 Agent SDK，按 F32 口径计入，L32322、L56063，不进 via_default_entry）；schedule（默认注册的 CronCreate 工具与 /loop 技能支持会话内定时任务，L47638、L103431；云端定时任务属托管服务不计入）；external_event（默认注册的 Monitor 工具可后台运行事件源命令或连 WebSocket 并把每条输出作为事件送回会话触发模型响应，且 macOS/Linux 默认开启跨会话消息收件 socket 可接收其他会话发来的消息唤醒当前会话，另可用 --channels 接入 MCP 事件推送，L15821、L19906、L103445、L103777-L103789）。CLI 默认入口直接开放 user_interaction、schedule 与 external_event（Monitor/跨会话消息）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/cli-reference",
+          "locator": "CLI commands 表",
+          "lines": "docs-llms-full.txt L63555-L63557",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认入口 / 非交互入口",
+          "note": "默认 claude 进入交互会话，claude -p 提供 API/子进程入口。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/scheduled-tasks",
+          "locator": "开头说明；Compare scheduling options",
+          "lines": "docs-llms-full.txt L47638-L47665；L103431",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "CronCreate 与 /loop 默认可用，支持会话内定时触发。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Monitor tool",
+          "lines": "docs-llms-full.txt L103445；L103777-L103789",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "交互式终端默认配置",
+          "note": "Monitor 默认注册，可后台监视日志、文件变化或 WebSocket 并逐行送回事件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/channels",
+          "locator": "Use channels to push messages",
+          "lines": "docs-llms-full.txt L15821-L15835",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "发行版可选入口",
+          "note": "channels 插件可将外部事件推入运行中的会话。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源核心按官方文档推断。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "schedule",
+          "external_event"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "推断：随前台进程。默认入口 claude 在当前终端前台运行，不脱离终端常驻，关闭终端或退出 claude 后进程即结束（docs-llms-full.txt L63555、L73063-L73065）。可选：claude --bg 与 claude agents 会拉起后台守护进程 claude daemon（L1310、L63616）。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/cli-reference",
+          "locator": "CLI commands 表（claude）",
+          "lines": "docs-llms-full.txt L63555；L63616",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认入口",
+          "note": "默认 claude 启动前台交互会话，--bg 为可选后台会话参数。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/interactive-mode",
+          "locator": "General controls（Ctrl+C、Ctrl+D）",
+          "lines": "docs-llms-full.txt L73063-L73065",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认入口",
+          "note": "交互式终端进程随退出快捷键或终端关闭结束。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源核心按官方文档推断。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "推断：存在两层队列：1）交互输入队列（interactive_queue）为 in_memory：任务运行中提交的消息在当前会话内存中排队，当前工具 Batch 或回合结束后依次送入，文档未说明未发送的排队消息能在崩溃重启后自动续发（docs-llms-full.txt L73412-L73436）；2）会话内定时任务（CronCreate / /loop）定义存盘，文档明确说明使用 --resume 或 --continue 重新打开会话时会自动恢复未过期的定时任务并继续按计划触发（L47649、L103431），按 F35 取最强一层保证记 persistent。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/scheduled-tasks",
+          "locator": "开头说明；CronCreate 工具表项",
+          "lines": "docs-llms-full.txt L47649；L103431",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认配置",
+          "note": "CronCreate 定时任务在 --resume 或 --continue 打开会话后自动恢复未过期任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/interactive-mode",
+          "locator": "Queue messages while Claude works",
+          "lines": "docs-llms-full.txt L73412-L73436",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认配置",
+          "note": "运行中提交的后续消息在当前会话中排队等待发送。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源核心按官方文档推断。interactive_queue 记 in_memory，整体因 CronCreate 随 --resume 恢复继续触发按 F35 规则取最强层记 persistent。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "value_note": "推断：1）blocking_approval：即使在默认 auto 模式下，分类器无法审核或询问的动作以及部分高风险/外部路径操作仍会停下弹出权限审批对话框（permission，docs-llms-full.txt L80921、permission-modes），且默认注册的 AskUserQuestion 工具会暂停等待用户回答多选提问（question，L103429、L103532-L103544）；2）message_notification：在任务完成或等待权限审批且用户离开终端时，默认在检测到的终端（Ghostty、Kitty、iTerm2 发送桌面通知，Apple Terminal 发送响铃字符）触发通知（依赖终端类型与通知设置），另默认注册 PushNotification 工具可发送桌面通知（L102925-L102930、L103448）。SendFeedback 仅将产品反馈草稿本地排队供 /feedback 复核（非任务待办），ReportFindings 仅在代码审查指令激活时使用（非通用结构化任务交接），均不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/tools-reference",
+          "locator": "Built-in tools 表（AskUserQuestion、PushNotification）；AskUserQuestion tool behavior",
+          "lines": "docs-llms-full.txt L103429；L103448；L103532-L103544",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认配置",
+          "note": "AskUserQuestion 默认阻塞等待回答；PushNotification 默认注册可发桌面通知。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://code.claude.com/docs/en/terminal-config",
+          "locator": "Get a terminal bell or notification",
+          "lines": "docs-llms-full.txt L102923-L102932",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "CLI 默认配置",
+          "note": "默认在任务完成或等待权限提示且用户离开终端时发送终端桌面通知或响铃。"
+        }
+      ],
+      "confidence": "low",
+      "coder_note": "闭源核心按官方文档推断。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

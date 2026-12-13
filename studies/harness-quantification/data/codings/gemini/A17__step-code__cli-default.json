@@ -1,0 +1,1517 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A17__step-code__cli-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码（内部开发线 14671f3 交叉核对）。默认 TUI 入口直接运行 agentLoop 模型循环：模型返回 toolCall 时执行工具并将结果交回模型，无 toolCall 且无后续队列消息时结束本轮。workflow 工具默认注册，但其在单次工具调用内于 QuickJS/WASM 沙箱中跑完并返回结果给同一模型循环（总则 R8），不接管主循环后续步骤；/goal 与 /cron 为回合间自动续发，每个回合内部仍为模型循环。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/agent-core/src/agent-loop.ts",
+          "locator": "packages/agent-core/src/agent-loop.ts: runLoop",
+          "lines": "L196-L333",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "CLI 默认入口主循环",
+          "note": "主执行循环按模型输出决定是否执行工具并将 toolResults 交回模型，直至无工具调用且无待处理后续消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/step-workflow.ts",
+          "locator": "packages/coding-agent/src/features/workflow/step-workflow.ts: execute",
+          "lines": "L204-L255",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "workflow 工具",
+          "note": "workflow 在单次工具调用内运行 QuickJS 脚本并返回 workflowToolResult 给同一模型循环。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已逐项核对 CLI 子命令（auth/models/session/config）、启动参数（args.ts：-p/--mode/json/rpc/--sdk-stdio/--plan/-c/-r）及内置与扩展斜杠命令表（BUILTIN_SLASH_COMMANDS、/plan、/cron、/goal、/ultracode、/workflows 等），均未改变任务主控制方式，故 secondary_modes 为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。Step capabilities 扩展默认无条件注册 task_create、task_update、task_get、task_list 四个结构化任务表工具，将任务条目与状态（pending/in_progress/completed/deleted）及依赖持久化到会话条目并展示，但不强制按表顺序执行。可选：/plan 或 --plan 计划模式仅限用户显式进入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-capabilities.ts",
+          "locator": "packages/coding-agent/src/features/step-capabilities.ts: createStepCapabilitiesExtension",
+          "lines": "L22-L49",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "CLI 默认加载扩展",
+          "note": "无条件组合并注册 task 与 plan 等扩展。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-tasks.ts",
+          "locator": "packages/coding-agent/src/features/step-tasks.ts: createStepTasksExtension",
+          "lines": "L308-L320",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册的任务管理工具",
+          "note": "注册 task_create 等四项工具，声明“records work; it does not execute or delegate it”，状态作为会话条目持久化。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-plan.ts",
+          "locator": "packages/coding-agent/src/features/step-plan.ts: file header",
+          "lines": "L8-L11",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "计划模式入口",
+          "note": "明确只有用户可通过 /plan 或 --plan 进入计划模式，模型无法自行进入。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "verification_condition",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。1) model_end_signal：主循环在模型无工具调用且无后续消息时结束，且模型可通过默认注册的 update_goal(status=\"complete\") 结束目标续跑（说明要求用户或指令明确要求时才建 goal，但代码不拦，按总则 R3 第一档计入）；2) verification_condition：默认注册的 workflow 工具中模型传入 schema 派生子代理时，框架会校验输出结构并在不匹配时按 retries 重试（WorkflowSchemaError）；3) budget：workflow iterate() 默认 DEFAULT_MAX_ITERATIONS=20 与子代理默认超时 DEFAULT_AGENT_TIMEOUT_MS=30 分钟，以及 subagent 后台通道每轮默认超时 3600 秒；4) user_interrupt：交互界面按 Esc 或 AbortSignal 中止任务。可选：--completion-check git-committed 与 --completion-review 需在 print/json 模式下显式传参开启。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/agent-core/src/agent-loop.ts",
+          "locator": "packages/agent-core/src/agent-loop.ts: runLoop",
+          "lines": "L268-L333",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主循环结束与中断",
+          "note": "无工具调用且无跟进消息时正常结束；signal 中止（aborted）时提前返回。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/runtime.ts",
+          "locator": "packages/coding-agent/src/features/workflow/runtime.ts: DEFAULT_MAX_ITERATIONS / validateWorkflowSchema",
+          "lines": "L667-L683",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册的 workflow 子代理与迭代预算",
+          "note": "iterate() 默认最多 20 轮（max_iterations），子代理默认超时 30 分钟，且对带 schema 的子代理输出做校验并重试。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-schedule.ts",
+          "locator": "packages/coding-agent/src/features/step-schedule.ts: update_goal",
+          "lines": "L1208-L1220",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册的 goal 工具",
+          "note": "模型调用 update_goal 将目标标为 complete 时停止续跑。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/README.md#L161",
+          "locator": "README.md: Common shortcuts",
+          "lines": "L161",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "TUI 快捷键",
+          "note": "Esc 中断正在运行的任务。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。1) call_retry：AgentSession._prepareRetry 自动重试可重试模型错误，且默认 approve-for-me 模式下 StepAutoResumeController 在模型/传输错误后自动延时续跑；2) model_self_repair：工具执行错误、参数校验失败及 beforeToolCall 拦截理由作为错误工具结果回传模型，且不完整回合恢复（createIncompleteTurnRecoveryMessage）与流中断恢复（step-stream-recovery）向模型注入恢复提示；3) escalate_to_human：默认注册的 goal 续跑在回合以错误结束时自动转入 blocked 或 usage_limited 状态暂停自动推进，提示用户用 /goal resume 从原目标状态接着走；4) framework_input_repair：validateToolArguments 在校验前调用 normalizeOptionalNulls 与 Value.Convert 做类型转换，edit 工具的 prepareEditArguments 与 clarify_user 的 prepareClarifyArguments 在校验前修整参数格式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/agent-session.ts",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _handlePostAgentRun",
+          "lines": "L2218-L2338",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主会话错误处理与恢复",
+          "note": "可重试错误触发 retry；空回合或缺失工具调用注入恢复提示继续。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step.ts",
+          "locator": "packages/coding-agent/src/features/step.ts: StepAutoResumeController setup",
+          "lines": "L254-L260",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "approve-for-me 默认权限模式",
+          "note": "approve-for-me 默认启用 autoResume，在模型错误结算后有界自动续跑。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-schedule.ts",
+          "locator": "packages/coding-agent/src/features/step-schedule.ts: onAgentSettled",
+          "lines": "L789-L798",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册的 goal 续跑",
+          "note": "错误结束时将 goal 转为 usage_limited 或 blocked 并暂停自动续跑，等待用户 /goal resume 恢复。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/providers/src/utils/validation.ts",
+          "locator": "packages/providers/src/utils/validation.ts: validateToolArguments",
+          "lines": "L317-L339",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "工具调用参数校验",
+          "note": "校验前执行 normalizeOptionalNulls 与 Value.Convert / coerceWithJsonSchema 进行类型转换。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。CLI 默认入口（step）在同一个进程内构造 InteractiveMode 前端与 AgentSession / agentLoop 执行核心并直接调用。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/apps/cli/src/main.ts",
+          "locator": "apps/cli/src/main.ts: dispatchStepAppMode",
+          "lines": "L885-L915",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "CLI 默认交互入口",
+          "note": "在同进程内创建 InteractiveMode 并传入 runtimeHost 启动交互循环。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。read_file、edit_file、write_file、task_*、workflow（QuickJS/WASM 进程内沙箱）等工具在执行核心主进程运行；run_command（bash 工具）通过 spawnShellChild 另起 shell 子进程执行，预装内置插件 steppage 的 steppage-mcp 通过 StdioClientTransport 另起 stdio 子进程运行，subagent 亦通过子进程运行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/tools/read.ts",
+          "locator": "packages/coding-agent/src/core/tools/read.ts: defaultReadOperations",
+          "lines": "L57-L61",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置文件工具",
+          "note": "文件工具直接在主进程调用 Node fs/promises 接口读写文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/tools/bash.ts",
+          "locator": "packages/coding-agent/src/core/tools/bash.ts: defaultBashOperations",
+          "lines": "L133-L165",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置命令执行工具",
+          "note": "通过 spawnShellChild 启动子进程执行 shell 命令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/plugins.ts",
+          "locator": "packages/coding-agent/src/step/plugins.ts: PREINSTALLED_BUILTIN_PLUGINS",
+          "lines": "L44-L96",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "预装内置插件 steppage",
+          "note": "默认预装 steppage 插件，声明 stdio MCP 服务 steppage-mcp，由 StdioClientTransport 启动子进程。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。执行核心层的 SessionManager 负责持有会话消息、分支、压缩与自定义状态条目，并持久化到 ~/.stepcode/agent/sessions/ 下的 JSONL 文件，恢复时由执行核心直接读回。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/session-manager.ts",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: SessionManager",
+          "lines": "L33-L90",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话状态持久化",
+          "note": "执行核心的 SessionManager 管理会话历史与条目并读写本机 JSONL 会话文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/environment.ts",
+          "locator": "packages/coding-agent/src/step/environment.ts: resolveStepSessionDir",
+          "lines": "L60-L62",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Step 会话目录",
+          "note": "默认将各会话保存在 ~/.stepcode/agent/sessions 下。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。默认每个会话分配唯一 sessionId（UUID）并按会话编号分别写入独立 JSONL 文件；同一目录启动的各会话默认共用同一工作目录（process.cwd()），不默认创建独立工作树、进程或容器。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/session-manager.ts",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: SessionHeader",
+          "lines": "L35-L47",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话标识与存储隔离",
+          "note": "每个会话头记录独立 id 与共享 cwd，按会话文件分开保存状态。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。packages/providers 内置多种协议适配器（openai-completions、openai-responses、anthropic-messages、google-generative-ai 等），默认安装后用户只需在 ~/.stepcode/agent/models.json 添加提供方配置即可启用（总则 R2；本字段按具备的协议能力判）。钉住环境使用的内置 step 提供方走 openai-completions 协议。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/models.md#L121-L130",
+          "locator": "packages/coding-agent/docs/models.md: Supported APIs",
+          "lines": "L121-L130",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认支持的模型接口协议",
+          "note": "文档写明 ~/.stepcode/agent/models.json 支持 openai-completions、openai-responses、anthropic-messages、google-generative-ai 四种接口协议。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-provider/index.ts",
+          "locator": "packages/coding-agent/src/features/step-provider/index.ts: createStepProviderConfigFromResolved",
+          "lines": "L28-L37",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 Step 提供方",
+          "note": "内置 step 提供方使用 openai-completions 协议。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。1) native_structured：通过模型接口原生 toolCall 字段发出调用，由 agent-loop 按结构化参数校验并执行；2) protocol_translation：默认预装内置 steppage 插件（提供 steppage-mcp 服务）并支持经配置添加 MCP 服务，框架将 MCP 工具转成模型可调用工具；3) script_dispatch：默认注册的 workflow 工具允许模型编写 JavaScript 脚本在 QuickJS/WASM 沙箱中运行，并在脚本内调用 agent() / iterate() 派生与 subagent 同源的子代理。参数校验失败或工具未找到时作为 error ToolResult 返回模型自修。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/agent-core/src/agent-loop.ts",
+          "locator": "packages/agent-core/src/agent-loop.ts: runLoop / prepareToolCall",
+          "lines": "L737-L805",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "从 assistant message 的 toolCall 块读取结构化参数并校验执行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/plugins.ts",
+          "locator": "packages/coding-agent/src/step/plugins.ts: PREINSTALLED_BUILTIN_PLUGINS",
+          "lines": "L44-L96",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "预装 MCP 工具转换",
+          "note": "默认预装 steppage 插件暴露 steppage-mcp 工具供模型调用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/agent-runner.ts",
+          "locator": "packages/coding-agent/src/features/workflow/agent-runner.ts: createDefaultWorkflowAgentRunner",
+          "lines": "L23-L49",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "workflow 脚本分派",
+          "note": "workflow 脚本里的 agent() 走 runStepSubagentProcess 派生子代理。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。内置子代理（general/explore/review/planner）均未绑定不同默认型号，默认继承主模型；但默认注册的 workflow 工具允许主模型在脚本中通过 agent(prompt, { model, effort }) 为子代理指定型号与推理强度（effort）。辅助调用方面，上下文压缩与分支摘要使用当前主模型 this.model，其余核对清单项（标题生成、动作审核分类、联网搜索与网页抓取、媒体理解独立模型、生成类工具）均无，故 auxiliary_models 记 single_fixed。可选：用户可通过 /model、/effort 命令切换主模型或推理强度。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/agent-runner.ts",
+          "locator": "packages/coding-agent/src/features/workflow/agent-runner.ts: createDefaultWorkflowAgentRunner",
+          "lines": "L41-L50",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "workflow 子代理型号与推理强度",
+          "note": "将模型在 workflow 脚本中指定的 options.model 与 options.effort 传给 runStepSubagentProcess。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent-agents.ts",
+          "locator": "packages/coding-agent/src/features/step-subagent-agents.ts: BUILTIN_AGENTS",
+          "lines": "L56-L87",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置子代理定义",
+          "note": "四个内置子代理均未设独立默认 model。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/agent-session.ts",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _runAutoCompaction / compact",
+          "lines": "L3611-L3620",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "上下文压缩与分支摘要辅助调用",
+          "note": "压缩与分支摘要均调用 _getSummarizationRequestAuth(this.model)，使用当前主模型。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "auxiliary_models 核对清单：标题生成（无，session-summary.ts 仅截取文本）、上下文压缩或摘要（有，用当前主模型 this.model）、动作审核分类（无，permissions.ts 规则匹配）、联网搜索与网页抓取（无内置工具）、媒体理解（无单独模型，read 工具将图片直接交给支持视觉的主模型）、生成类工具（无）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit",
+        "call_count",
+        "time"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit",
+          "call_count",
+          "time"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 由公开 main 快照 29eb460 代替编码。1) output_limit：simple-options 默认用 model.maxTokens（Step 模型默认取自发现的上下文窗口或 fallback 256_000）限制单次输出并按上下文余量裁剪，且 stopReason === \"length\" 时 agent-loop 拒绝执行可能截断的工具调用并返回错误、AgentSession 对可恢复长度截断自动压缩后重试一次；2) call_count：默认注册的 workflow iterate() 设有 DEFAULT_MAX_ITERATIONS=20（到达即停），另 DEFAULT_MAX_AGENTS=1000 限制单次工作流派生代理总数；3) time：workflow 子代理默认超时 DEFAULT_AGENT_TIMEOUT_MS=30 分钟，subagent 后台通道每轮默认超时 SUBAGENT_BACKGROUND_TIMEOUT_DEFAULT_SECONDS=3600 秒。可选：workflow 的 budgetTotal 与 goal 的 token_budget 默认均不设上限，由调用方或 /ultracode、/goal budget 指定。cron 周期任务 7 天自动过期属触发来源存活期限，不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/providers/src/api/simple-options.ts",
+          "locator": "packages/providers/src/api/simple-options.ts: buildBaseOptions",
+          "lines": "L20-L40",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "单次模型输出上限",
+          "note": "默认取 model.maxTokens 并经 clampMaxTokensToContext 限制请求 maxTokens。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/agent-core/src/agent-loop.ts",
+          "locator": "packages/agent-core/src/agent-loop.ts: failToolCallsFromTruncatedMessage",
+          "lines": "L497-L524",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "输出长度截断处理",
+          "note": "stopReason === \"length\" 时拒绝执行工具调用并向模型报错以重发。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/runtime.ts",
+          "locator": "packages/coding-agent/src/features/workflow/runtime.ts: DEFAULT_MAX_ITERATIONS / DEFAULT_AGENT_TIMEOUT_MS",
+          "lines": "L58-L62",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "workflow 默认次数与时长上限",
+          "note": "iterate() 默认最多 20 轮停止，子代理默认超时 30 分钟。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/settings-manager.ts",
+          "locator": "packages/coding-agent/src/step/settings-manager.ts: SUBAGENT_BACKGROUND_TIMEOUT_DEFAULT_SECONDS",
+          "lines": "L55",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "subagent 后台通道默认超时",
+          "note": "后台通道每轮默认限时 3600 秒。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以公开 main 近似提交 29eb460（交叉核对内部开发线 14671f3）编码。主循环 agent-loop.ts 在内存中维护 currentContext.messages，每轮直接取该顺序消息列表经 transformContext（默认启用 clm-v1 时仅覆盖已接受的 CLM 前缀并追加提示）与 convertToLlm 转为请求消息发出；sessionManager.buildSessionContext 仅在载入、恢复、压缩或切分支时重建消息列表。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/agent-core/src/agent-loop.ts#L347-L360",
+          "locator": "packages/agent-core/src/agent-loop.ts: streamAssistantResponse",
+          "lines": "L347-L360",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认路径主循环每次向模型发请求",
+          "note": "每轮直接取内存中的 context.messages，经可选 transformContext 与 convertToLlm 后组装请求。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/agent-session.ts#L1132-L1163",
+          "locator": "packages/coding-agent/src/core/agent-session.ts: _installLiveContext",
+          "lines": "L1132-L1163",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 clm-v1 上下文投影",
+          "note": "默认 clm-v1 仅在存在已接受的编辑检查点时替换前缀并追加提示，不从磁盘事件流每轮逐类重建。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。truncation：tool-output.ts 的 boundToolResultContent 将超过 2,000 行或 50 KiB 的工具结果截短并把完整内容写入 session 目录 tool-output/ 下留 Full output 路径；summarization：上下文达阈值或溢出时由原生 compaction 与默认开启的 AutoClmController 调模型生成摘要替换旧历史。可选：在 settings 中将 contextProjection 设为 lightweight-v1 可启用请求时裁剪。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/tools/tool-output.ts#L34-L55",
+          "locator": "packages/coding-agent/src/core/tools/tool-output.ts: boundToolResultContent",
+          "lines": "L34-L55",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认路径全部工具结果",
+          "note": "超过 2,000 行或 50 KiB 的工具结果截短为头部预览，完整文本写入磁盘并附 Full output 路径。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/compaction/compaction.ts#L1033-L1060",
+          "locator": "packages/coding-agent/src/core/compaction/compaction.ts: compact",
+          "lines": "L1033-L1060",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认开启的自动阈值/溢出压缩",
+          "note": "调用模型对旧历史生成摘要并替换保留点之前的消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/compaction/live-context/auto-compaction.ts#L145-L160",
+          "locator": "packages/coding-agent/src/core/compaction/live-context/auto-compaction.ts: AutoClmController",
+          "lines": "L145-L160",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认开启的 autoClm",
+          "note": "在独立有界循环中调模型对过时观测块做摘要替换。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。user_specified：支持 CLI @file 参数与交互界面粘贴图片随消息附入；keyword：默认注册的 search_files 工具提供字面文本检索。代理用 run_command 自跑搜索程序不计；search_web 属网页检索不计；技能目录仅按需读取不计。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/cli/file-processor.ts#L26-L40",
+          "locator": "packages/coding-agent/src/cli/file-processor.ts: processFileArguments",
+          "lines": "L26-L40",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "CLI 默认入口",
+          "note": "将命令行 @file 参数解析为文本内容与图片附件并随初始消息送入上下文。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/tool-profile.ts#L1674-L1695",
+          "locator": "packages/coding-agent/src/step/tool-profile.ts: search_files",
+          "lines": "L1674-L1695",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "Step 默认工具集",
+          "note": "默认注册 search_files 工具，按字面字符串检索项目文件内容。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。每次会话启动时，resource-loader.ts 自动从全局代理目录及当前工作目录/祖先目录读取 AGENTS.override.md、AGENTS.md、CLAUDE.md 等用户维护的说明文件注入上下文；未见跨会话自动摘要、结构化记忆条目或记忆检索库。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/resource-loader.ts#L70-L85",
+          "locator": "packages/coding-agent/src/core/resource-loader.ts: loadContextFileFromDir",
+          "lines": "L70-L85",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认会话启动资源加载",
+          "note": "在目录中查找并读取 AGENTS.override.md、AGENTS.md、CLAUDE.md 作为会话上下文文件。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "event_log",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。event_log：会话以 JSONL 树持久化，除 message 外还包含 compaction（含 firstKeptEntryId 决定回放起点）、model_change、thinking_level_change、branch_summary 等控制条目；external_reference（条件触发）：工具输出超过 2,000 行或 50 KiB 时，完整文本跨进程保存在会话目录 tool-output/tool-*.txt（保留 7 天），记录中仅留截短预览与路径。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/session-manager.ts#L62-L162",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: SessionEntry",
+          "lines": "L62-L162",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认会话 JSONL 持久化",
+          "note": "SessionEntry 包含 message、compaction、model_change、thinking_level_change、branch_summary 等条目类型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/tools/tool-output.ts#L17-L55",
+          "locator": "packages/coding-agent/src/core/tools/tool-output.ts: retainToolOutputText / boundToolResultContent",
+          "lines": "L17-L55",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "超限工具输出落盘引用",
+          "note": "超限输出完整写入 tool-output/tool-*.txt（7 天过期清理），会话消息仅留截短内容与 Full output 路径。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。通过 --continue (-c)、--resume (-r) 或交互命令 /resume 载入会话 JSONL，调用 sessionManager.buildSessionContext() 重建消息历史、模型与思考档位，再等待下一条用户输入或提示继续运行；不保存可执行步骤检查点。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/cli/args.ts#L336-L339",
+          "locator": "packages/coding-agent/src/cli/args.ts: parseArgs",
+          "lines": "L336-L339",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "CLI 恢复入口",
+          "note": "提供 --continue (-c) 与 --resume (-r) 参数恢复历史会话。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/sdk.ts#L226-L238",
+          "locator": "packages/coding-agent/src/core/sdk.ts: createAgentSession",
+          "lines": "L226-L238",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话恢复重建",
+          "note": "从 sessionManager.buildSessionContext() 重建历史消息与模型/思考档位。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。恢复时 buildSessionContext() 带回对话消息与工具调用结果（ToolResultMessage）；session_start 钩子同时从会话 CustomEntry 恢复任务列表（step-tasks）与持续目标（step-goal，/goal resume 可继续）。不恢复工作区文件；子代理后台通道属进程内运行时状态，session_shutdown 时即停止且 subagent 工具无 session_id 续接参数，故不计 subagent_links。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/session-manager.ts#L482-L490",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: buildSessionContext",
+          "lines": "L482-L490",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话恢复上下文重建",
+          "note": "从持久化条目重建对话消息与其中的工具结果消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-schedule.ts#L1103-L1119",
+          "locator": "packages/coding-agent/src/features/step-schedule.ts: session_start handler",
+          "lines": "L1103-L1119",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认启用的目标扩展",
+          "note": "session_start 时从 step-goal 自定义条目恢复持续目标快照。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-tasks.ts#L519",
+          "locator": "packages/coding-agent/src/features/step-tasks.ts: session_start handler",
+          "lines": "L519",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认启用的任务工具",
+          "note": "session_start 时调用 restoreTasks 从会话条目恢复任务清单。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent.ts#L858-L860",
+          "locator": "packages/coding-agent/src/features/step-subagent.ts: session_shutdown comment",
+          "lines": "L858-L860",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "子代理后台通道生命周期",
+          "note": "后台通道属于当前会话运行时，退出或切换会话时停止，不跨进程恢复。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。交互模式下提供 /fork（从历史用户消息分叉出新会话，原会话保留）、/clone（在当前叶节点复制新会话）及 /tree（在同一会话文件树内切换分支）。无工作区文件快照回退、外部补偿操作或恢复重跑幂等去重。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/agent-session-runtime.ts#L374-L455",
+          "locator": "packages/coding-agent/src/core/agent-session-runtime.ts: AgentSessionRuntime.fork",
+          "lines": "L374-L455",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "会话分叉与克隆",
+          "note": "基于指定叶节点创建分支会话文件，原会话保留。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/apps/cli/src/ui/interactive-mode.ts#L5228-L5260",
+          "locator": "apps/cli/src/ui/interactive-mode.ts: handleForkCommand / handleCloneCommand",
+          "lines": "L5228-L5260",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "CLI TUI 分叉命令",
+          "note": "提供 /fork 与 /clone 命令调用 runtimeHost.fork 创建可独立继续的分支会话。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "allow",
+        "default_outside_write": "allow",
+        "default_network": "allow"
+      },
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。可配置规则按工具类别/工具名表达：三档内置模式（ask / approve-for-me / full-access）、--tool-override <tool=allow|confirm|deny> 及 --tools/--no-tools；未提供用户可配置的路径、命令文本或网络目标规则（危险命令检测名单为代码内置）。默认 approve-for-me 下，写工作区内/外文件、常规 shell 命令与命令联网均直接放行（仅内置危险命令或无法解析的命令触发确认）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/permissions.ts#L46-L73",
+          "locator": "packages/coding-agent/src/step/permissions.ts: STEP_PERMISSION_PRESETS",
+          "lines": "L46-L73",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置权限档位",
+          "note": "定义 ask、approve-for-me、full-access 三档按动作类别与危险命令策略控制放行或确认。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/permissions.ts#L480-L505",
+          "locator": "packages/coding-agent/src/step/permissions.ts: decideStepToolCall",
+          "lines": "L480-L505",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 approve-for-me 效果",
+          "note": "auto 模式下常规写文件、常规命令与工作区外读写均返回 allow，仅危险或未解析命令返回 confirm。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/cli/args.ts#L313-L335",
+          "locator": "packages/coding-agent/src/cli/args.ts: --tool-override",
+          "lines": "L313-L335",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "按工具名覆盖权限",
+          "note": "支持 --tool-override <tool=allow|confirm|deny> 按工具名设置权限效果。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/security.md#L33",
+          "locator": "packages/coding-agent/docs/security.md: No Built-in Sandbox",
+          "lines": "L33",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认无工作区外写与网络隔离",
+          "note": "文档明确 Step 无内置沙箱，工具以启动用户权限读写文件与运行命令。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。默认交互模式 approve-for-me 下，StepPermissionController.handleToolCall 在工具调用执行前拦截危险命令或无法完全解析的 shell 命令，弹出 context.ui.confirm 由用户逐次批准或拒绝。可选：用户先用 /plan 或 --plan 进入计划模式后，exit_plan_mode 会在任务层请求用户确认计划。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/permissions.ts#L620-L660",
+          "locator": "packages/coding-agent/src/step/permissions.ts: StepPermissionController.handleToolCall",
+          "lines": "L620-L660",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认 approve-for-me 交互模式",
+          "note": "在 tool_call 钩子中对危险或未解析命令调用 context.ui.confirm 等用户确认后才放行执行。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check",
+        "runtime_sandbox"
+      ],
+      "facets": {
+        "prompt_only": "present"
+      },
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。application_check：StepPermissionController.handleToolCall 在工具执行前按权限预设与命令策略检查并拦截；runtime_sandbox（仅限默认注册的 workflow 工具）：模型编写的工作流脚本在 QuickJS-on-WASM 中执行，无宿主机对象、文件、进程或网络直接访问能力，仅经登记宿主函数交互。prompt_only 为 present（部分兜底）：内置只读子代理 review 与 planner 提示不改文件但仍持有无只读检查的 run_command；可选的 /plan 模式同样依赖提示约束 run_command。文档明确无内置 OS 或容器隔离。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/permissions.ts#L620-L660",
+          "locator": "packages/coding-agent/src/step/permissions.ts: StepPermissionController.handleToolCall",
+          "lines": "L620-L660",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认工具调用前置检查",
+          "note": "在工具调用执行前由 Harness 代码按策略判断是否放行、确认或拒绝。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/vm.ts#L1-L40",
+          "locator": "packages/coding-agent/src/features/workflow/vm.ts",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册的 workflow 工具运行时",
+          "note": "工作流脚本在 QuickJS-on-WASM 中运行，隔离宿主机文件、进程与网络能力。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent-agents.ts#L69-L88",
+          "locator": "packages/coding-agent/src/features/step-subagent-agents.ts: BUILTIN_AGENTS",
+          "lines": "L69-L88",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "内置只读子代理 review 与 planner",
+          "note": "review 与 planner 声明为只读且提示不修改文件，但工具清单包含无只读检查的 run_command。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "核对清单：默认模式（approve-for-me，有代码检查）；不改设置可切换的内置模式（Ask/Full Access 有代码检查；/plan 提示约束 run_command）；默认内置子代理（explore 无写/命令工具；review 与 planner 声明只读但含 run_command，属部分兜底）；文档限制设置（无只读模式开关）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本 0.1.7 以近似提交 29eb460 编码。无单独审计账本，会话 JSONL 按顺序树（id/parentId）持久化 UserMessage、AssistantMessage（含思考内容与 ToolCall.id/name/arguments）及 ToolResultMessage（按 toolCallId 对应输出、details 与 isError）。审批放行不写持久决策条目（拒绝仅表现为错误结果），会话记录亦不带多账户用户身份字段。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/session-format.md#L55-L105",
+          "locator": "packages/coding-agent/docs/session-format.md: Message Types",
+          "lines": "L55-L105",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认会话 JSONL 持久化内容",
+          "note": "记录用户消息、助手思考/文本与带 id/name/arguments 的 ToolCall，以及按 toolCallId 关联的 ToolResultMessage。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/session-manager.ts#L62-L66",
+          "locator": "packages/coding-agent/src/core/session-manager.ts: SessionMessageEntry",
+          "lines": "L62-L66",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认会话 JSONL 条目",
+          "note": "每条消息经 SessionMessageEntry（含 id/parentId/timestamp）写入会话文件。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607（并交叉核对14671f32）编码。默认CLI入口无条件挂载Step capabilities扩展，注册subagent（含内置general/explore/review/planner及后台通道）与workflow（QuickJS/WASM沙箱）两个可创建并跟踪多步子代理的工具。cron与goal通过triggerTurn向主代理投递提示，不直接起独立代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/apps/cli/src/bootstrap/extensions.ts",
+          "locator": "apps/cli/src/bootstrap/extensions.ts#createStepExtensionFactories",
+          "lines": "L43-L72",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "CLI默认入口扩展注册",
+          "note": "CLI入口无条件注册Step capabilities扩展（含subagent与workflow）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-capabilities.ts",
+          "locator": "packages/coding-agent/src/features/step-capabilities.ts#createStepCapabilitiesExtension",
+          "lines": "L22-L48",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认注册能力",
+          "note": "默认组合注册subagent、workflow及ultraloop-opt-in。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent.ts",
+          "locator": "packages/coding-agent/src/features/step-subagent.ts#registerTool",
+          "lines": "L872-L968",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "默认委派工具",
+          "note": "注册subagent与agent_send工具，创建并跟踪--mode rpc子进程。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已交叉核对内部开发线提交14671f32，apps/cli/src/bootstrap/extensions.ts与29eb4607完全一致。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "known",
+      "value": [
+        "main_agent",
+        "workflow"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。主代理可直接调用subagent工具派出子代理（main_agent）；主代理调用workflow工具后由QuickJS/WASM运行时按脚本中的agent()/parallel()/pipeline()/iterate()派生子代理（workflow），且ultraloop-opt-in仅为软闸不拦截。cron与goal仅向主代理发triggerTurn提示；/workflows命令只列清单不直接创建代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent.ts",
+          "locator": "packages/coding-agent/src/features/step-subagent.ts#subagent",
+          "lines": "L872-L933",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "主代理委派",
+          "note": "主代理模型通过subagent工具直接发起单任务、并行或链式子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/step-workflow.ts",
+          "locator": "packages/coding-agent/src/features/workflow/step-workflow.ts#workflow",
+          "lines": "L144-L261",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "工作流编排",
+          "note": "workflow工具在沙箱VM中执行脚本，由运行时按脚本调用agent()派生子代理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/ultraloop-opt-in.ts",
+          "locator": "packages/coding-agent/src/features/workflow/ultraloop-opt-in.ts",
+          "lines": "L18-L21",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "工作流软闸",
+          "note": "注释写明未opt-in的workflow调用仅记录日志而不拦截。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已核对step-cron.ts、step-schedule.ts与step-workflow.ts的命令注册，均无user直接派生或framework_internal多步子代理。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。子代理作为独立--mode rpc --session-id子进程运行，维护各自会话上下文（independent_context）；默认委派不传可选参数时仅带自身systemPrompt与任务说明（start_context=task_brief）。模型可选run_in_background:true启动后台通道后，可通过agent_send action:\"reply\"向运行中或空闲的单子代理续发消息（messages）。默认子代理与父代理共用cwd（shared_files）；workflow内部agent()可额外指定readOnly/writable目录ACL，isolateWorkspace为内部参数不向模型暴露。权限继承方面，子进程以无界面--mode rpc运行，permissions.ts拒绝approve-for-me默认且rpc-adapter自动取消阻塞UI弹窗。step-tasks为单会话私有任务表，不跨父子共享。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/subagent/rpc-adapter.ts",
+          "locator": "packages/coding-agent/src/features/subagent/rpc-adapter.ts#createSubagentRpcSession",
+          "lines": "L237-L263",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "子代理上下文与工作目录",
+          "note": "子代理以独立--mode rpc --session-id进程启动，默认沿用input.cwd，仅注入角色systemPrompt与任务prompt。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent.ts",
+          "locator": "packages/coding-agent/src/features/step-subagent.ts#agent_send",
+          "lines": "L959-L968",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "父子消息通道",
+          "note": "agent_send action:\"reply\"可向已派出的单代理后台通道续发消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-tasks.ts",
+          "locator": "packages/coding-agent/src/features/step-tasks.ts",
+          "lines": "L1-L9",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "排除shared_state",
+          "note": "task_*工具将状态保存在当前会话的memory map与session entry中，不跨代理共享。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": "task_brief"
+      }
+    },
+    "F28": {
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。默认subagent（run_in_background:false）与workflow阻塞等待子代理完成后同步返回结果（synchronous_return）；交互界面下模型可选run_in_background:true启动后台通道，立即返回lane_id并在结束时以<agent-notification>唤醒父代理，支持agent_send查询/停止（async_wait）。默认前台委派路径上，打断当前回合或取消等待调用均通过AbortSignal向子进程发abort并清理，父会话关闭（session_shutdown）触发lifecycle.shutdown()终止子代理；因STEPCODE_SUBAGENT_CHILD=1禁止子代理再派生子代理或workflow，取消深度仅一层（direct_children）。注：可选的run_in_background:true后台通道在返回lane_id后脱离当轮signal，后续打断父代理回合不会自动取消后台通道（需agent_send stop或session_shutdown）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent.ts",
+          "locator": "packages/coding-agent/src/features/step-subagent.ts#execute",
+          "lines": "L861-L933",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "前台返回、后台异步与session_shutdown取消",
+          "note": "默认前台同步返回，run_in_background:true异步启动后台通道，session_shutdown调用lifecycle.shutdown()终止全部通道。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/subagent/rpc-adapter.ts",
+          "locator": "packages/coding-agent/src/features/subagent/rpc-adapter.ts#buildSubagentChildEnv",
+          "lines": "L221-L234",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "代理树深度与取消传播",
+          "note": "子进程设置CHILD_MARKER=1与STEP_DISABLE_WORKFLOW=1，禁止嵌套派生，代理树仅直接子代理一层。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/subagent/rpc-adapter.ts",
+          "locator": "packages/coding-agent/src/features/subagent/rpc-adapter.ts#runTurn",
+          "lines": "L305-L315",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "调用取消传播",
+          "note": "父调用signal中止时向子RPC进程发送abort命令。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "cancel_coverage按默认前台委派路径判定：1) 打断当前回合->signal中止子RPC（连带）；2) 取消等待调用->同signal中止子RPC（连带）；3) 取消父运行（session_shutdown退出/新开/重载会话）->lifecycle.shutdown()+trackDetachedChildPid终止子进程（连带）。三项均连带，故记all_ways。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": "direct_children",
+        "cancel_coverage": "all_ways"
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。内置工具与Step内联扩展（subagent/workflow/cron/goal等）编入核心代码（internal_code，默认在用且直接开放）；~/.stepcode/agent/extensions/与.stepcode/extensions/自动发现进程内扩展模块 via pi.registerTool（plugin_api，直接开放，默认无外置扩展在用）；支持MCP外部协议服务配置及/plugin市场（external_protocol_service，默认直接开放且预装内置插件steppage提供steppage-mcp，在Step Plan OAuth凭据下由resolveStepMcpEnvironment自动注入STEPFUN_API_KEY而默认在用）；step --sdk-stdio支持宿主为单次查询声明sdk-tools（embedder_declared，需加--sdk-stdio参数故不进via_default_entry）。未发现user_script注册独立工具。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/extensions.md",
+          "locator": "packages/coding-agent/docs/extensions.md：Overview / Extension Locations",
+          "lines": "L1-L125",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "plugin_api",
+          "note": "文档说明~/.stepcode/agent/extensions/与.stepcode/extensions/自动发现并加载扩展，可通过pi.registerTool注册工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/plugins.ts",
+          "locator": "packages/coding-agent/src/step/plugins.ts#PREINSTALLED_BUILTIN_PLUGINS",
+          "lines": "L42-L99",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "external_protocol_service默认在用",
+          "note": "PREINSTALLED_BUILTIN_PLUGINS=[\"steppage\"]，安装后自动配置steppage-mcp服务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/mcp-environment.ts",
+          "locator": "packages/coding-agent/src/step/mcp-environment.ts#resolveStepMcpEnvironment",
+          "lines": "L28-L49",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "OAuth下steppage凭据",
+          "note": "Step Plan OAuth登录的access令牌会自动作为STEPFUN_API_KEY传给steppage-mcp。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/stdio-host.ts",
+          "locator": "packages/coding-agent/src/step/stdio-host.ts#attachSdkTools",
+          "lines": "L694-L765",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "embedder_declared",
+          "note": "step --sdk-stdio允许嵌入方在单次查询中挂载sdk-tools。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已确认internal_code与external_protocol_service（steppage）在当前配置下默认在用。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "external_protocol_service"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "workflow_definition",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。五类机制均支持：启动自动读入AGENTS.override.md/AGENTS.md/CLAUDE.md（project_rules）；扫描~/.stepcode/agent/skills/、.stepcode/skills/、.agents/skills/、.claude/skills/按需装载技能或/skill:name调用（skill_directory）；~/.stepcode/agent/agents/*.md与.stepcode/agents/*.md定义可按名派给subagent的角色模板（role_template）；~/.stepcode/agent/workflows/saved/*.js与.stepcode/workflows/saved/*.js保存JS工作流并由QuickJS/WASM运行时按定义推进多步（workflow_definition，唯一进executable_items的项）；~/.stepcode/agent/prompts/*.md与.stepcode/prompts/*.md提供/name展开的提示模板（prompt_template）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/resource-loader.ts",
+          "locator": "packages/coding-agent/src/core/resource-loader.ts",
+          "lines": "L70-L75",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "project_rules",
+          "note": "自动发现并装载AGENTS.override.md、AGENTS.md与CLAUDE.md。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/skills.md",
+          "locator": "packages/coding-agent/docs/skills.md：Skills",
+          "lines": "L24-L42",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "skill_directory",
+          "note": "从~/.stepcode/agent/skills/、.stepcode/skills/、.agents/skills/、.claude/skills/发现技能。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent-agents.ts",
+          "locator": "packages/coding-agent/src/features/step-subagent-agents.ts#loadAgentsFromDirectory",
+          "lines": "L117-L145",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "role_template",
+          "note": "从用户和项目agents目录加载带frontmatter的角色模板供subagent按名选用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/workflow/step-workflow.ts",
+          "locator": "packages/coding-agent/src/features/workflow/step-workflow.ts#resolveWorkflowScript",
+          "lines": "L75-L115",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "workflow_definition",
+          "note": "从.stepcode/workflows/saved与~/.stepcode/agent/workflows/saved按名装载JS工作流并在沙箱VM执行。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/prompt-templates.md",
+          "locator": "packages/coding-agent/docs/prompt-templates.md",
+          "lines": "L5-L15",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "prompt_template",
+          "note": "从~/.stepcode/agent/prompts/*.md与.stepcode/prompts/*.md加载按/name展开的提示模板。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": [
+          "workflow_definition"
+        ]
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。扩展接口pi.on支持：input/before_agent_start（input，可拦截改写）、context/before_provider_request（model_call，可改写消息或请求）、tool_call/tool_result（tool_before_after，可阻断或改写结果）、agent_end/agent_settled/turn_end/session_shutdown（end，仅观察）、session_before_compact/session_compact/session_compact_failed（context_compaction，可取消或自定义压缩）、session_start（session_start，仅观察）。无以会话/快照写盘为本义的save钩子。所有支持阶段均经CLI默认自动发现的扩展目录直接开放；编进核心的Step内联扩展不可单独停用或替换，且预装steppage插件仅含MCP服务不含钩子，故in_use_by_default为[]。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/extensions/types.ts",
+          "locator": "packages/coding-agent/src/core/extensions/types.ts#ExtensionAPI",
+          "lines": "L1397-L1443",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "事件类型与干预返回签名",
+          "note": "列出全部pi.on事件点；end（agent_end/agent_settled/turn_end/session_shutdown）与session_start均无返回值（仅观察），其余阶段支持阻断或改写。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/extensions.md",
+          "locator": "packages/coding-agent/docs/extensions.md：Events",
+          "lines": "L358-L930",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "官方扩展事件文档",
+          "note": "逐项文档化扩展可订阅的事件及返回值契约。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "已逐项核对7个阶段：save仅见session_before_switch/fork/tree（切换/分叉/树导航），无写盘事件；end与session_start（含stdio-host的Stop仅可发user_notification）均无法阻断或改写主流程，记入observe_only。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "observe_only": [
+          "end",
+          "session_start"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "cli_subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。官方发布产物为单文件二进制step，支持-p/--print、--mode json、--mode rpc及--sdk-stdio作为子进程嵌入（cli_subprocess）；不加参数但标准输入输出为管道（!stdinIsTTY || !stdoutIsTTY）时自动进入print模式，故cli_subprocess属于所选入口直接开放。源码中虽有docs/sdk.md提及@step-harness/coding-agent，但该包标为private:true且未在npm公开发布（见配置记录），按码本不计library；未发现对外HTTP服务API或公共协议服务端。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/main.ts",
+          "locator": "packages/coding-agent/src/main.ts#resolveAppMode",
+          "lines": "L149-L165",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "非交互与管道模式",
+          "note": "支持--mode rpc、--mode json、--print及--sdk-stdio；非TTY管道输入自动切入print模式。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/docs/rpc.md",
+          "locator": "packages/coding-agent/docs/rpc.md：Starting RPC Mode",
+          "lines": "L1-L26",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "RPC子进程协议文档",
+          "note": "文档化step --mode rpc的JSONL标准输入输出协议。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/package.json",
+          "locator": "packages/coding-agent/package.json",
+          "lines": "L1-L10",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "排除library",
+          "note": "@step-harness/coding-agent标记private:true且无公开发布包。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "cli/experimental/cli.ts中的serverCommand未在CLI主入口挂载，不计service_api。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "cli_subprocess"
+        ],
+        "needs_official_package": []
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。交互终端直接输入发起任务（user_interaction，另可选/connect接入飞书）；通过cli_subprocess（含默认管道输入）从外部程序发起（api）；默认注册step-cron扩展提供cron_create与/cron定时触发新轮次（schedule）；官方随仓附带并在extensions.md引用的示例扩展file-trigger.ts监视文件变化并调用pi.sendMessage(..., { triggerTurn: true })逐条送入会话，用户放入默认开放的~/.stepcode/agent/extensions/即可生效，按总则R2/R5算添加内容且直接开放（external_event）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-cron.ts",
+          "locator": "packages/coding-agent/src/features/step-cron.ts#createStepCronExtension",
+          "lines": "L841-L919",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "schedule",
+          "note": "默认注册cron_create与/cron，到点通过triggerTurn发起新轮次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/examples/extensions/file-trigger.ts",
+          "locator": "packages/coding-agent/examples/extensions/file-trigger.ts",
+          "lines": "L14-L41",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "external_event",
+          "note": "官方示例扩展fs.watch监视外部触发文件变化并triggerTurn启动新一轮。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/main.ts",
+          "locator": "packages/coding-agent/src/main.ts#resolveAppMode",
+          "lines": "L149-L165",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "user_interaction与api",
+          "note": "默认支持交互终端及管道/非交互子进程入口。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "api",
+          "schedule",
+          "external_event"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。step在当前终端以前台进程运行交互式TUI，无后台守护进程或系统服务；退出界面或关闭终端时触发session_shutdown，停止全部后台子代理通道、活动工作流与定时器并随进程退出，正在执行的任务不继续（continues_after_ui_exit=\"no\"）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/apps/cli/src/ui/interactive-mode.ts",
+          "locator": "apps/cli/src/ui/interactive-mode.ts#InteractiveMode.run",
+          "lines": "L1288-L1310",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "前台运行模式",
+          "note": "CLI交互模式在当前终端前台进程运行主循环。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-subagent.ts",
+          "locator": "packages/coding-agent/src/features/step-subagent.ts#session_shutdown",
+          "lines": "L858-L868",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "退出界面时任务停止",
+          "note": "退出时触发session_shutdown并终止全部运行中的后台子代理通道。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "persistent",
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。存在持久层：1) 默认注册create_goal将目标状态写入会话记录（step-goal entry），进程重启后重新打开该会话时在session_start恢复目标并自动调用onSessionReady()继续执行active目标；2) 默认注册cron_create的durable:true定时任务持久化在.stepcode/cron/tasks.json，重启后在session_start调用loadDurable()继续按计划触发并补发错过的一次性任务（需项目受信任）。交互输入层的steering与followUp队列保存在AgentSession内存数组（_steeringMessages/_followUpMessages）中，进程崩溃后丢失，故interactive_queue为in_memory。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-schedule.ts",
+          "locator": "packages/coding-agent/src/features/step-schedule.ts#session_start",
+          "lines": "L1103-L1124",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "goal持久化与重启自动续跑",
+          "note": "session_start从会话恢复step-goal快照后调用runtime.onSessionReady()自动发起续跑轮次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-cron.ts",
+          "locator": "packages/coding-agent/src/features/step-cron.ts#loadDurable",
+          "lines": "L514-L565",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "durable cron持久恢复",
+          "note": "session_start加载.stepcode/cron/tasks.json并恢复定时触发及补发错过的任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/core/agent-session.ts",
+          "locator": "packages/coding-agent/src/core/agent-session.ts",
+          "lines": "L419-L423",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "interactive_queue",
+          "note": "_steeringMessages与_followUpMessages为内存数组，进程崩溃后丢失。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "value_note": "版本0.1.7对应构建提交未公开，按近似提交29eb4607编码。1) blocking_approval：默认approve-for-me模式下不安全/危险操作会阻塞弹窗等用户批准或拒绝（permission），且默认注册clarify_user工具会阻塞弹窗向用户提问（question）；2) resumable_todo：默认注册create_goal存下的目标在中止、出错或触及额度/预算上限时转为paused/blocked/usage_limited/budget_limited并持久化在会话中，重启后仍存在，明确等待用户用/goal resume、/goal edit或/goal clear处理。可选：官方示例含notify.ts终端通知扩展，默认未启用；updateTerminalTitle仅显示会话名或工作目录名，不作需要人注意的提醒。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/step/permissions.ts",
+          "locator": "packages/coding-agent/src/step/permissions.ts",
+          "lines": "L46-L73",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "blocking_approval(permission)",
+          "note": "默认approve-for-me对可能不安全操作与危险命令阻塞询问用户确认。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-questionnaire.ts",
+          "locator": "packages/coding-agent/src/features/step-questionnaire.ts",
+          "lines": "L46-L65",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "blocking_approval(question)",
+          "note": "默认注册clarify_user阻塞向用户提出澄清问题。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/stepfun-ai/Step-Code/blob/29eb460780489801ce8afc8bffc1a2efae7cbded/packages/coding-agent/src/features/step-schedule.ts",
+          "locator": "packages/coding-agent/src/features/step-schedule.ts#onAgentSettled",
+          "lines": "L783-L805",
+          "retrieved_at": "2026-12-05",
+          "configuration_scope": "resumable_todo",
+          "note": "goal在aborted/error/budget_limited时持久化为paused/blocked/usage_limited/budget_limited并提示用户/goal resume或/goal clear。"
+        }
+      ],
+      "confidence": "medium",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}

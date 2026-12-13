@@ -1,0 +1,1414 @@
+{
+  "schema_version": "coding-0.1",
+  "codebook_version": "fields-0.11",
+  "synthetic": false,
+  "round": "recode-2",
+  "config_id": "A10__cline__vscode-default",
+  "coder": {
+    "id": "gemini",
+    "model": "gemini-4-hydrogen",
+    "prompt_version": "coding-card-v12",
+    "coded_at": "2026-12-13"
+  },
+  "independent": true,
+  "evidence_cutoff": "2026-12-13",
+  "fields": {
+    "F01": {
+      "status": "known",
+      "value": "model_loop",
+      "facets": {
+        "secondary_modes": []
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链在 AgentRuntime.execute() 中循环调用模型、执行模型请求的工具并把 tool-result 交回模型，直到模型不再请求工具或被中断。Plan 模式仅通过提示词与工具限制切换为只读分析，仍属模型循环；内置 /deep-planning 与用户工作流文件均展开为普通提示词交给同一模型循环，无其他控制方式。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L839-L1026",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: AgentRuntime.execute",
+          "lines": "L839-L1026",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展默认 Act 模式",
+          "note": "主循环在无工具调用时结束，有工具调用时执行工具并将结果追加到消息历史后继续下一轮。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/builtin-slash-commands.ts#L98-L105",
+          "locator": "apps/vscode/src/sdk/builtin-slash-commands.ts: BUILTIN_SLASH_COMMANDS",
+          "lines": "L98-L105",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展内置斜杠命令",
+          "note": "内置命令仅有 deep-planning，展开为提示词交给同一模型循环。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已按清单核对 BUILTIN_SLASH_COMMANDS（仅 /deep-planning）、slash-command-expansion.ts（工作流文件仅做提示词展开）与 Plan/Act 模式切换（仍为 model_loop），均不改变主控制方式，secondary_modes 记 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F02": {
+      "status": "known",
+      "value": "prompt_text_only",
+      "unknown_reason": null,
+      "value_note": "默认 Act 模式系统提示词明确要求在执行前展示规划过程，并在回复开头先给出计划再调用工具；默认工具清单中无结构化任务表或计划工具，框架也不按计划条目推进或拦截执行。可选：用户可手动切换至 Plan 模式或使用 /deep-planning 命令，同样仅以文本方式约束。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/shared/src/prompt/system/act.ts#L20-L26",
+          "locator": "sdk/packages/shared/src/prompt/system/act.ts: CLINE_SYSTEM_PROMPT_ACT_MODE",
+          "lines": "L20-L26",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 Act 模式系统提示",
+          "note": "提示词要求先展示规划过程，并在回复开头先呈现计划再继续执行任务。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/constants.ts#L12-L22",
+          "locator": "sdk/packages/core/src/extensions/tools/constants.ts: DefaultToolNames",
+          "lines": "L12-L22",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认内置工具清单",
+          "note": "默认工具清单中不包含待办或结构化计划工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "Act 模式提示词 L20 与 L26 明确要求在动手前先给出计划（present your plan at the start of your response），符合 prompt_text_only 判定界线。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F03": {
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "value_note": "模型回复不含工具调用时主循环结束本轮并交还控制权（默认不暴露 submit_and_exit 结束工具）；用户可通过界面取消按钮调用 cancelTask 中止当前运行。默认不配置 completionPolicy 验证条件，且会话工厂将 maxIterations 设为 undefined（无默认调用次数预算硬上限；输出截断恢复记在 F12）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L952-L975",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: AgentRuntime.execute",
+          "lines": "L952-L975",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主执行循环",
+          "note": "toolCalls 为空且无 completionReminderMessages 时直接 finishRun('completed') 结束。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/SdkController.ts#L646-L674",
+          "locator": "apps/vscode/src/sdk/SdkController.ts: onCancelTask",
+          "lines": "L646-L674",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展任务控制",
+          "note": "提供用户取消任务入口 cancelTask，触发运行时 abort。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/cline-session-factory.ts#L1202-L1207",
+          "locator": "apps/vscode/src/sdk/cline-session-factory.ts: buildSessionConfig",
+          "lines": "L1202-L1207",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展会话配置",
+          "note": "maxIterations 显式设为 undefined，不设默认步数预算上限。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F04": {
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "value_note": "call_retry：可重试的提供方瞬态错误按指数退避最多自动重试 3 次，上下文溢出时强制压缩并重试 1 次，未知结束原因且无工具活动时自动续发 1 次；model_self_repair：参数解析失败、策略/钩子拦截及工具执行异常均作为 isError tool-result 回传模型自修；escalate_to_human：认证失效、余额不足或流式/发送失败时暂停并向界面发出 api_req_failed 询问，用户点击 Retry、重新登录或充值后从原任务继续；framework_input_repair：工具执行前调用 normalizeJsonLikeStringsForSchema 将符合 schema 的 JSON 字符串参数解析为对象或数组。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L1245-L1283",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: withProviderErrorRetry",
+          "lines": "L1245-L1283",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "模型调用重试",
+          "note": "对可重试的提供方错误按退避间隔最多重试 PROVIDER_ERROR_MAX_RETRIES (3) 次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L2435-L2455",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: prepareToolExecution",
+          "lines": "L2435-L2455",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具参数修正与错误回传",
+          "note": "执行前通过 normalizeJsonLikeStringsForSchema 修正 JSON 字符串参数；解析失败时置 skipReason 并在 executePreparedTool 中作为 isError tool-result 回传模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/SdkController.ts#L472-L524",
+          "locator": "apps/vscode/src/sdk/SdkController.ts: onSendError",
+          "lines": "L472-L524",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展错误处理与人工恢复",
+          "note": "认证、余额不足及发送失败时停止运行并触发错误恢复界面（Retry / Sign In / Add Credits），用户确认后由 askResponse 继续原任务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F05": {
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
+      "value_note": "VS Code 扩展宿主中的 SdkController 通过 VscodeSessionHost 以 backendMode='local' 创建 ClineCore，模型循环与工具调度直接在扩展宿主进程内运行（webview 与扩展宿主之间走 VS Code 消息桥，不计作前后端分离）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-session-host.ts#L179-L190",
+          "locator": "apps/vscode/src/sdk/vscode-session-host.ts: VscodeSessionHost.create",
+          "lines": "L179-L190",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展局部后端模式",
+          "note": "显式传入 backendMode: 'local' 创建 ClineCore，在扩展宿主同进程内执行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F06": {
+      "status": "known",
+      "value": [
+        "main_process",
+        "subprocess"
+      ],
+      "unknown_reason": null,
+      "value_note": "main_process：read_files、search_codebase、editor、fetch_web_content 等 SDK 内置工具在执行核心所在的 VS Code 扩展宿主进程中直接运行；subprocess：run_commands 默认采用 vscodeTerminal 模式（使用 VS Code 集成终端拉起 shell 子进程执行命令；若切换为 backgroundExec 则由核心直接 child_process.spawn 子进程）。可选：用户配置外部 MCP 服务后按所配服务方式执行。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-file-read-executor.ts#L15-L26",
+          "locator": "apps/vscode/src/sdk/vscode-file-read-executor.ts: createWorkspaceFileReadExecutor",
+          "lines": "L15-L26",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "文件读取工具执行位置",
+          "note": "read_files 委托 SDK 默认执行器在扩展宿主主进程内直接读取文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-run-commands-tool.ts#L1-L12",
+          "locator": "apps/vscode/src/sdk/vscode-run-commands-tool.ts: header",
+          "lines": "L1-L12",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "命令执行工具位置",
+          "note": "默认 vscodeTerminal 模式通过 VscodeTerminalManager 在集成终端中启动 shell 子进程执行命令。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/shared/storage/state-keys.ts#L77-L81",
+          "locator": "apps/vscode/src/shared/storage/state-keys.ts: vscodeTerminalExecutionMode",
+          "lines": "L77-L81",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认终端执行模式",
+          "note": "vscodeTerminalExecutionMode 默认为 vscodeTerminal。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F07": {
+      "status": "known",
+      "value": "execution_core",
+      "unknown_reason": null,
+      "value_note": "会话消息与运行状态由执行核心（ClineCore）在本地会话存储目录中持有并持久化，恢复或编辑重生成时也通过 sessionHost 从执行核心读取当前消息。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/session/services/session-service.ts#L22-L30",
+          "locator": "sdk/packages/core/src/session/services/session-service.ts: FileSessionService",
+          "lines": "L22-L30",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "执行核心会话存储",
+          "note": "ClineCore 通过 FileSessionService 在本地 sessionsDirPath 维护各会话记录与消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-session-history-loader.ts#L8-L12",
+          "locator": "apps/vscode/src/sdk/sdk-session-history-loader.ts",
+          "lines": "L8-L12",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展会话历史读取",
+          "note": "扩展通过 readCurrentMessages(sessionHost, taskId) 从执行核心读取会话消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F08": {
+      "status": "known",
+      "value": [
+        "logical_id"
+      ],
+      "unknown_reason": null,
+      "value_note": "每个会话由框架分配唯一的 sessionId，在本地会话目录与状态存储中按编号分开存放；所有本地会话运行在同一个 VS Code 扩展宿主进程中并共享同一工作区目录，无独立进程、工作目录、文件系统或容器隔离。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/runtime/host/local-runtime-host.ts#L11",
+          "locator": "sdk/packages/core/src/runtime/host/local-runtime-host.ts: createSessionId",
+          "lines": "L11",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "本地会话标识",
+          "note": "本地运行时通过 createSessionId 为每个新会话分配独立逻辑标识并按此存储。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-session-host.ts#L179-L180",
+          "locator": "apps/vscode/src/sdk/vscode-session-host.ts: VscodeSessionHost.create",
+          "lines": "L179-L180",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "扩展宿主进程模型",
+          "note": "局部模式运行在扩展宿主进程内，不按会话派生独立进程或容器。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F09": {
+      "status": "known",
+      "value": "adapter_layer",
+      "unknown_reason": null,
+      "value_note": "核心内嵌 @cline/llms 网关适配层，随默认安装附带 Anthropic、OpenAI、Google、Bedrock、Vertex、Ollama 等多种协议的请求/响应转换实现。当前钉住环境使用 Cline 提供方（anthropic/claude-sonnet-5.5），经 Cline API 端点转发。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/llms/src/providers/gateway.ts#L1-L30",
+          "locator": "sdk/packages/llms/src/providers/gateway.ts",
+          "lines": "L1-L30",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置多协议适配层",
+          "note": "核心进程内通过 @cline/llms 的 gateway 与各 vendors 适配器把统一请求转换为多种厂商协议。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/llms/src/providers/builtins.ts#L728-L736",
+          "locator": "sdk/packages/llms/src/providers/builtins.ts: cline",
+          "lines": "L728-L736",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "钉住环境提供方",
+          "note": "钉住环境默认使用 cline 提供方与 anthropic/claude-sonnet-5.5。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F10": {
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "value_note": "native_structured：模型通过接口原生 tool-call-delta / tool-call 字段发出结构化调用，由 parseToolInput 解析 JSON 参数（解析失败则记录 inputParseError 并回传模型自修）；protocol_translation：默认支持通过 McpHub 添加外部 MCP 服务，createMcpTools 将 MCP 工具包装为模型原生函数并在调用时转换为 MCP 请求。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L1907-L1941",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: streamPreparedRequest",
+          "lines": "L1907-L1941",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "原生结构化工具调用",
+          "note": "从模型流式响应收集 tool-call-delta 并组装为结构化 tool-call。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-runtime-builder.ts#L68-L88",
+          "locator": "apps/vscode/src/sdk/vscode-runtime-builder.ts: createVscodeExtraTools",
+          "lines": "L68-L88",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "MCP 协议转换",
+          "note": "默认启用 McpHub 工具发现与 createMcpTools 包装，无需先改开关即可添加 MCP 服务。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F11": {
+      "status": "known",
+      "value": [
+        "single_fixed"
+      ],
+      "facets": {
+        "auxiliary_models": [
+          "single_fixed"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "主执行链默认仅使用钉住的单一型号（anthropic/claude-sonnet-5.5），且扩展中子代理已禁用、无按角色/请求路由或失败回退。辅助调用：上下文压缩摘要默认未单独指定 summarizer，直接复用当前主型号配置（仅关闭 thinking）；模型侧 web_search 调用 Cline 托管的 /search/websearch 服务端接口，内部模型非客户端选择，不计入辅助分配；其余辅助项均无。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/cline-session-factory.ts#L1174-L1200",
+          "locator": "apps/vscode/src/sdk/cline-session-factory.ts: buildSessionConfig",
+          "lines": "L1174-L1200",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "主执行链与压缩型号配置",
+          "note": "会话仅配置单一 providerId/modelId，subagents 禁用，compaction 未配置独立 summarizer。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/context/compaction-shared.ts#L772-L773",
+          "locator": "sdk/packages/core/src/extensions/context/compaction-shared.ts: resolveSummarizerConfig",
+          "lines": "L772-L773",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "上下文压缩摘要型号",
+          "note": "未指定 summarizer 时直接沿用 activeProviderConfig 的同一型号。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "auxiliary_models 核对清单：标题生成—无（取首条用户消息文本）；上下文压缩或摘要—复用主型号（single_fixed）；动作审核分类—无（静态类别开关）；联网搜索与网页抓取—web_search 为 Cline 托管服务端接口、fetch_web_content 为直接抓取（均无客户端辅助型号分配）；媒体理解—无；生成类工具—无（cline 提供方未声明 image_generation）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F12": {
+      "status": "known",
+      "value": [
+        "output_limit"
+      ],
+      "facets": {
+        "hard_stop": [
+          "output_limit"
+        ],
+        "soft_notice": [],
+        "mode_unknown": []
+      },
+      "unknown_reason": null,
+      "value_note": "output_limit：单次回复因 max-tokens 截断且无工具调用时，运行时先尝试一次强制压缩重试，若仍截断则连续注入精简提示并重试最多 3 次（MAX_TOKENS_RECOVERY_LIMIT=3），耗尽后抛出错误停止。无默认的总 Token、调用次数（maxIterations 为 undefined）、任务总时长或金额预算上限。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L72-L75",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: MAX_TOKENS_RECOVERY_LIMIT",
+          "lines": "L72-L75",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "单次输出截断恢复上限",
+          "note": "连续 max-tokens 截断且无工具调用时最多重试 3 次。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L928-L941",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: AgentRuntime.execute",
+          "lines": "L928-L941",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "输出截断处理与硬停",
+          "note": "达到最大输出截断恢复次数后抛出 MAX_TOKENS_INCOMPLETE_TURN_MESSAGE 终止运行。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/cline-session-factory.ts#L1204-L1207",
+          "locator": "apps/vscode/src/sdk/cline-session-factory.ts: buildSessionConfig",
+          "lines": "L1204-L1207",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认预算配置",
+          "note": "maxTokensPerTurn 默认未设置，maxIterations 为 undefined。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F13": {
+      "status": "known",
+      "value": "sequential_messages",
+      "facets": {
+        "layers": [
+          "sequential_messages"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "AgentRuntime 在内存中维护顺序消息数组 this.state.messages，每轮直接克隆该列表、追加待处理用户消息后调用 prepareTurnForModelRequest（经 createCompactionStateAwarePrepareTurn，若已有旁挂压缩状态 SessionCompactionState 则用投影消息替换前缀并接上尾部），再经 beforeModel 钩子调 MessageBuilder.buildForApi 修整超长工具结果与过时读文件块后发出。未见每轮按控制条目逐类过滤的 typed_event_rebuild 或独立结构化工作视图。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/agents/src/agent-runtime.ts#L1676-L1720",
+          "locator": "sdk/packages/agents/src/agent-runtime.ts: AgentRuntime request construction",
+          "lines": "L1676-L1720",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认本地执行链",
+          "note": "每轮从内存 this.state.messages 克隆消息列表，追加待处理用户消息并经 prepareTurnForModelRequest 与 beforeModel 钩子修整后发给模型。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/context/compaction.ts#L753-L828",
+          "locator": "sdk/packages/core/src/extensions/context/compaction.ts: createCompactionStateAwarePrepareTurn",
+          "lines": "L753-L828",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认上下文压缩投影",
+          "note": "压缩状态存在旁挂 SessionCompactionState 中，每轮通过 projectSessionCompactionState 替换已压缩前缀并保留后续消息。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/runtime/orchestration/session-runtime-orchestrator.ts#L1233-L1321",
+          "locator": "sdk/packages/core/src/runtime/orchestration/session-runtime-orchestrator.ts: prepareMessagesForModelRequest",
+          "lines": "L1233-L1321",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认请求修整",
+          "note": "beforeModel 调用 prepareMessagesForModelRequest，经扩展 messageBuilder 与 MessageBuilder.buildForApi 生成发往提供方的消息。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F14": {
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认包含三项缩减手段：（1）truncation：工具执行器上限（output-limits.ts 如命令/读文件/搜索输出 48000 字符、单文件 2000 行）与 MessageBuilder.buildForApi 中间截断（默认单条工具结果 8000 字符、总文本 6000000 字节；超长且命中内存 ToolResultCache 时附 cline://cache/ 提示分段读取），以及溢出兜底时的 basic 丢弃策略；（2）summarization：VS Code 默认开启自动压缩（useAutoCondense 默认 true，compactionStrategy 默认 agentic），接近上下文窗口时调用模型生成摘要替换早期历史；（3）tool_result_replacement：同一文件或行范围被再次读取时，MessageBuilder 将旧工具结果替换为 [outdated - see the latest file content]。未见按相关性分段挑选的 segment_selection。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/executors/output-limits.ts#L16-L50",
+          "locator": "sdk/packages/core/src/extensions/tools/executors/output-limits.ts: truncateCommandOutput & limits",
+          "lines": "L16-L50",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具输出截断",
+          "note": "定义命令、读文件、搜索输出的字符与行数上限，超出时对中间部分截断。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/session/services/message-builder.ts#L28-L51",
+          "locator": "sdk/packages/core/src/session/services/message-builder.ts: limits & OUTDATED_FILE_CONTENT",
+          "lines": "L28-L51",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认请求级截断与过时结果替换",
+          "note": "定义 DEFAULT_MAX_TOOL_RESULT_CHARS=8000、DEFAULT_MAX_TOTAL_TEXT_BYTES=6000000 及 OUTDATED_FILE_CONTENT 占位文本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/session/services/message-builder.ts#L260-L295",
+          "locator": "sdk/packages/core/src/session/services/message-builder.ts: tool_result rewrite",
+          "lines": "L260-L295",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认请求级截断与过时结果替换",
+          "note": "对超长工具结果截断并附缓存 URI 提示，对重复读取的旧文件结果替换为过时占位文本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/cline-session-factory.ts#L1110-L1199",
+          "locator": "apps/vscode/src/sdk/cline-session-factory.ts: useAutoCondense & compactionStrategy",
+          "lines": "L1110-L1199",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认自动压缩配置",
+          "note": "useAutoCondense 默认 true，readCompactionStrategyGlobally() 默认返回 agentic 并传入 CoreSessionConfig.compaction。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/context/agentic-compaction.ts#L52-L90",
+          "locator": "sdk/packages/core/src/extensions/context/agentic-compaction.ts: runAgenticCompaction",
+          "lines": "L52-L90",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认模型摘要压缩",
+          "note": "保留最近 token 窗口后的早期消息交给摘要模型生成摘要并替换旧历史。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F15": {
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）user_specified：SdkController 在发送给 SDK 前调用 parseMentions 解析用户文本中的 @/path 文件与目录引用（以及 @problems、@terminal、@git-changes 等）并内联进提示；（2）keyword：内置默认工具 search_codebase 使用 ripgrep 或正则在工作区执行文本检索。未见语义向量检索（semantic_retrieval）或符号/AST 结构索引工具（structural_index）。网页访问（fetch_web_content、web_search）与按需技能加载（skills）不计入本字段。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/SdkController.ts#L1195-L1224",
+          "locator": "apps/vscode/src/sdk/SdkController.ts: parseMentions",
+          "lines": "L1195-L1224",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 用户输入解析",
+          "note": "调用 parseMentions 将 @/path 文件内容等上下文引用内联进发往 SDK 的提示文本。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/constants.ts#L12-L36",
+          "locator": "sdk/packages/core/src/extensions/tools/constants.ts: DefaultToolNames",
+          "lines": "L12-L36",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认工具清单",
+          "note": "默认注册 search_codebase 与 read_files 等工具，无语义检索或结构索引工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/executors/search.ts#L1-L20",
+          "locator": "sdk/packages/core/src/extensions/tools/executors/search.ts: Search Executor",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "关键词/正则检索执行器",
+          "note": "search_codebase 通过 ripgrep 或正则搜索代码库。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F16": {
+      "status": "known",
+      "value": [
+        "user_maintained_files"
+      ],
+      "unknown_reason": null,
+      "value_note": "VS Code 会话宿主默认启用 rules 扩展类型，每个新会话自动通过 user-instruction-config-loader 与 loadRulesForSystemPromptFromWatcher 读取工作区与全局的 .clinerules 和 AGENTS.md 规则文件并注入系统提示（# Rules）。未见跨会话自动摘要记忆（auto_summary）、结构化记忆条目（structured_records）或跨会话记忆检索库（retrieval_store）；会话历史持久化用于同会话恢复（F17—F19），不作为跨会话记忆在新会话注入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-session-host.ts#L164-L174",
+          "locator": "apps/vscode/src/sdk/vscode-session-host.ts: configExtensions",
+          "lines": "L164-L174",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认配置扩展",
+          "note": "默认启用除 hooks 外的全部运行时配置扩展（含 rules）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/config/user-instruction-config-loader.ts#L12-L20",
+          "locator": "sdk/packages/core/src/extensions/config/user-instruction-config-loader.ts: rules search paths",
+          "lines": "L12-L20",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "规则文件发现",
+          "note": "发现工作区与全局的 .clinerules 及 AGENTS.md 规则文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/runtime/safety/rules.ts#L1-L55",
+          "locator": "sdk/packages/core/src/runtime/safety/rules.ts: loadRulesForSystemPromptFromWatcher",
+          "lines": "L1-L55",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "系统提示注入",
+          "note": "在构造会话系统提示时加载启用的规则文件并格式化为 # Rules 段落。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F17": {
+      "status": "known",
+      "value": [
+        "messages",
+        "state_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）messages：SessionArtifacts 与 SessionManifestStore 将对话历史持久化为 <sessionId>.messages.json（StoredMessageWithMetadata 数组，含用户、助手、工具调用与工具结果分片，无控制条目；压缩状态另存于旁挂的 <sessionId>.compaction.json，检查点历史存于 <sessionId>.json 的 manifest.metadata）；（2）state_snapshot：VS Code 默认开启检查点（enableCheckpointsSetting 默认 true），checkpoint-hooks.ts 在根代理每次新用户消息回合的首次模型调用前用 git stash create 生成快照提交并存入 refs/cline/checkpoints/<sessionId>/<runCount>（工作区干净时记当前 HEAD），供 restoreCheckpoint 恢复工作区。工具结果缓存 ToolResultCache 仅存于进程内存，不构成持久化的 external_reference。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/services/session-artifacts.ts#L60-L95",
+          "locator": "sdk/packages/core/src/services/session-artifacts.ts: SessionArtifacts",
+          "lines": "L60-L95",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "会话持久化文件布局",
+          "note": "定义会话目录下的 <sessionId>.messages.json、<sessionId>.compaction.json 与 <sessionId>.json 清单文件。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/services/session-data.ts#L334-L358",
+          "locator": "sdk/packages/core/src/services/session-data.ts: buildMessagesFilePayload",
+          "lines": "L334-L358",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "消息持久化格式",
+          "note": "messages.json 以消息列表（StoredMessageWithMetadata[]）保存对话，不包含控制条目。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/hooks/checkpoint-hooks.ts#L614-L692",
+          "locator": "sdk/packages/core/src/hooks/checkpoint-hooks.ts: beforeModel checkpoint creation",
+          "lines": "L614-L692",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认检查点",
+          "note": "每次新用户消息回合首次调用模型前记录 HEAD 或通过 git stash create 写入 refs/cline/checkpoints/<sessionId>/<runCount>。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F18": {
+      "status": "known",
+      "value": "rebuild_and_rerun",
+      "unknown_reason": null,
+      "value_note": "从历史记录打开或恢复会话（showTaskWithId / LocalRuntimeHost 恢复）时，从持久化的 <sessionId>.messages.json（及旁挂的 <sessionId>.compaction.json）读回消息历史并调用 agent.restore 重建对话上下文，等待用户继续输入或发起新回合；中断时未产生结果的工具调用不接续执行，由 MessageBuilder 修补为中断提示文本后交模型重新决定。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-task-control-coordinator.ts#L166-L195",
+          "locator": "apps/vscode/src/sdk/sdk-task-control-coordinator.ts: showTaskWithId",
+          "lines": "L166-L195",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 会话恢复入口",
+          "note": "从任务历史打开旧会话并重连至对应历史记录。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/runtime/host/local-runtime-host.ts#L626-L654",
+          "locator": "sdk/packages/core/src/runtime/host/local-runtime-host.ts: resumedArtifacts",
+          "lines": "L626-L654",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "本地运行时恢复",
+          "note": "恢复已有会话时读取 manifest、messages.json 与 compaction.json 重建会话状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/session/services/message-builder.ts#L51-L52",
+          "locator": "sdk/packages/core/src/session/services/message-builder.ts: MISSING_TOOL_RESULT_TEXT",
+          "lines": "L51-L52",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "中断工具调用修补",
+          "note": "无结果的工具调用在构造请求时修补为中断提示文本，不自动接续原调用。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F19": {
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "value_note": "恢复会话时从 <sessionId>.messages.json（及旁挂的 <sessionId>.compaction.json）读回完整消息历史与已持久化的工具调用结果（conversation、tool_results）；不内置待办/计划工具状态（task_plan），恢复本身不自动还原工作区文件（工作区回退需显式触发 restoreCheckpoint，记在 F20），且 VS Code 扩展写死禁用子代理（enableSpawnAgent=false），无 subagent_links。外部副作用不在恢复范围内，Plan/Act 模式与用量等控制元数据不单列。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/runtime/host/local-runtime-host.ts#L626-L654",
+          "locator": "sdk/packages/core/src/runtime/host/local-runtime-host.ts: resumedArtifacts",
+          "lines": "L626-L654",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "本地运行时恢复",
+          "note": "恢复时从持久化文件加载消息历史与压缩状态。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/session/persisted-tool-result-content.ts#L1-L23",
+          "locator": "sdk/packages/core/src/session/persisted-tool-result-content.ts: toPersistedToolResultContent",
+          "lines": "L1-L23",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具结果持久化与恢复",
+          "note": "工具输出结果随规范会话消息一并持久化，恢复后仍在上下文中无需重跑。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F20": {
+      "status": "known",
+      "value": [
+        "session_branch",
+        "workspace_snapshot"
+      ],
+      "unknown_reason": null,
+      "value_note": "（1）session_branch：在消息处编辑重生成（editMessageAndRegenerate）或恢复检查点任务（restoreCheckpoint 的 task / taskAndWorkspace 模式）时，以截断后的前缀消息新建一个独立会话并写入任务历史，原会话保留在历史列表中可随时切回；（2）workspace_snapshot：默认开启的检查点在每回合首次模型调用前把工作区存入 refs/cline/checkpoints/<sessionId>/<runCount>（干净时记 HEAD），restoreCheckpoint（workspace / taskAndWorkspace 模式）可将工作区还原到该检查点。未见针对外部副作用的补偿操作（compensation）；恢复时对无结果的调用仅修补占位文本、不靠持久幂等标识去重重放，故不计 idempotency_key。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/SdkController.ts#L1950-L2030",
+          "locator": "apps/vscode/src/sdk/SdkController.ts: performRestoreCheckpoint",
+          "lines": "L1950-L2030",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 检查点回退与会话分叉",
+          "note": "restoreCheckpoint 支持仅恢复工作区、仅恢复任务或同时恢复两者，恢复任务时创建新会话并更新任务历史，原会话保留。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/SdkController.ts#L1777-L1895",
+          "locator": "apps/vscode/src/sdk/SdkController.ts: editMessageAndRegenerate",
+          "lines": "L1777-L1895",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "编辑历史消息分叉",
+          "note": "编辑早期用户消息并重新生成时基于前缀消息创建新会话，可选同步还原工作区检查点。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/session/session-versioning-service.ts#L142-L265",
+          "locator": "sdk/packages/core/src/session/session-versioning-service.ts: restoreCheckpoint",
+          "lines": "L142-L265",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "核心检查点恢复服务",
+          "note": "按 checkpointRunCount 读取快照提交还原工作树，并按需截断消息启动新会话。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F21": {
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "facets": {
+        "default_edit": "allow",
+        "default_command": "review",
+        "default_outside_write": "allow",
+        "default_network": "review"
+      },
+      "unknown_reason": null,
+      "value_note": "AutoApprovalSettings.actions 按动作/工具类别提供开关（readFiles、editFiles、executeSafeCommands、useBrowser、useMcp），另可通过 Plan/Act 模式切换移除 editor 工具。未见用户可配置的命令前缀/模式规则（command_rule）、路径允许/禁止规则（file_path；SdkController 调用 parseMentions 时未传入 ClineIgnoreController，SDK 执行器亦未接入 .clineignore）或网络目标规则（network_target）。默认效果：读/写文件（含工作区外，editor 无工作区路径限制）与网页抓取/MCP 均为 allow；执行命令（executeSafeCommands 默认 false）需人工审批，故 default_command 与 default_network（经命令行联网）均为 review。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/shared/AutoApprovalSettings.ts#L16-L44",
+          "locator": "apps/vscode/src/shared/AutoApprovalSettings.ts: DEFAULT_AUTO_APPROVAL_SETTINGS",
+          "lines": "L16-L44",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 默认权限配置",
+          "note": "按类别定义默认开关：readFiles/editFiles/useBrowser/useMcp 为 true，executeSafeCommands 为 false。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-tool-policies.ts#L48-L68",
+          "locator": "apps/vscode/src/sdk/sdk-tool-policies.ts: isToolAutoApproved",
+          "lines": "L48-L68",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 权限策略映射",
+          "note": "按工具类别将读、写、命令、网页、MCP 映射到对应布尔开关。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/presets.ts#L22-L54",
+          "locator": "sdk/packages/core/src/extensions/tools/presets.ts: ToolPresets",
+          "lines": "L22-L54",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Act/Plan 模式工具集",
+          "note": "Plan 模式按工具类别关闭 editor 工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F22": {
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "facets": {
+        "ui_layers": [
+          "tool_call"
+        ],
+        "approver": [
+          "user"
+        ]
+      },
+      "unknown_reason": null,
+      "value_note": "默认模式下（executeSafeCommands=false），sdk-tool-policies.ts 对受管工具强制经 requestToolApproval 回调，SdkInteractionCoordinator 在工具调用执行前暂停并在界面呈现单次工具调用审批（tool_call），由用户（user）逐次批准或拒绝。无任务层（whole_task）审批或单次调用内按具体效果逐个审批（specific_operation）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-tool-policies.ts#L13-L38",
+          "locator": "apps/vscode/src/sdk/sdk-tool-policies.ts: buildToolPolicies",
+          "lines": "L13-L38",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "工具调用审批拦截点",
+          "note": "将受管工具的 autoApprove 设为 false，强制每次调用经过 requestToolApproval。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-interaction-coordinator.ts#L126-L174",
+          "locator": "apps/vscode/src/sdk/sdk-interaction-coordinator.ts: requestToolApproval",
+          "lines": "L126-L174",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "审批界面与用户决定",
+          "note": "非自动放行的工具调用在界面展示审批请求并阻塞等待用户批准或拒绝。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F23": {
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "facets": {
+        "prompt_only": "present"
+      },
+      "unknown_reason": null,
+      "value_note": "application_check：运行前由 sdk-tool-policies.ts 与 SdkInteractionCoordinator 在应用层拦截受管工具调用并等待用户批准/拒绝；切换至 Plan 模式时由 ToolPresets.plan 移除 editor 并挂入 createPlanModeCommandGuardExtension 拦截部分文件修改命令。本地模式无 os_isolation、container_policy 或 runtime_sandbox（run_commands 直接经 VS Code 终端或后台进程以当前用户权限运行，云端沙箱默认关闭）。prompt_only 为 present（部分兜底）：可切换的内置 Plan 模式依赖命令黑名单（command-guard.ts）拦截常见改文件命令，但源码明确承认无法拦住 python -c 或 bash -c 等写法，剩余依赖模型遵从 Plan 模式提示。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-interaction-coordinator.ts#L126-L174",
+          "locator": "apps/vscode/src/sdk/sdk-interaction-coordinator.ts: requestToolApproval",
+          "lines": "L126-L174",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "应用层审批检查",
+          "note": "应用层在工具执行前检查策略并暂停等待用户放行或拒绝。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/command-guard.ts#L1-L20",
+          "locator": "sdk/packages/core/src/extensions/tools/command-guard.ts: Plan-mode command blacklist",
+          "lines": "L1-L20",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "Plan 模式命令黑名单与部分兜底说明",
+          "note": "源码注释明确说明该黑名单仅拦截常见文件修改命令，不拦 python -c 或 bash -c 等绕过写法。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-runtime-builder.ts#L98-L115",
+          "locator": "apps/vscode/src/sdk/vscode-runtime-builder.ts: createVscodeRunCommandsTool",
+          "lines": "L98-L115",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 本地命令执行",
+          "note": "本地模式下 run_commands 直接使用 VS Code 终端或后台执行，无操作系统隔离、容器或脚本运行时沙箱。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "prompt_only 核对清单：（1）默认 Act 模式：由 sdk-tool-policies.ts 与 SdkInteractionCoordinator 在应用层执行权限检查；（2）可切换内置 Plan 模式：移除 editor 并启用 command-guard 黑名单，但源码承认可被 python -c/bash -c 绕过，属部分兜底，故记 present；（3）内置子代理/角色：VS Code 扩展写死 enableSpawnAgent=false、enableAgentTeams=false，无默认子代理；（4）限制动作的设置：AutoApprovalSettings 由应用层策略强制执行。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F24": {
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "value_note": "无专门审计账本，持久化的 <sessionId>.messages.json 按顺序保存用户请求、模型文本/推理与每次 tool_use（含调用编号、工具名、参数）及对应 tool_use_id 的 tool_result（输出或错误），可关联 intent、actual_operation 与 result。批准/拒绝决定仅用于界面显示状态，未在持久化记录中区分人工批准与自动放行（被拒时仅留错误结果）；会话清单 <sessionId>.json 不记录登录账户身份标识（仅作遥测用的 distinctId 不属会话审计记录），故不计 approval 与 identity。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/services/session-data.ts#L334-L358",
+          "locator": "sdk/packages/core/src/services/session-data.ts: buildMessagesFilePayload",
+          "lines": "L334-L358",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "持久化会话消息记录",
+          "note": "持久化保存顺序排列的用户意图、模型输出、带编号与参数的 tool_use 及对应的 tool_result。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/session/models/session-manifest.ts#L6-L28",
+          "locator": "sdk/packages/core/src/session/models/session-manifest.ts: SessionManifestSchema",
+          "lines": "L6-L28",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "持久化会话清单",
+          "note": "清单包含会话编号、模型、工作目录等，不含用户账户身份或逐次审批决定字段。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F25": {
+      "status": "known_absent",
+      "value": "absent",
+      "unknown_reason": null,
+      "value_note": "VS Code 扩展构建 SDK 会话时写死 enableSpawnAgent=false、enableAgentTeams=false，内置工具清单与扩展追加工具中均无委派或子代理工具；官方 Subagents 文档亦说明子代理仅用于 CLI 与 Desktop，不用于 VS Code 扩展；上下文压缩（runAgenticCompaction）为单次摘要生成而非多步调用工具的子代理。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/cline-session-factory.ts#L1187-L1192",
+          "locator": "apps/vscode/src/sdk/cline-session-factory.ts：CoreSessionConfig 构造",
+          "lines": "L1187-L1192",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展默认 Act 模式",
+          "note": "扩展构造 SDK 会话时显式写死 enableSpawnAgent: false 与 enableAgentTeams: false。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/features/subagents.mdx#L7-L9",
+          "locator": "docs/features/subagents.mdx：Subagents",
+          "lines": "L7-L9",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展",
+          "note": "官方文档明确说明子代理仅在 Cline CLI 与 Cline Desktop 可用，VS Code 与 JetBrains 扩展不使用。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/constants.ts#L11-L37",
+          "locator": "sdk/packages/core/src/extensions/tools/constants.ts：ALL_DEFAULT_TOOL_NAMES",
+          "lines": "L11-L37",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "内置工具清单",
+          "note": "SDK 全部默认工具清单中不包含任何子代理委派或任务派生工具。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查内置工具清单（constants.ts、all-cline-tools.mdx）、斜杠命令（using-commands.mdx）与压缩摘要逻辑（agentic-compaction.ts），确认默认路径不存在任何多代理派生。",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F26": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "前置条件 F25 为 known_absent（absent），本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": []
+    },
+    "F27": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "前置条件 F25 为 known_absent（absent），本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "start_context": null
+      }
+    },
+    "F28": {
+      "status": "not_applicable",
+      "value": null,
+      "unknown_reason": null,
+      "value_note": "前置条件 F25 为 known_absent（absent），本字段不适用。",
+      "evidence": [],
+      "confidence": null,
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "cancel_depth": null,
+        "cancel_coverage": null
+      }
+    },
+    "F29": {
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "value_note": "核心内置工具（read_files 等）属 internal_code；VS Code 扩展会话默认启用 plugins 扩展发现并支持插件注册工具（docs/customization/plugins.mdx 与 all-cline-tools.mdx 仍称不支持 VS Code，与代码及 4.0.0 发布说明相反，按总则 R10 以代码为准）；支持配置 MCP 服务接入 external_protocol_service；官方发布包 @cline/sdk（ClineCore extraTools / Agent tools）与 VS Code 前端经 ClineCore extraTools 为会话声明自定义 run_commands 工具属 embedder_declared（按总则 R2，官方前端经嵌入接口声明的工具计入 embedder_declared 且属默认在用）。默认未预装用户插件或 MCP 服务。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/constants.ts#L11-L37",
+          "locator": "sdk/packages/core/src/extensions/tools/constants.ts：ALL_DEFAULT_TOOL_NAMES",
+          "lines": "L11-L37",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "核心内置工具",
+          "note": "证明内置工具在核心代码实现并默认注册（internal_code）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-session-host.ts#L147-L174",
+          "locator": "apps/vscode/src/sdk/vscode-session-host.ts：prepareStartSessionInput",
+          "lines": "L147-L174",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展运行时扩展与 extraTools",
+          "note": "VS Code 扩展保留 plugins 运行时扩展种类（可加载注册工具的插件），同时经 extraTools 向 ClineCore 会话声明前端自定义工具。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-runtime-builder.ts#L68-L117",
+          "locator": "apps/vscode/src/sdk/vscode-runtime-builder.ts：createVscodeExtraTools",
+          "lines": "L68-L117",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展 MCP 与自定义 run_commands",
+          "note": "加载已配置 MCP 服务的工具（external_protocol_service），并构建自定义 run_commands 工具经 extraTools 注入会话。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/sdk/tools.mdx#L77-L95",
+          "locator": "docs/sdk/tools.mdx：Registering Tools",
+          "lines": "L77-L95",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同发行版官方 SDK（@cline/sdk）",
+          "note": "官方文档说明 ClineCore 的 extraTools 与 Agent 的 tools 可由调用方声明工具（embedder_declared）。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "按总则 R5，同一源码提交随附的独立官方包 @cline/sdk（与 IDE 扩展共用同一代理循环）计入取值，不计入 via_default_entry；VS Code 前端自身通过 extraTools 注入自定义 run_commands，按总则 R2 计入 embedder_declared 的 in_use_by_default。未发现 user_script 机制。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [
+          "internal_code",
+          "embedder_declared"
+        ],
+        "via_default_entry": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ]
+      }
+    },
+    "F30": {
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "value_note": "自动装载 .clinerules/、.cline/rules/、AGENTS.md、.cursorrules、.windsurfrules 及全局规则目录（project_rules）；从 .cline/skills/、~/.cline/skills/ 等目录发现技能，支持模型按需通过 skills 工具加载以及用户通过斜杠命令按名调用（skill_directory）；.clinerules/workflows/ 等独立工作流目录注册为斜杠命令，但运行时仅将文件内容展开为单条提示文本交给模型，不由框架推进多步（user-instruction-plugin.ts L281-L299），故记 prompt_template 而非 workflow_definition。未发现用户可自建的 role_template（enableSpawnAgent=false）。三项均无框架自动执行的代码片段。",
+      "evidence": [
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/customization/cline-rules.mdx#L22-L31",
+          "locator": "docs/customization/cline-rules.mdx：Supported Rule Types",
+          "lines": "L22-L31",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展规则装载",
+          "note": "说明每轮会话自动装载 .clinerules/、.cline/rules/、AGENTS.md 等规则文件。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/customization/skills.mdx#L18-L35",
+          "locator": "docs/customization/skills.mdx：How Skills Work & Triggering Skills with Slash Commands",
+          "lines": "L18-L35",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展技能装载",
+          "note": "说明技能元数据启动时加载，正文由模型通过 skills 工具按需载入，也可经斜杠命令触发。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/config/user-instruction-plugin.ts#L255-L299",
+          "locator": "sdk/packages/core/src/extensions/config/user-instruction-plugin.ts：setup",
+          "lines": "L255-L299",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "规则、技能与工作流命令装载实现",
+          "note": "证明 workflow 文件与 skill 均通过 registerCommand 注册为单条指令文本返回，框架不推进多步。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已核查 rules、skills、workflows 与 configuredAgents（enableSpawnAgent=false 时不加载），executable_items 确认为 []。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "executable_items": []
+      }
+    },
+    "F31": {
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end"
+      ],
+      "unknown_reason": null,
+      "value_note": "VS Code 扩展默认开启 hooksEnabled=true 并通过 hooks-adapter.ts 将文件钩子 TaskStart/UserPromptSubmit 接到 beforeRun（均在每次运行前触发，归 input）、PreToolUse/PostToolUse 接到 beforeTool/afterTool（tool_before_after）、TaskComplete/TaskCancel 接到 afterRun（仅观察，不阻断或改写，归 end）；同时扩展加载 .cline/plugins 等目录中的 AgentPlugin，支持 beforeRun/beforeModel/afterModel/beforeTool/afterTool/afterRun（docs/sdk/plugins.mdx）。PreCompact 与 TaskResume 在 hooks-adapter.ts L12-L13 明确标为未接入；编进核心的检查点等内置钩子按总则 R2 不计入 in_use_by_default，默认无预装用户钩子或插件。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/hooks-adapter.ts#L1-L14",
+          "locator": "apps/vscode/src/sdk/hooks-adapter.ts：钩子桥接映射说明",
+          "lines": "L1-L14",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展文件钩子",
+          "note": "列出已接入的文件钩子（TaskStart、UserPromptSubmit、PreToolUse、PostToolUse、TaskComplete、TaskCancel）及未接入的 TaskResume、PreCompact 等。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/hooks-adapter.ts#L124-L265",
+          "locator": "apps/vscode/src/sdk/hooks-adapter.ts：buildAgentHooks",
+          "lines": "L124-L265",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展文件钩子行为",
+          "note": "beforeRun/beforeTool/afterTool 返回 stop/appendContext 可干预流程，afterRun 返回 void 仅观察。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/sdk/plugins.mdx#L193-L198",
+          "locator": "docs/sdk/plugins.mdx：Lifecycle Hooks",
+          "lines": "L193-L198",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "插件与 SDK 生命周期回调",
+          "note": "说明 beforeRun、beforeModel、afterModel、beforeTool、afterTool 可干预或阻断，afterRun 仅用于指标、通知与清理。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-session-host.ts#L164-L174",
+          "locator": "apps/vscode/src/sdk/vscode-session-host.ts：configExtensions",
+          "lines": "L164-L174",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展插件加载",
+          "note": "保留 plugins 扩展种类，使插件的 beforeModel/afterModel 等回调在 VS Code 扩展默认入口开放。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "已逐项核查 7 个生命周期阶段：input/model_call/tool_before_after/end 有明确依据；save/context_compaction/session_start 无用户可挂处理器（TaskStart 实际挂在 beforeRun 上每轮触发，PreCompact 与 TaskResume 在 hooks-adapter.ts 明确未接入）。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "in_use_by_default": [],
+        "via_default_entry": [
+          "input",
+          "model_call",
+          "tool_before_after",
+          "end"
+        ],
+        "observe_only": [
+          "end"
+        ]
+      }
+    },
+    "F32": {
+      "status": "known",
+      "value": [
+        "host_extension_api",
+        "library"
+      ],
+      "unknown_reason": null,
+      "value_note": "VS Code 扩展激活时导出 ClineAPI（startNewTask、sendMessage、pressPrimaryButton、pressSecondaryButton），供同一 VS Code 宿主中的其他扩展调用（host_extension_api，直接开放）；同提交随附的官方独立包 @cline/sdk（@cline/core / @cline/agents）运行同一套代理循环，供外部 Node/TS 程序作为库导入（library，需另装 @cline/sdk）。Cline CLI（含 --acp）为单独安装的完整交互程序，属总则 R5 所指另一种形态，不计入。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/extension.ts#L519",
+          "locator": "apps/vscode/src/extension.ts：activate 返回值",
+          "lines": "L519",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展导出接口",
+          "note": "扩展激活函数返回 createClineAPI(webview.controller)。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/exports/README.md#L1-L40",
+          "locator": "apps/vscode/src/exports/README.md：Cline API",
+          "lines": "L1-L40",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展宿主接口文档",
+          "note": "记录其他 VS Code 扩展如何获取并调用 saoudrizwan.claude-dev 导出的 ClineAPI。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/sdk/overview.mdx#L7-L16",
+          "locator": "docs/sdk/overview.mdx：Overview & Install",
+          "lines": "L7-L16",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "官方 SDK 包",
+          "note": "说明 @cline/sdk 与 IDE 扩展共用同一套执行核心，通过 npm install @cline/sdk 安装并在调用方进程运行。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "ClineAPI 文档位于 apps/vscode/src/exports/README.md（docs/ 文档站未单列该页），结合 extension.ts L519 与 exports/index.ts 已确认为官方支持的 host_extension_api。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "host_extension_api"
+        ],
+        "needs_official_package": [
+          "library"
+        ]
+      }
+    },
+    "F33": {
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 VS Code 扩展入口通过侧边栏聊天界面交互触发（user_interaction）以及经宿主扩展接口 ClineAPI 触发（api，照 F32 via_default_entry 联动）；同发行版官方包 @cline/sdk（ClineCore）提供原生定时任务调度 cline.automation，可按 cron 表达式持久化并定时拉起代理运行（schedule，需另装 @cline/sdk，不进 via_default_entry）。ClineCore.automation.ingestEvent 属编程接口调用（归 api），官方示例 automation-events.ts 仅演示定时器触发，未构成外部事件接收或监视机制，故不记 external_event。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/exports/index.ts#L6-L15",
+          "locator": "apps/vscode/src/exports/index.ts：createClineAPI.startNewTask",
+          "lines": "L6-L15",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展 API 触发",
+          "note": "其他 VS Code 扩展可通过 startNewTask 发起新任务。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/sdk/guides/scheduled-agents.mdx#L18-L34",
+          "locator": "docs/sdk/guides/scheduled-agents.mdx：Creating Schedules Programmatically with Cline SDK",
+          "lines": "L18-L34",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "同发行版官方 SDK 定时调度",
+          "note": "说明 ClineCore 启用 automation 后读取 ~/.cline/cron/ 中的定时配置按计划触发新会话。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "Cline CLI 的 schedule/connector 属另一种产品形态，不借入；仅依据 VS Code 扩展及同发行版官方包 @cline/sdk 判定。",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "via_default_entry": [
+          "user_interaction",
+          "api"
+        ]
+      }
+    },
+    "F34": {
+      "status": "known",
+      "value": "foreground_process",
+      "unknown_reason": null,
+      "value_note": "VS Code 扩展创建 ClineCore 时将 backendMode 写死为 local，在 VS Code 扩展宿主进程内运行，不连接或拉起 hub 守护进程；退出 VS Code 应用时扩展宿主进程及执行核心随之结束，正在运行的任务停止（仅关闭侧边栏面板而 VS Code 仍在运行时不算退出界面）。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/vscode-session-host.ts#L179-L189",
+          "locator": "apps/vscode/src/sdk/vscode-session-host.ts：ClineCore.create",
+          "lines": "L179-L189",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展默认启动",
+          "note": "扩展创建 ClineCore 时显式传入 backendMode: \"local\"。"
+        },
+        {
+          "evidence_kind": "official_doc",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/docs/sdk/architecture/hub-spoke.mdx#L69-L74",
+          "locator": "docs/sdk/architecture/hub-spoke.mdx：Backend Modes",
+          "lines": "L69-L74",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "local 后端模式",
+          "note": "文档说明 local 模式为进程内执行，无 hub 守护进程。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "continues_after_ui_exit": "no"
+      }
+    },
+    "F35": {
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "value_note": "任务运行中用户提交的后续消息由 SdkFollowupCoordinator.queueToActiveSession 以 delivery=\"queue\" 送入 LocalRuntimeHost 的 PendingPromptsController，存放在活动会话对象 ActiveSession.pendingPrompts 内存数组中，不落盘，进程崩溃或重启后丢失；VS Code 扩展未启用定时或持久队列。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-followup-coordinator.ts#L84-L87",
+          "locator": "apps/vscode/src/sdk/sdk-followup-coordinator.ts：askResponse",
+          "lines": "L84-L87",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展运行中交互输入",
+          "note": "活动回合进行中提交的消息走 queueToActiveSession 排队。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-followup-coordinator.ts#L128-L162",
+          "locator": "apps/vscode/src/sdk/sdk-followup-coordinator.ts：queueToActiveSession",
+          "lines": "L128-L162",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展排队发送",
+          "note": "调用 fireAndForgetSend 并传入 delivery=\"queue\"。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/runtime/host/local-runtime-host.ts#L1095-L1101",
+          "locator": "sdk/packages/core/src/runtime/host/local-runtime-host.ts：ActiveSession 初始化与入队",
+          "lines": "L1095-L1101",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "SDK 本地运行时内存队列",
+          "note": "pendingPrompts 仅初始化在内存 ActiveSession 中，重启后为空数组。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "interactive_queue": "in_memory"
+      }
+    },
+    "F36": {
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
+      "unknown_reason": null,
+      "value_note": "默认 Auto Approve 设置中 executeSafeCommands=false，执行终端命令（run_commands）前会暂停等待用户批准（permission）；同时默认 Act 模式启用 ask_question 工具，模型可向用户提问并等待回答（question）。默认设置 enableNotifications=false 且 Notification 钩子未接入，无默认消息通知；无持久化的可恢复待办或结构化任务交接对象。",
+      "evidence": [
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/shared/AutoApprovalSettings.ts#L28-L44",
+          "locator": "apps/vscode/src/shared/AutoApprovalSettings.ts：DEFAULT_AUTO_APPROVAL_SETTINGS",
+          "lines": "L28-L44",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展默认审批与通知设置",
+          "note": "executeSafeCommands 默认为 false（命令需批准），enableNotifications 默认为 false（不发通知）。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/apps/vscode/src/sdk/sdk-tool-policies.ts#L48-L68",
+          "locator": "apps/vscode/src/sdk/sdk-tool-policies.ts：isToolAutoApproved",
+          "lines": "L48-L68",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "VS Code 扩展工具审批策略",
+          "note": "命令工具的自动放行取决于 executeSafeCommands，故默认阻塞等待权限审批。"
+        },
+        {
+          "evidence_kind": "source_path",
+          "source_url": "https://github.com/cline/cline/blob/a459f1d04dea030833b558be645011ab739c463b/sdk/packages/core/src/extensions/tools/presets.ts#L21-L34",
+          "locator": "sdk/packages/core/src/extensions/tools/presets.ts：ToolPresets.act",
+          "lines": "L21-L34",
+          "retrieved_at": "2026-12-04",
+          "configuration_scope": "默认 Act 模式工具预设",
+          "note": "enableAskQuestion 默认为 true，模型可调用 ask_question 阻塞等待用户回答。"
+        }
+      ],
+      "confidence": "high",
+      "coder_note": "",
+      "review_status": "single_review",
+      "vocabulary_proposals": [],
+      "facets": {
+        "block_kind": [
+          "permission",
+          "question"
+        ]
+      }
+    }
+  }
+}
