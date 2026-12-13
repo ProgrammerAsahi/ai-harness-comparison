@@ -210,7 +210,7 @@ class Chapter05(ChapterCase):
         out = self.run_fn(self.sample())
         for line in [
             '| 03 中型功能，涉及 API、界面和测试 | Claude Code＋{{m:anthropic.daily}} | Codex＋{{m:openai.daily}}；Step Code＋{{m:step.flagship}} |',
-            '| 09 截图还原网页、静态原型或交互报告 | Codex＋支持图像的当前 GPT | Antigravity＋Gemini Pro；Step Code＋{{m:step.flagship}}＋所需浏览器／静态发布工具 |',
+            '| 09 截图还原网页、静态原型或交互报告 | Codex＋支持图像的当前 GPT | Antigravity＋付费档的 {{m:google.flagship}}；Step Code＋{{m:step.flagship}}＋所需浏览器／静态发布工具 |',
             '| 28 深度行业／竞品研究 | Hermes＋已适配强工具模型（含可用 {{m:step.flagship}} 路线）＋搜索工具 |',
             '| 甲 | Codex＋{{m:openai.daily}} | Cline＋目录内的 Claude Sonnet |',
             '| 乙 | Kiro＋Auto 或目录内的 Sonnet／GPT 日常档 | Chatbox Chat＋{{m:anthropic.daily}} |',

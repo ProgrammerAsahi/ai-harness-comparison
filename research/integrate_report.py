@@ -10,8 +10,8 @@ ARCHITECTURE = r'''## 4.12 同源核心、不同产品：怎样判断继承了�
 | 演化关系 | 可以合理预期的共同点 | 必须重新核对的部分 | 选型时的含义 |
 |---|---|---|---|
 | Pi → Step Code | 会话、代理循环与扩展的部分结构来源相同 | 原生 Provider、工具名称、权限默认值、子代理和高级编排 | 简洁可定制与现成产品流程是两种选择；不能由血缘推断权限相同 |
-| OpenCode → MiMo Code | 可以辨认的会话与执行结构 | 记忆与检查点、任务模式、可选的 exec 脚本工具路线 | 重点比较任务状态怎样保存和恢复；工具路线按版本和开关分别记录 |
-| OpenCode 相关核心 → 当前 Kilo | 会话与工具核心存在共同结构 | Kilo 账户、路由、恢复、云服务和费用 | 开放底座与商业整合可以并存，共同代码不等于同一产品 |
+| OpenCode 1.x → MiMo Code | 可以辨认的会话与执行结构 | 记忆与检查点、Plan／Build 模式（Compose 已移除，内置工作流默认不启用）、可选的 exec 脚本工具路线 | 重点比较任务状态怎样保存和恢复；工具路线按版本和开关分别记录 |
+| OpenCode 1.x 相关核心 → 当前 Kilo | 会话与工具核心存在共同结构 | Kilo 账户、路由、恢复、云服务和费用 | 开放底座与商业整合可以并存，共同代码不等于同一产品 |
 | Gemini CLI 历史结构 → Qwen Code | 部分设计源于相近的终端代理路线 | 当前协议、预算、子任务、沙箱与目录限制 | 分支持续演化，比较时核对当前版本的实际行为 |
 
 上述关系分别依据各工具档案中的固定源码与官方说明；更细的实现和边界见 [A 类档案](03A-终端与开放编程代理.md)。其中 Step 的派生关系有明确[许可声明](https://raw.githubusercontent.com/stepfun-ai/Step-Code/be88ee77071188975475bcb5ef4e1edd0913d8ad/LICENSE-STATUS.md)，MiMo 的 README 写明它是 OpenCode 的派生项目，并列出保留和新增的部分（[与 OpenCode 的关系](https://raw.githubusercontent.com/XiaomiMiMo/MiMo-Code/c76be68bc47877aa923f20953328c97db731623d/README.md)）。这张表用于比较结构与产品取舍；性能需要另设任务验证。
@@ -29,19 +29,19 @@ ARCHITECTURE = r'''## 4.12 同源核心、不同产品：怎样判断继承了�
 | 记住任务 | 会话、摘要、项目文件或数据库 | 存在磁盘上就等于下一轮全部读到 | Pi 会话树、Hermes 记忆、Chatbox 上下文快照 |
 | 持续推进 | 目标状态、停止条件、预算与取消 | 代理说完成就等于目标达到 | ZCode Goal Mode、Step goal、Factory 验证流程 |
 | 到点执行 | 调度器与持续运行的进程／服务 | 定时记录落盘后关机也会执行 | 本机 cron 路线与 Hermes／OpenClaw 服务、n8n 流程 |
-| 隔开并行工作 | 独立上下文、目录与系统边界 | 独立会话等于文件隔离，工作树等于沙箱 | 子代理、Git 工作树（如 Paradev、Muse Code 的每任务工作树）、容器（如 NanoClaw 的代理组容器）分别解决不同问题 |
+| 隔开并行工作 | 独立上下文、目录与系统边界 | 独立会话等于文件隔离，工作树等于沙箱 | 子代理、Git 工作树（如 Paradev 的每任务工作树、Muse Code 按子代理请求的工作树）、容器（如 NanoClaw 的代理组容器）分别解决不同问题 |
 | 交付成果 | 产物保存、验证、发布或审查 | 能上传网页等于能托管完整应用 | 静态发布、PR、托管应用是不同交付范围 |
 
 目标控制适合让当前任务继续，但完成判断仍要看实际成果。定时触发只决定何时发起；它是否能长期可靠执行，取决于电脑是否在线、服务是否恢复、失败是否重试以及重复动作怎样避免。配置一个时间表达式不能替代这些机制。各项实现依据见 [A 类](03A-终端与开放编程代理.md)、[B 类](03B-编辑器与托管工作台.md)、[C 类](03C-个人助理与知识工作台.md)和 [D 类档案](03D-相邻路线与维护观察.md)。
 
-交付也需要分层。StepPage 可把静态目录接入托管服务；Replit 将应用环境与部署一并整合；Copilot 云端与 Jules 更接近通过代码产物进入审查。静态研究报告、带数据库的应用、准备合并的补丁，完成标准完全不同。应先选交付路径，再决定是否需要一体化平台。[静态发布范围](https://platform.stepfun.ai/docs/en/step-code/reference/steppage.md)、[Replit Agent](https://docs.replit.com/features/agent/overview.md)、[Copilot 云端](https://docs.github.com/en/copilot/concepts/agents/cloud-agent)
+交付也需要分层。StepPage 可把静态目录接入托管服务；Replit 将应用环境与部署一并整合；Copilot 云端代理更接近通过代码产物进入审查。静态研究报告、带数据库的应用、准备合并的补丁，完成标准完全不同。应先选交付路径，再决定是否需要一体化平台。[静态发布范围](https://platform.stepfun.ai/docs/en/step-code/reference/steppage.md)、[Replit Agent](https://docs.replit.com/features/agent/overview.md)、[Copilot 云端](https://docs.github.com/en/copilot/concepts/agents/cloud-agent)
 
 更大的模型窗口与更完善的状态管理也不是互相替代。窗口解决本轮能装多少内容，检索决定装哪些，摘要帮助交接，检查点保存进度。它们配合得好，才能减少重读与遗漏；只扩大窗口可能增加重复输入，只积极压缩又可能丢掉重要条件。最终应比较同一成果需要的总调用、返工和人工检查。
 '''
 
 SCENARIO_CHANGES = {
 '| 03 中型功能，涉及 API、界面和测试 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra／Sol |':'| 03 中型功能，涉及 API、界面和测试 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra／Sol；Step Code＋Step-5-Preview |',
-'| 09 只有截图，要还原网页 | Codex＋支持图像的当前 GPT | Antigravity＋Gemini 3.1 Pro |':'| 09 截图还原网页、静态原型或交互报告 | Codex＋支持图像的当前 GPT | Antigravity＋Gemini Pro；Step Code＋Step-5-Preview＋所需浏览器／静态发布工具 |',
+'| 09 只有截图，要还原网页 | Codex＋支持图像的当前 GPT | Antigravity＋Gemini 3.1 Pro |':'| 09 截图还原网页、静态原型或交互报告 | Codex＋支持图像的当前 GPT | Antigravity＋付费档的 {{m:google.flagship}}；Step Code＋Step-5-Preview＋所需浏览器／静态发布工具 |',
 '| 13 单元测试与回归测试补齐 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra |':'| 13 单元测试与回归测试补齐 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra；Step Code＋可用 Flash／旗舰作成本对照 |',
 '| 28 深度行业／竞品研究 | Hermes＋强工具模型＋搜索工具 |':'| 28 深度行业／竞品研究 | Hermes＋已适配强工具模型（含可用 Step-5-Preview 路线）＋搜索工具 |',
 '| 30 技术文档随代码更新 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra |':'| 30 技术文档随代码更新 | Claude Code＋Sonnet 5 | Codex＋GPT-5.6 Terra；Step Code＋Step-5-Preview |'}
