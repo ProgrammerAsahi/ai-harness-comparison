@@ -263,6 +263,53 @@ class Adjudicate(unittest.TestCase):
                 json.dumps(adjudication(pair())), encoding="utf-8")
             self.assertEqual(adj.check_all(root), [])
 
+    def test_merged_fields_drops_other_coders_facets_when_chosen_coder_has_none(self):
+        codings = pair()
+        _, p = codings[CID]
+        p["opus"]["fields"]["F03"]["value"] = ["budget"]
+        p["opus"]["fields"]["F03"]["facets"] = {"unresolved": ["user_interrupt"]}
+        p["gpt"]["fields"]["F03"]["value"] = ["budget", "user_interrupt"]
+        p["gpt"]["fields"]["F03"].pop("facets", None)
+        merged = adj.merged_fields(p["opus"], {
+            "fields": {"F03": {"choice": "gpt", "status": "known", "value": ["budget", "user_interrupt"]}},
+        }, pair=p)
+        self.assertNotIn("facets", merged["F03"])
+
+    def test_coupled_facet_allows_third_reader_only_pick(self):
+        codings = pair()
+        _, p = codings[CID]
+        for fid in ("F01", "F04"):
+            p["gpt"]["fields"][fid] = copy.deepcopy(p["opus"]["fields"][fid])
+        f12_vals = [v["id"] for v in CTX.fields["F12"]["vocabulary"][:3]]
+        p["opus"]["fields"]["F12"]["value"] = [f12_vals[0]]
+        p["opus"]["fields"]["F12"]["facets"] = {"hard_stop": [f12_vals[0]], "soft_notice": [], "mode_unknown": []}
+        p["gpt"]["fields"]["F12"]["value"] = [f12_vals[1]]
+        p["gpt"]["fields"]["F12"]["facets"] = {"hard_stop": [f12_vals[1]], "soft_notice": [], "mode_unknown": []}
+        rec = {
+            "schema_version": adj.SCHEMA_VERSION_V2, "synthetic": False, "round": "adjudication-2",
+            "config_id": CID, "codebook_version": SCHEMA["schema_version"],
+            "codings": {"opus": "batch-9", "gpt": "batch-9"}, "adjudicated_at": "2026-12-14",
+            "readers": {"r1": "M1", "r2": "M2", "r3": "M3"},
+            "fields": {
+                "F12": {
+                    "choice": "neither", "status": "known", "value": [f12_vals[2]], "unknown_reason": None,
+                    "settled_by": "third_reader", "picks": {"r1": "opus", "r2": "gpt", "r3": "neither"},
+                    "rationale": "第三读者改判。", "evidence": "",
+                }
+            },
+            "facets": {
+                "F12": {
+                    "hard_stop": {"choice": "neither", "value": [f12_vals[2]], "settled_by": "third_reader",
+                                  "picks": {"r3": "neither"}, "rationale": "连带调整。", "evidence": ""},
+                    "soft_notice": {"choice": "neither", "value": [], "settled_by": "third_reader",
+                                    "picks": {"r3": "neither"}, "rationale": "连带调整。", "evidence": ""},
+                    "mode_unknown": {"choice": "neither", "value": [], "settled_by": "third_reader",
+                                     "picks": {"r3": "neither"}, "rationale": "连带调整。", "evidence": ""},
+                }
+            },
+        }
+        self.assertEqual(adj.check_adjudication(rec, codings, CTX), [])
+
 
 if __name__ == "__main__":
     unittest.main()

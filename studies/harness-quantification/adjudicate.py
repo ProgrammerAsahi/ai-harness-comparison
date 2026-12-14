@@ -321,9 +321,10 @@ def merged_fields(rec_a, adj, pair=None):
     for fid, e in adj["fields"].items():
         entry = {"status": e["status"], "value": e.get("value")}
         choice = e.get("choice")
-        if pair and choice in pair and "facets" in pair[choice]["fields"][fid]:
-            src_f = pair[choice]["fields"][fid]["facets"]
-            entry["facets"] = dict(src_f) if isinstance(src_f, dict) else src_f
+        if pair and choice in pair:
+            if "facets" in pair[choice]["fields"][fid]:
+                src_f = pair[choice]["fields"][fid]["facets"]
+                entry["facets"] = dict(src_f) if isinstance(src_f, dict) else src_f
         elif "facets" in out[fid]:
             entry["facets"] = ({} if e["status"] in ("unknown", "not_applicable", "known_absent")
                                else dict(out[fid]["facets"] or {}))
@@ -338,7 +339,7 @@ def merged_fields(rec_a, adj, pair=None):
     return out
 
 
-def _check_picks_settled(choice, picks, settled, readers, choices, where, errors):
+def _check_picks_settled(choice, picks, settled, readers, choices, where, errors, allow_coupled_third=False):
     if not isinstance(picks, dict) or set(picks) - set(readers) or not all(p in choices for p in picks.values()):
         errors.append(f"{where}: picks maps reader ids to {choices}")
         picks = {}
@@ -346,8 +347,11 @@ def _check_picks_settled(choice, picks, settled, readers, choices, where, errors
         errors.append(f"{where}: settled_by must be one of {SETTLED}")
     elif settled == "readers_agree" and (len(picks) < 2 or set(picks.values()) != {choice}):
         errors.append(f"{where}: readers_agree needs two readers who both picked {choice}")
-    elif settled == "third_reader" and (len(picks) < 3 or list(picks.values())[-1] != choice):
-        errors.append(f"{where}: third_reader needs three picks, the last equal to the choice")
+    elif settled == "third_reader":
+        min_picks = 1 if allow_coupled_third else 3
+        if len(picks) < min_picks or list(picks.values())[-1] != choice:
+            need = "at least one pick" if allow_coupled_third else "three picks"
+            errors.append(f"{where}: third_reader needs {need}, the last equal to the choice")
 
 
 def check_adjudication(rec, codings, ctx):
@@ -448,7 +452,9 @@ def check_adjudication(rec, codings, ctx):
                         errors.append(f"{w}: neither, but the facet reading equals a coder's")
                 else:
                     errors.append(f"{w}: choice must be one of {choices}")
-                _check_picks_settled(choice, fe["picks"], fe["settled_by"], readers, choices, w, errors)
+                coupled = fid in fields and fc_id not in want_facets.get(fid, [])
+                _check_picks_settled(choice, fe["picks"], fe["settled_by"], readers, choices, w, errors,
+                                     allow_coupled_third=coupled)
                 if not vd._is_str(fe["rationale"]) or not isinstance(fe["evidence"], str):
                     errors.append(f"{w}: rationale and evidence are text")
     if not errors:
