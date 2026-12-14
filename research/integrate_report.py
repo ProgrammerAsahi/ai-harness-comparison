@@ -83,14 +83,14 @@ BILLING = '''### 把标价换算成任务费用
 | 计费形态 | 例子 | 应比较什么 | 常见误读 |
 |---|---|---|---|
 | Token 按量 | 官方 API 与支持的网关 | 输入、缓存、推理、输出及重试总量 | 把最终答案长度当作全部输出成本 |
-| 产品档位／路由 | Cursor Auto、Amp 的默认推荐（Staff Pick）、Replit 能力路线 | 完成任务的总消费及实际提供能力 | 把档位永久绑定某个型号 |
+| 产品档位／路由 | Cursor（现 Grok Build 桌面应用）的 Auto（Plus 档没有）、Amp 的默认推荐（Staff Pick）、Replit 能力路线 | 完成任务的总消费及实际提供能力 | 把档位永久绑定某个型号 |
 | BYOK 加平台能力 | Qoder、Factory 等入口 | 自有模型账单与辅助能力／平台消费 | 认为自有 Key 覆盖所有功能费用 |
 | Credits 套餐 | Step Plan 等额度池 | 扣除倍率、期限、加油包、可用模型与渠道 | 直接把 Credits 数量当 Token 数量 |
 | 自部署 | 本地推理与自托管环境 | 硬件、并发、速度、维护与停机 | 没有 API 账单就认为没有成本 |
 
 一个具体额度池示例是 Step Plan。下表的 Credits 与标价可以直接比较档位，却不能直接换算成可完成的任务数量；购买前，用自己的任务样本估算实际扣除量，再看套餐能覆盖多少日常工作。工作日高峰时段的双倍扣除说明，同一套餐在不同时段的实际额度也可能不同。\n\n{{table:plans}}
 
-上述不同形态的来源与入口边界见 [Cursor 模型](https://docs.grok.com/build/agents-window/models-and-pricing)、[Amp 模型选择器](https://ampcode.com/docs/markdown/model-selector)、[Replit 预算](https://docs.replit.com/billing/managing-spend.md)、[Qoder 自定义模型](https://docs.qoder.com/qoder/custom-models.md)、[Factory BYOK](https://docs.factory.com/model-independence/byok.md)。模型服务与网页托管、远程工作机、发布服务又可能分开收费，最终应画出整套方案的账单路径。
+上述不同形态的来源与入口边界见 [Grok Build（原 Cursor）模型与计费](https://docs.grok.com/build/agents-window/models-and-pricing)、[Amp 模型选择器](https://ampcode.com/docs/markdown/model-selector)、[Replit 预算](https://docs.replit.com/billing/managing-spend.md)、[Qoder 自定义模型](https://docs.qoder.com/qoder/custom-models.md)、[Factory BYOK](https://docs.factory.com/model-independence/byok.md)。模型服务与网页托管、远程工作机、发布服务又可能分开收费，最终应画出整套方案的账单路径。
 
 '''
 
@@ -111,7 +111,7 @@ MODEL_GUIDANCE = '''## 6.8 从规格表到可用能力：用同一套问题读�
 
 以一个规格较齐全的型号示范：Step-5-Preview 的模型 ID 是 `step-5-preview`，官方列出 1M Token 上下文、64k 最大输出，支持文本／图像／视频输入与文本输出，以及工具调用、流、JSON Mode／Schema、缓存和 low／medium／high 推理档位。这些字段共同描述模型服务；其中任何一项都不能直接推导出 Step Code 或第三方客户端已完整支持。[模型规格](https://platform.stepfun.ai/docs/en/guides/models/step-5-preview)、[推理参数](https://platform.stepfun.ai/docs/en/guides/developer/reasoning.md)
 
-同样的核对方式也适用于其他家族：Gemini 要看具体 Flash／Pro 以及服务渠道；Claude 要看直连与云供应商的模型映射；GPT 要看实际产品目录而非另一入口的选项；本地 Qwen 要看推理服务实际启动的窗口和工具模板。这些都不能只靠模型名字判断。[Gemini 目录](https://ai.google.dev/gemini-api/docs/models)、[Claude 配置](https://code.claude.com/docs/en/model-config.md)、[OpenAI 产品模型](https://learn.chatgpt.com/docs/models.md)、[Qwen 模型卡](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/raw/main/README.md)
+同样的核对方式也适用于其他家族：Gemini 要看具体 Flash／Pro 以及服务渠道，Antigravity 与 Gemini CLI 的型号目录不同，Gemini CLI 用 API Key 选 Pro 时可能实际由 Flash 回答（见 [A03](03A-终端与开放编程代理.md#a03) 与[第 05 章 5.2](05-按场景选择组合.md)）；Claude 要看直连与云供应商的模型映射；GPT 要看实际产品目录而非另一入口的选项；本地 Qwen 要看推理服务实际启动的窗口和工具模板。这些都不能只靠模型名字判断。[Gemini 目录](https://ai.google.dev/gemini-api/docs/models)、[Claude 配置](https://code.claude.com/docs/en/model-config.md)、[OpenAI 产品模型](https://learn.chatgpt.com/docs/models.md)、[Qwen 模型卡](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/raw/main/README.md)
 
 **客户端元数据可能成为实际瓶颈。** 例如 Step 的服务模型页写百万窗口，但 Step Code 获取元数据失败时有 256,000 的后备值；成本也有零值后备。于是“模型有大窗口”“当前会话按大窗口管理”“界面费用估算准确”是三种不同结论。自定义 Provider 和本地模型同样应核对上下文、最大输出和价格元数据。[模型发现与后备值](https://raw.githubusercontent.com/stepfun-ai/Step-Code/be88ee77071188975475bcb5ef4e1edd0913d8ad/packages/providers/src/step-provider/index.ts)
 
@@ -173,7 +173,7 @@ ACCEPTANCE_GUIDANCE = '''## 7.8 按能力选验收项：同一张卡适用于不
 
 | 检查点 | 怎样验证 | 通过标准 | 适用例子 |
 |---|---|---|---|
-| 版本与有效权限 | 记录版本、入口、安装方式和实际生效策略，尝试受限操作 | 行为与配置一致，不靠旧默认值印象 | Claude Code、Codex、Step、Grok、IDE Agent |
+| 版本与有效权限 | 记录版本、入口、安装方式和实际生效策略，尝试受限操作 | 行为与配置一致，不靠旧默认值印象 | Claude Code、Codex、Step、Grok、OpenCode、Goose、IDE Agent |
 | 模型和账单 | 核对实际模型 ID、地区、服务地址及服务侧用量 | 额度和计费渠道一致，界面估算与真实账单分开 | 原生订阅、BYOK、平台路由、Step Plan |
 | 工具完整往返 | 读取、修改、执行检查，再故意提供一次无效输入 | 错误可解释，能够纠正，工具结果没有断链 | 所有执行型代理 |
 | 多模态输入 | 使用已知内容的图片或其他支持附件 | 附件能经当前客户端完整传入，并得到符合内容的处理 | Gemini、GPT、Step 等模型与相应入口 |
@@ -307,7 +307,7 @@ def integrate_chapter_08(t: str) -> str:
         t = t.replace(old, new)
     track = '以及数据与日志实际流向。'
     assert t.count(track)==1
-    t = t.replace(track,track+'近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI（迁移声明与订阅范围，见 [A03](03A-终端与开放编程代理.md#a03)）；Claude Code 默认改用由分类器审核的 auto 权限模式（默认权限变化，见 [A01](03A-终端与开放编程代理.md#a01)）；MiMo 先把 V2.5 旧型号 ID 路由到 V2.6、随后停用旧 ID，MiniMax 的旧型号先停止接受新用户、随后如期退役（模型别名映射与型号退役，见[第 06 章](06-模型搭配与成本.md)与[第 02 章的近期产品变动表](02-全景清单.md)）。')
+    t = t.replace(track,track+'近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI（迁移声明与订阅范围，见 [A03](03A-终端与开放编程代理.md#a03)）；Claude Code 的交互式终端与 VS Code 会话默认改用由分类器审核的 auto 权限模式（默认权限变化，见 [A01](03A-终端与开放编程代理.md#a01)）；MiMo 先把 V2.5 旧型号 ID 路由到 V2.6、随后停用旧 ID，MiniMax 的旧型号先停止接受新用户、随后如期退役（模型别名映射与型号退役，见[第 06 章](06-模型搭配与成本.md)与[第 02 章的近期产品变动表](02-全景清单.md)）。')
 
     row = '| 本报告分析 | 架构取舍、潜在适用性、试用方案 | 没有做过的实测结果 |\n'
     assert t.count(row)==1 and t.count('## 8.2 来源分成四种，不混为一种结论')==1

@@ -434,6 +434,7 @@ Step 官方发布页的初始 HTML 仅为空壳。
         self.assertIn('| 终端 | Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Paradev |', out)
         self.assertIn('| 助理 | Hermes、OpenClaw、NanoClaw、Agent Zero |', out)
         self.assertIn('以及数据与日志实际流向。近期的例子：Gemini CLI 的个人登录迁往 Antigravity CLI', out)
+        self.assertIn('Claude Code 的交互式终端与 VS Code 会话默认改用由分类器审核的 auto 权限模式', out)
 
     def test_rows_are_removed_and_inserted(self):
         out = self.run_fn(self.SAMPLE)
