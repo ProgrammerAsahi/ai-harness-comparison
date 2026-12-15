@@ -2,9 +2,10 @@
 """MIT. Trial structural distance on the real pilot codings (report sections 5.5, 7 and 8).
 
 Not a rating and not a result: the codings are first drafts by two coders, made under
-codebooks fields-0.5 to fields-0.10; their disagreements were adjudicated once (adjudication-1,
-data/adjudications, batches/adjudication-1.md). The trial asks how far distances computed
-from them are stable across coders, adjudication, gate costs and evidence coverage.
+codebooks fields-0.5 to fields-0.11; earlier batches were adjudicated once (adjudication-1,
+data/adjudications, batches/adjudication-1.md), and the latest uniform recode-2 round lives in
+data/codings/. The trial asks how far distances computed from them are stable across coders,
+adjudication, gate costs and evidence coverage.
 
   python3 studies/harness-quantification/trial_distance.py            # summary tables
   python3 studies/harness-quantification/trial_distance.py --json F   # also write all pairs to F
