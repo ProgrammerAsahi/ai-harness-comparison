@@ -107,14 +107,43 @@ def codings_for_round(round_name, root=HERE):
             if all(r.get("round") == round_name for r in rec.values())}
 
 
-def latest_codings(root=HERE):
+def current_round(root=HERE):
+    """Round name of the codings in data/codings (round field of the first record), or None."""
+    cur_dir = Path(root) / "data" / "codings"
+    coders = round_coders(cur_dir, root=root)
+    first = next(iter(sorted((cur_dir / coders[0]).glob("*.json"))), None) if len(coders) >= 2 else None
+    return load_json(first).get("round") if first else None
+
+
+def round_order(root=HERE):
+    """Round names in precedence order: archived batches, archived recodes, then data/codings."""
+    names = [b.name for b in archived_rounds(Path(root))]
+    cur = current_round(root)
+    return names + ([cur] if cur and cur not in names else [])
+
+
+def rounds_up_to(root, as_of):
+    """Round names up to and including `as_of` (all of them when as_of is None)."""
+    names = round_order(root)
+    if as_of is None:
+        return names
+    if as_of not in names:
+        raise ValueError(f"unknown round {as_of!r}; known rounds: {', '.join(names)}")
+    return names[:names.index(as_of) + 1]
+
+
+def latest_codings(root=HERE, as_of=None):
     """config_id -> (round, {coder: record}); archived recode rounds win over batch archives, and
-    codings still in data/codings win over both."""
+    codings still in data/codings win over both. `as_of` drops rounds later than the named one."""
     root = Path(root)
+    keep = set(rounds_up_to(root, as_of))
     out = {}
     for b in archived_rounds(root):
-        out.update(load_round_codings(b, b.name, root))
-    for cid, (rnd, rec) in load_round_codings(root / "data" / "codings", root=root).items():
+        if b.name in keep:
+            out.update(load_round_codings(b, b.name, root))
+    cur = current_round(root)
+    current = load_round_codings(root / "data" / "codings", root=root) if cur and (as_of is None or cur in keep) else {}
+    for cid, (rnd, rec) in current.items():
         first_rec = next(iter(rec.values()))
         out[cid] = (first_rec["round"], rec)
     return out
@@ -153,11 +182,34 @@ def adjudicated(a, record):
     return out
 
 
-def load_adjudications(root, codings):
-    """config_id -> adjudication record, or None unless every config with disagreements has a matching one."""
+def adjudication_records(root, round_name):
+    """config_id -> record of one adjudication round, from batches/<round>/adjudications or data/adjudications."""
+    root = Path(root)
+    recs = {}
+    for folder in (root / "batches" / round_name / "adjudications", root / "data" / "adjudications"):
+        for p in sorted(folder.glob("*.json")):
+            rec = load_json(p)
+            if rec.get("round") == round_name:
+                recs.setdefault(p.stem, rec)
+    return recs
+
+
+def adjudication_as_of(root, recs):
+    """Latest coding round named by the records' `codings`, in precedence order."""
+    order = round_order(root)
+    named = {r for rec in recs.values() for r in rec.get("codings", {}).values() if r in order}
+    return max(named, key=order.index) if named else None
+
+
+def load_adjudications(root, codings, round_name=None):
+    """config_id -> adjudication record, or None unless every config with disagreements has a matching one.
+    With `round_name`, only that round's records are used (archived under batches/ or in data/adjudications)."""
     from compare_codings import compare_pair
     schema = load_json(root / "data" / "schema" / "fields.json")
-    recs = {p.stem: load_json(p) for p in (root / "data" / "adjudications").glob("*.json")}
+    if round_name:
+        recs = adjudication_records(root, round_name)
+    else:
+        recs = {p.stem: load_json(p) for p in (root / "data" / "adjudications").glob("*.json")}
     for cid, (_, rec) in codings.items():
         ca, cb = list(rec)[:2]
         rows = compare_pair(schema, rec[ca], rec[cb])["rows"]
@@ -237,13 +289,21 @@ def spearman(xs, ys):
     return num / den if den else None
 
 
-def compute(root=HERE):
+def compute(root=HERE, as_of=None, adjudication=None):
+    """`as_of` limits codings to rounds up to the named one; `adjudication` names an adjudication round whose
+    records are loaded and whose referenced coding rounds select the codings (unless as_of is given)."""
+    if adjudication and as_of is None:
+        as_of = adjudication_as_of(root, adjudication_records(root, adjudication))
+        if as_of is None:
+            raise ValueError(f"no adjudication records for round {adjudication!r}")
     schema = load_json(root / "data" / "schema" / "fields.json")
-    codings = latest_codings(root)
+    codings = latest_codings(root, as_of)
     coders = common_coders(codings)
     configs = {p.stem: load_json(p) for p in (root / "data" / "configs").glob("*.json")}
     closed = {c for c, r in configs.items() if not any(e.get("evidence_kind") == "source_path" for e in r.get("evidence", []))}
-    adj = load_adjudications(root, codings)
+    adj = load_adjudications(root, codings, adjudication)
+    if adjudication and adj is None:
+        raise ValueError(f"adjudication round {adjudication!r} does not cover the codings up to {as_of!r}")
     variants = coders + ("agreed",) + (("adjudicated",) if adj is not None else ())
     fields = {}
     for cid, (_, rec) in codings.items():
@@ -262,7 +322,7 @@ def compute(root=HERE):
                 row[v, g] = distance(fields[a, v], fields[b, v], schema, g)
         pairs.append(row)
     return {"schema": schema, "codings": codings, "coders": coders, "configs": configs,
-            "closed": closed, "ids": ids, "pairs": pairs, "variants": variants}
+            "closed": closed, "ids": ids, "pairs": pairs, "variants": variants, "as_of": as_of}
 
 
 def round_rows(res, root=HERE):
@@ -275,12 +335,13 @@ def round_rows(res, root=HERE):
     from compare_codings import compare_pair
     root = Path(root)
     schema, closed = res["schema"], res["closed"]
-    rounds = [(b.name, b) for b in archived_rounds(root)]
+    keep = set(rounds_up_to(root, res.get("as_of")))
+    rounds = [(b.name, b) for b in archived_rounds(root) if b.name in keep]
     cur_dir = root / "data" / "codings"
     cur_coders = round_coders(cur_dir, root=root)
     if len(cur_coders) >= 2:
         current = sorted((cur_dir / cur_coders[0]).glob("*.json"))
-        if current:
+        if current and load_json(current[0])["round"] in keep:
             rounds.append((load_json(current[0])["round"], cur_dir))
     mean = lambda xs: statistics.fmean(xs) if xs else None
     rows = []
@@ -438,8 +499,15 @@ def summarize(res):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json")
+    ap.add_argument("--as-of", metavar="ROUND", help="only codings from rounds up to and including ROUND (e.g. recode-1)")
+    ap.add_argument("--adjudication", metavar="ROUND",
+                    help="recompute with the records of adjudication ROUND (data/adjudications or "
+                         "batches/ROUND/adjudications) and the coding rounds they reference")
     args = ap.parse_args()
-    res = compute()
+    try:
+        res = compute(as_of=args.as_of, adjudication=args.adjudication)
+    except ValueError as e:
+        ap.exit(2, f"trial_distance.py: {e}\n")
     print(summarize(res))
     if args.json:
         rows = [{"a": p["a"], "b": p["b"], "kind": p["kind"],

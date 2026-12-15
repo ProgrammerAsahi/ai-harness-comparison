@@ -503,7 +503,9 @@ def check_all(root=HERE):
     latest = td.latest_codings(root)
     round_cache = {}
     errors = []
-    for p in sorted((root / "data" / "adjudications").glob("*.json")):
+    paths = sorted((root / "data" / "adjudications").glob("*.json"))
+    paths += sorted((root / "batches").glob("*/adjudications/*.json"))
+    for p in paths:
         rec = td.load_json(p)
         if rec.get("config_id") != p.stem:
             errors.append(f"adjudications/{p.name}: file name must equal config_id")
