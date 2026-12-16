@@ -1,25 +1,26 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A13__crush__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-2",
-    "gpt": "batch-2"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)"
   },
   "fields": {
-    "F22": {
+    "F11": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "whole_task",
-        "tool_call"
+        "per_role",
+        "per_request_routing",
+        "model_selected_delegation"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -27,8 +28,57 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "agentic_fetch 在分析子任务开始前请求一次批准，获批后经 AutoApproveSession 自动放行子会话内后续全部工具调用，符合 whole_task 判定\"批准时一并决定其中后续动作放行方式（不再逐个询问）\"；write、edit、bash 等常规工具逐次审批、一次只放行一次调用，符合 tool_call。甲的两个取值均成立。",
-      "evidence": "https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agentic_fetch_tool.go#L83-L99; https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/agentic_fetch_tool.go#L164-L198; https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/permission/permission.go#L321-L332; https://github.com/charmbracelet/crush/blob/c7854d54a8fc2eef37f5c31ee4e829318b1ea13c/internal/agent/tools/view.go#L135-L137"
+      "rationale": "钉住的默认型号是 hyper/prism，型号由服务端的 Prism 路由器按请求选定，客户端代码会读取并展示实际应答型号。F11 的 per_request_routing 判定明确允许这种情形：挑选发生在服务端、看不到依据的，仍记本项，value_note 写“型号由服务端决定”，confidence 不高于 medium。per_role 与 model_selected_delegation 双方一致。甲没有考虑 Prism 路由。服务端的选型依据不在快照里，所以只能给 medium。",
+      "evidence": "internal/agent/hyper/provider.go#L53-L60; internal/agent/agent.go#L2071-L2073"
+    },
+    "F12": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "output_limit"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "output_limit 判定：上限由服务端目录下发且客户端只照填、截断后没有专门续写时不算；截断后有专门续写或重试处理的则照常记。默认派发的子代理按 R4 计入主执行链，乙指出子代理遇 FinishReasonLength 时框架会生成要求分段续写的结果交回父循环，父模型可用 agent_send 续写。甲只核对了主循环，没有查子代理路径。其余维度（总 Token、次数、时间、金额）双方都认为没有。hard_stop 按 F12 规则记 output_limit。",
+      "evidence": "internal/agent/coordinator.go#L1908-L1930; internal/agent/settle.go#L19"
+    },
+    "F14": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "tool_result_replacement 判定：工具结果进入上下文时没有先截短、整条换成文件引用的，记本项。agentic_fetch 内部子代理按 R4 属于自动派生的子代理，其默认工具计入。乙指出它的 web_fetch 在页面超过 50,000 字节时，整段正文另存文件、只回传定位信息，没有保留截短后的内容，应归本项而不是 truncation。truncation 与 summarization 双方一致。",
+      "evidence": "internal/agent/tools/web_fetch.go#L51-L71; internal/agent/tools/fetch_types.go#L12-L13"
+    },
+    "F33": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "总则 R5 规定 F33 收同一发行版官方有文档的全部入口，要改设置或另配的也算，R3 第二、三档的排除不适用，默认可用与否只由 via_default_entry 区分。乙指出 schema.json（官方配置参考）公开了 MCP 的 channel_enabled 开关，源码里的通道会把每条外部推送逐条送进会话，没有会话时可新建。这符合 external_event 对订阅机制的要求。甲因 --channels 隐藏而排除，但配置参考本身已有文档。channel_enabled 默认关，所以 via_default_entry 仍只有 user_interaction，双方一致。",
+      "evidence": "schema.json#L416-L424; internal/agent/tools/mcp/channel.go#L20-L36; internal/ui/model/ui.go#L5579-L5623"
     }
   }
 }

@@ -1,19 +1,39 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C01__hermes-agent__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-2",
-    "gpt": "batch-2"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
+    "F04": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "两位读者差在智能审批升级算不算 escalate_to_human。源码确认分类器空响应或抛错即返回 escalate、deny 时交互所有者仍可一次性批准，批准后原命令照常执行、任务带原历史从原处续走；这是框架规则触发的审批，码本 escalate_to_human 判定句明收（沙箱放行请求同理），scope_rule 循环检测条款也确认框架直接发起权限询问、暂停等用户决定记本项、审批形式另记 F22。读者二把 model_self_repair 里“拦截本身记 F21/F23”句误用作排除依据，该句并不排除框架发起的审批；分类器失败触发的主链暂停-询问-续走也不属 R4 所排除的辅助调用内部机制。故取甲含 escalate_to_human 的四项。",
+      "evidence": "tools/approval_smart.py#L123-L148; tools/approval.py#L883-L911; tools/approval.py#L968-L1011"
+    },
     "F06": {
       "choice": "gpt",
       "status": "known",
@@ -28,8 +48,43 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F06 外部工具服务归类规则（常驻本机记 local_service）：默认 smart 配置下 computer_use 经 stdio 代理连接本机常驻的 cua-driver 机器级 daemon，电脑工具的实际操作在该常驻服务里执行，local_service 应计入，甲漏此项；embedded 子进程只在非 standard（YOLO）权限模式下才启用，不属本配置。main_process 与 subprocess 双方一致（终端 spawn-per-call 子进程、进程内工具代码）。",
-      "evidence": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/computer-use.md#L629-L633; #L161-L172; toolsets.py#L11-L37; hermes_cli/tools_config.py#L111"
+      "rationale": "R1 取环境前提列在前面的 macOS。默认注册的 computer_use 经 cua-driver stdio 代理把动作交给整机共用的常驻守护进程执行，符合 local_service“执行核心以外另起的本机常驻服务”；乙把它记成 subprocess，只停在代理子进程这一跳。依据是甲引的 computer-use.md Notes & gotchas 与 cua_backend_session.py，我未能在快照里复核。",
+      "evidence": "website/docs/user-guide/features/computer-use.md · Notes & gotchas"
+    },
+    "F16": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "auto_summary",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "两位读者对事实一致（§分隔自由文本、无稳定 ID、old_text 子串定位、专用 memory 工具可逐条改删、新会话整份读入），差在归类。码本 structured_records 逐条条款要求“每条有自己的标识”且能经专门接口单独改删，二者须同时满足；记忆存储无各自标识（甲也承认没有稳定 ID）、无固定字段，仅靠原文子串定位，不满足标识要件，故不记 structured_records。其由默认开启的 background_review 与 memory 工具自动写成自由文本、新会话整份带入系统提示，符合 auto_summary 主判定；auto_summary 的“只能追加、靠通用编辑”对照句只是典型情形描述，不构成对本情形的排除。取乙。",
+      "evidence": "tools/memory_tool_store.py#L397-L489; tools/memory_tool_store.py#L26-L27"
+    },
+    "F17": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "messages",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "默认 terminal 后台进程的编号、PID、所有者状态写入 checkpoint 文件，网关重启时 recover_from_checkpoint 读取并接管。这是执行状态的持久副本且由恢复流程读取，符合 state_snapshot；按 R2，只覆盖某一个工具的也计入。乙漏了这条。依据是甲引的 process_registry_checkpoint.py 与 run_startup.py，未能复核快照。",
+      "evidence": "tools/process_registry_checkpoint.py#L14-L80; gateway/run_startup.py#L1237-L1251"
     },
     "F24": {
       "choice": "gpt",
@@ -46,11 +101,68 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F24 审批判定的第二种充分条件（记录里至少能分出人工批准与自动放行、且能对上具体调用）：终端工具结果 JSON 的 approval 字段分别写明\"approved by the user\"与\"auto-approved by smart approval\"（另有 pre-approved 来源），并经统一存储以调用编号持久化进 messages 表；smart 模式下辅助模型逐次判定且其决定被记录，按判定也计入。无专门审批决策账本不影响本项，只应写 value_note。",
-      "evidence": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/tools/terminal_tool.py#L1114-L1149; tools/terminal_tool_result.py#L258-L277; agent/tool_executor.py#L1120-L1146"
+      "rationale": "approval 判定句允许“至少能从记录里分出人工批准和自动放行，而且能对上具体调用”。甲指出终端工具结果里的 approval 字段区分人工批准和 smart 自动放行，随 tool_call_id 写入 messages 表，满足这一条。乙只看了审批钩子与日志，没看到结果元数据。依据是甲引的 terminal_tool.py 与 terminal_tool_result.py，未能复核快照。",
+      "evidence": "tools/terminal_tool.py#L1114-L1152; tools/terminal_tool_result.py#L256-L273"
+    },
+    "F26": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "user",
+        "main_agent",
+        "event_scheduling",
+        "framework_internal"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "差在 Kanban 派工算不算默认 workflow。kanban 工具集在 _DEFAULT_OFF_TOOLSETS 默认关闭，快照无模型可自启工具集的工具，tool_search 目录只收已注册的延迟工具不含关闭工具集，建卡只能由用户输 /kanban 斜杠命令（R3 第二档）；派工器虽默认开（dispatch_in_gateway=true），但触发来源（卡片）须用户显式进入。F26 scope_rule 只把 user 一项免于 R3 第二档，workflow 仍按第二档不进取值、写“可选：”。故甲多记的 workflow 应去掉，取乙四项。",
+      "evidence": "hermes_cli/tools_config.py#L111; hermes_cli/cli_commands_mixin.py#L1243-L1252; hermes_cli/config_defaults.py#L1875"
+    },
+    "F27": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files",
+        "shared_state"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "回查快照源码核实：裸 hermes 默认自动拉起网关且派工器 watcher 默认开启（dispatch_in_gateway 默认 True）；用户用 /kanban 建带 --assignee 且直接进入 ready 的卡片由派工器直接起 worker，属 F26 user 路径（不按 R3 第二档排除）。按 F27 规则（F26 已记入的用户直接发起路径按默认路径算），看板共享状态计入 shared_state。",
+      "evidence": "hermes_cli/gateway_agent.py#L1-L6; gateway/run.py（dispatch_in_gateway 默认 True）; tools/kanban_tool.py"
+    },
+    "F28": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "shared_board",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "与 C01 F27 同源核实：默认 CLI 网关下派工器默认运行，/kanban --assignee 直接派工属 F26 user 路径（不按 R3 第二档排除），worker 与协调者经看板写入并读取结构化任务卡片与产出，补计 shared_board。",
+      "evidence": "hermes_cli/gateway_agent.py#L1-L6; gateway/run.py（dispatch_in_gateway 默认 True）; tools/kanban_tool.py"
     },
     "F30": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "project_rules",
@@ -61,11 +173,122 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按 F30 skill_directory 判定\"技能目录之外另有一条命令文件装载路径（另有目录和装载代码）的，那条路径另按 prompt_template 的判定记，命令文件里只写一句指向某个技能的也一样\"：~/.hermes/skill-bundles/ 下的 YAML bundle 由独立装载代码（agent/skill_bundles.py）生成 /<bundle> 命令并展开成单条用户消息（含用户写的 instruction），构成独立于技能目录的命令文件装载路径，prompt_template 成立，乙漏此项。注意：甲为 prompt_template 给出的另一理由（技能自身 /<skill> 斜杠命令）按现行码本属排除情形，只计 skill_directory，但取值本身仍站得住。",
-      "evidence": "https://github.com/NousResearch/hermes-agent/blob/3b421578588243f920886e6fe79a6faa87ea026e/website/docs/user-guide/features/skills.md#L521-L564; agent/skill_bundles.py#L1-L32; #L131-L170"
+      "rationale": "prompt_template 判定句要求“另有独立的命令文件装载路径”。甲指出 skill bundles 是独立的 YAML 文件，用具名斜杠命令把自写 instruction 加选定技能展开成一条用户消息，不由框架分步推进，符合判定句；按 R2，放一个定义文件算添加内容。乙没核到这条路径。依据是甲引的 skills.md Skill bundles 一节，未能复核快照。",
+      "evidence": "website/docs/user-guide/features/skills.md#L523-L565"
+    },
+    "F32": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library",
+        "service_api",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "library 判定句：官方文档明确作为公开接口、给出入口类名的，即使只能从官方安装里导入也算公开发布。甲引 programmatic-integration.md“Which one should I use?”，称文档面向外部调用方给出进程内导入 run_agent.AIAgent 的入口，核心循环在调用方进程里跑。按 R5，F32 收发行版全部入口，故计入 library，不进 via_default_entry。未能复核快照原文。",
+      "evidence": "website/docs/developer-guide/programmatic-integration.md#L268-L274"
+    },
+    "F36": {
+      "choice": "neither",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "跨配置统一口径（P4 收紧）：cron 运行归档仅包含状态、时间、提示与输出/失败文本，属于运行记录元数据（归 F17），不具备目标、完成情况、遗留问题与产出位置等交给人审阅的交接单语义，去掉 structured_handoff，与 C03、C05、C06、C09 统一口径；保留 blocking_approval、resumable_todo 与 block_kind。",
+      "evidence": "按 F36 structured_handoff 跨配置收紧口径统一"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "neither",
+        "value": [
+          "explicit_workflow"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "neither",
+          "r3": "neither"
+        },
+        "rationale": "甲含 event_scheduling、乙为空，均不全。/kanban 建带前置依赖的任务图，派工器（框架代码）按依赖 todo→ready 推进并派生工作者，属 explicit_workflow，且由命令启用、含模型调用，应记入 secondary_modes（乙漏）。/loop 经计时器在回合之间自动续跑、每次唤醒是一个完整模型回合（agent 自行以 LOOP_COMPLETE 结束），按 F01 scope_rule“回合间自动续跑、每回合内仍是模型循环算外层不另记”，不记 event_scheduling（甲多记）。故正确值为 [explicit_workflow]，两位编码者都不对。",
+        "evidence": "website/docs/user-guide/features/loops.md · The two cadence modes / Stop conditions; website/docs/user-guide/features/kanban.md · Core concepts（Dispatcher）; gateway/kanban_watchers_dispatcher.py#L219-L247"
+      }
+    },
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role",
+          "failover"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "per_role：Nous 视觉槽位的型号由服务端决定，两人一致。failover：甲指出 Nous 辅助调用遇型号下架时会重新解析推荐，不经用户把原请求发给新型号，符合 failover“调用失败（不可用）后框架默认自动换另一个型号重发”。依据是甲引的 auxiliary_client.py _ladder_nous_rungs，未能复核快照。",
+        "evidence": "agent/auxiliary_client.py#L7571-L7592"
+      }
+    },
+    "F31": {
+      "observe_only": {
+        "choice": "neither",
+        "value": [],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "neither",
+          "r2": "neither"
+        },
+        "rationale": "三个争议阶段都存在可干预接口：model_call 有提供方接口 request_headers/prepare_messages 在请求前改写参数（码本点名的可算处理器），context_compaction 有上下文引擎 should_compress/compress 由框架调用并使用返回值，session_start 有 register_system_prompt_section 每会话一次注入系统提示；按“同一阶段有一个事件能干预就不写进来”，observe_only 应为空集。",
+        "evidence": "website/docs/developer-guide/model-provider-plugin.md#L288; website/docs/developer-guide/context-engine-plugin.md · Lifecycle; website/docs/user-guide/features/hooks.md · Cache-safe system prompt sections"
+      }
+    },
+    "F33": {
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [
+          "user_interaction",
+          "schedule",
+          "external_event"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "external_event 判定句明确把“由模型等设立、框架监管并把输出逐条转成事件送进会话的事件源命令”算作监视机制。默认 terminal 工具的 watch_patterns 持续监视后台命令输出，命中逐条转成 watch_match，让空闲会话开始新一轮，所选入口直接可用。依据是甲引的 terminal_tool.py 与 process_registry.py，未能复核快照。",
+        "evidence": "tools/terminal_tool.py#L1646-L1666; tools/process_registry.py#L802-L875; gateway/session_completion_notes.py#L1-L25"
+      }
+    },
+    "F35": {
+      "interactive_queue": {
+        "choice": "gpt",
+        "value": "in_memory",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "子维度按默认界面层记；规则写明“先尝试并入当前回合、并不进去时再放进一个等待队列的，按这个等待队列存放在哪里记”。默认 Enter 提交先请求 redirect/steer，被拒后进入 CLI 进程内的队列，故记 in_memory。/queue 和忙时 Tab 是用户显式选择的持久 FIFO，属于另一条路径，写说明。",
+        "evidence": "hermes_cli/config_defaults.py#L814; hermes_cli/cli_tui_mixin.py#L1475-L1535"
+      }
     }
   }
 }

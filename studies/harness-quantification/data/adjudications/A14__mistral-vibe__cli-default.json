@@ -1,50 +1,71 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A14__mistral-vibe__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-2",
-    "gpt": "batch-2"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
     "F04": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "call_retry",
         "model_self_repair",
-        "escalate_to_human",
-        "framework_input_repair"
+        "escalate_to_human"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "分歧只在流式适配器给缺失的调用 ID 补 tool_call_<index> 算不算 framework_input_repair。判定句要求「按工具的输入模式改正模型给出的参数格式或工具名」；调用 ID 是厂商线格式的元数据，不是模型按输入模式给出的参数或工具名，补 ID 属适配器拼装流式片段（格式转换按 R8 只在 F09 记）。空参数串补 {} 在源码注释里写明是部分厂商对无参调用的流式表示，同属线格式适配，两位读者也都不计；真正的畸形 JSON 保留为 InvalidJson，把错误交回模型（model_self_repair）。align_finish_reason 只对齐 finish_reason、丢弃无名调用，不改参数或工具名。没找到按模式做类型转换或旧工具名映射，甲的三项成立。",
+      "evidence": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/mistral.py#L639-L681；harness/core/src/core/turn/completion/candidate.rs#L463-L495；harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/adapters/_tool_call_finish.py#L45-L104"
+    },
+    "F14": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "空参数字符串转 {} 后照常执行；不做这一步调用会因 JSON 解析失败而作废，属于使调用免于解析失败的修正，不是\"不做也不会失败\"的规范化（码本 framework_input_repair 判定标准），应记入。其余三项双方一致。",
-      "evidence": "harness/core/src/core/turn/completion/candidate.rs#L479-L494; harness/core/src/core/tools/execution/batch.rs#L89-L111; harness/core/src/core/tools/arguments.rs#L44-L77"
+      "rationale": "tool_result_replacement 判定句与 F14 scope_rule 写明“同一流程里先截短、不够再把整条工具结果换成占位或文件引用的，第二步也记这一项”。乙指出压缩重建保留后缀时（KeptFitter → transcript.reduce → render_tool_result），截短视图仍放不下就把每条工具结果换成只含状态、大小和路径的条目，正是第二步；甲没有反证。",
+      "evidence": "harness/core/src/core/features/compaction/transcript.rs#L149-L241；harness/core/src/core/features/compaction/context.rs#L510-L562"
     },
-    "F18": {
-      "choice": "opus",
+    "F17": {
+      "choice": "gpt",
       "status": "known",
-      "value": "rebuild_and_rerun",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "恢复时在跑的工具调用按 fail 处理返回失败事件交回模型重新决定，命中 checkpoint_resume 判定中\"运行中的调用被作废、交给模型重新决定的，记 rebuild_and_rerun\"的规则；文件系统 idempotent_retry 属于 value_note 的并存细节，不改变主分类。",
-      "evidence": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_runtime.py#L1498-L1530, #L4722-L4729, #L5798-L5834; harness/runtimes/python/python/mistralai_vibe_local_harness/protocol.py#L1095-L1109"
+      "rationale": "state_snapshot 要求执行状态的持久副本且恢复流程会读取。甲也写了会话目录持久化 checkpoint.json（CheckpointV1 执行状态），却并进 event_log；按 R8 和 F17 scope_rule，分开存放的记录各自判，乙的证据卡显示恢复先装入检查点再重放日志，应加记 state_snapshot。只在内存里的 rewind 快照双方都不计。",
+      "evidence": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py#L2012-L2033"
     },
     "F26": {
       "choice": "gpt",
@@ -59,28 +80,11 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "模型可用 run_typescript 现写编排脚本经 tools.agents.spawn 循环或并发派子代理，创建时机与数量由脚本代码决定而非逐次模型决定；码本 workflow 判定明文\"脚本是预先保存的还是模型当场写的都记这一项\"，应记入 workflow。",
-      "evidence": "harness/core/src/core/prompt/snapshots/_native__core__prompt__instruction_snapshots__built_in_tools_unix.snap#L74-L118, #L1145-L1151"
-    },
-    "F30": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "project_rules",
-        "skill_directory",
-        "role_template"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "用户 /name 调用入口由技能目录本身生成（user-invocable 技能成为斜杠命令），展开的就是该技能内容；码本 skill_directory 判定明文\"同一份技能既能由模型按需装载、又能由用户按名调用的，只记本项，不记 prompt_template\"。快照中无技能目录之外的独立命令文件装载路径。",
-      "evidence": "vibe/app_server/_skill_invocation.py#L1-L19; docs-llms-full.txt 'Skills' > 'Custom slash commands'"
+      "rationale": "配置记录和双方都认定，默认入口下子代理只能由模型在 run_typescript 里写脚本调用 tools.agents.spawn 派出。workflow 判定句明确收模型当场写的脚本，例子（让模型写出编排脚本、由运行时按脚本并行派出多个子代理）与此相符：脚本循环或并行派生时，派几个、何时派由代码决定。逐次单派仍记 main_agent，[main_agent, workflow] 成立。",
+      "evidence": "harness/core/src/core/tools/resolved/assembly.rs#L150-L170；harness/core/src/core/features/programmatic_tool_calling/execution.rs#L1554-L1575"
     },
     "F31": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "input",
@@ -89,31 +93,74 @@
         "session_start"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "lead",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gpt"
       },
-      "rationale": "两位读者差在 context_compaction：都认 SessionCompacted 存在，分歧在 app-server 事件流算不算官方有文档、对外可订阅的接口（读法与事实认定兼有）。钩子 HookType 七种里没有压缩点；SessionCompacted 只经 AppServerSession.events() 交出，其文档只在仓库开发参考页，语境是自家交付客户端的边界（ADR 0009“attached delivery clients”），docs/README 索引和 docs.mistral.ai 导出都未提及 app-server，未说明供外部程序订阅，按 F31 证据须指向官方有文档的订阅接口及 R7，至多算疑似，不进 value；vibe-acp 只在用户 /compact 时发 tool_call 更新，不是标出压缩阶段的事件类型；--output streaming 按消息输出、run-server 与 agent socket 协议也无压缩事件。",
-      "evidence": "vibe/core/hooks/models.py#L20-L42; vibe/app_server/events.py#L64-L66; vibe/app_server/session.py#L413-L434; docs/reference/app-server-protocol.md#L1-L25; docs/adr/0009-app-server-boundary.md#L1-L27; docs/README.md#L5-L11; vibe/acp/commands/controller.py#L180-L199; docs/programmatic-mode.md#L36-L72"
+      "rationale": "回查快照核实：docs/reference/app-server-protocol.md 属仓库内部开发参考（配合面向贡献者/代理的 ADR 0009，服务自家 CLI/Desktop/ACP 前端，官网全文无收录且不随 wheel 发布），按 F31 scope_rule 排除“仓库内部开发参考”，与 C08 口径统一。官网 Hooks 仅含 pre_tool、post_tool、post_agent，无公开压缩事件点，故去掉 context_compaction（observe_only 随之改为空集）。",
+      "evidence": "docs/reference/app-server-protocol.md#L3-L7,L223-L228,L518-L521; docs/adr/0009-app-server-boundary.md#L5-L7; docs/README.md#L5-L11; pyproject.toml#L159-L171; docs-llms-full.txt#L91496"
     },
     "F32": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "cli_subprocess",
         "public_protocol"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "lead",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gpt"
       },
-      "rationale": "两位读者差在 library：对“public Python facades”一句的读法不同。该页把“public”用作与私有 Runtime/Core 对象相对的边界词，对象是自家交付客户端（ADR 0009、AGENTS.md 称 app-server 服务 TUI、Desktop 等），没说供外部程序嵌入；且所列门面 AppServerHost.connect 只接一个已建好的 AppServerClient，进程内拉起核心的 LocalHarnessHost 不在所列门面里，产品文档和 docs/README 索引也未提及。按 F32 library“文档提到了、但没说是否供外部使用的，写进 unresolved”，取值 cli_subprocess、public_protocol。",
-      "evidence": "docs/reference/app-server-protocol.md#L9-L25; docs/adr/0009-app-server-boundary.md#L1-L7; vibe/app_server/__init__.py#L11-L17; vibe/app_server/host.py#L68-L99; vibe/app_server/local.py#L68-L106; docs/README.md#L5-L11; docs/programmatic-mode.md#L1-L7"
+      "rationale": "与 F31 同源核实：docs/reference/app-server-protocol.md 属仓库内部开发参考，官网文档与随包发布内容均无对外 Python 进程内调用库说明，按 F32 scope_rule 去掉 library，保留 cli_subprocess 与 public_protocol。",
+      "evidence": "docs/reference/app-server-protocol.md#L3-L7; docs/README.md#L5-L11; pyproject.toml#L159-L171; docs-llms-full.txt#L89653-L96171"
+    }
+  },
+  "facets": {
+    "F21": {
+      "default_outside_write": {
+        "choice": "gemini",
+        "value": "review",
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "分歧在会话私有 scratchpad 目录的直接放行算不算「写工作区外」的一条并列路径。子维度问的是写工作区外的一个普通文件；「最宽一条」比较的是都能做这个动作的路径（写文件工具、终端命令）。unified_harness_scratchpad 只接受相对路径，_resolve_within 把写入限制在框架写死的会话存储目录内，到不了任意工作区外文件，属范围规则说的「写死的例外」，可比照 default_command 排除内置放行名单。普通工作区外路径上，write_file、edit 经 resolve_file_tool_permission 得到 OUTSIDE_DIRECTORY 的 ASK，文档也写明 outside_workdir 默认 ask、文件与 shell 工具同此，记 review；scratchpad 放行分支写 value_note。",
+        "evidence": "vibe/core/tools/utils.py#L285-L352；vibe/app_server/_unified_scratchpad.py#L13-L21,L77-L101,L149-L157；vibe/app_server/_provided_tools.py#L159-L173；docs-llms-full.txt · Safety, approvals, and permissions — Access outside the working directory（L93004-L93015）"
+      }
+    },
+    "F28": {
+      "cancel_depth": {
+        "choice": "gpt",
+        "value": "direct_children",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "cancel_depth 规则：代理树只有一层的记 direct_children。乙引 _subagents/_configuration.py::_child_core_config，显示子代理配置禁止再派生；甲只说关闭路径会递归，没有证明会出现孙代理。我没能在源码里核实这一点，文档导出也没说子代理能否再派生。",
+        "evidence": "harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_subagents/_configuration.py#L475-L493"
+      }
+    },
+    "F29": {
+      "in_use_by_default": {
+        "choice": "gpt",
+        "value": [
+          "internal_code",
+          "external_protocol_service"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "环境前提是已登录 Mistral 账户，enable_connectors 默认 true。文档说连接器是 Mistral 托管的集成，会自动发现和配置（detected and configured automatically）；配置记录写明内置 web_search 连接器默认会被请求，经远端 MCP 网关调用。外部独立服务的工具不用用户添加任何内容就注册给了模型，external_protocol_service 算在用。甲只查了 MCP 服务和内置插件，漏了连接器。工具清单由服务端返回，confidence 不应高于 medium。",
+        "evidence": "vibe/core/tools/connectors/connector_registry.py#L60-L76；vibe/app_server/connector_catalog.py#L1920-L1951；harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_host.py#L5367-L5388"
+      }
     }
   }
 }

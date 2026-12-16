@@ -1,25 +1,27 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A05__kimi-code__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)"
   },
   "fields": {
-    "F12": {
+    "F04": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "output_limit",
-        "time"
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -27,26 +29,41 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "output_limit 站得住：anthropic 协议分支由客户端按 Claude 型号表取上限、型号不在表内回退 64000（Kimi 型号即走回退，请求必带 max_tokens），属\"代码里的默认值或按型号查表\"且分支默认存在，能否触发取决于服务端未钉住的默认型号协议，按 R2 照样计入（confidence 不高于 medium）；kimi 协议\"窗口减已用\"的上限值来自服务端 /models 型号列表，按字段对服务端下发上限的专门规定不计，截断后也只有通用失败恢复的 resume 提示（七种停因共用），不算专门续写。time 双方一致（子代理默认 2 小时硬超时，按 scope_rule 计入）。故取值同乙。",
-      "evidence": "packages/oauth/src/managed-kimi-code.ts#L18-L22, #L617-L622; https://github.com/MoonshotAI/kimi-code/blob/5af9942e9fb789b6a1530830575b3768499932e9/packages/agent-core-v2/src/human/llm/builtin/protocol/anthropic/lower.ts#L376; https://github.com/MoonshotAI/kimi-code/blob/5af9942e9fb789b6a1530830575b3768499932e9/packages/agent-core-v2/src/human/llm/builtin/protocol/anthropic/legalize.ts#L163-L183; https://github.com/MoonshotAI/kimi-code/blob/5af9942e9fb789b6a1530830575b3768499932e9/packages/agent-core-v2/src/human/llm/builtin/provider/kimi/protocol.ts#L69-L76; docs/en/release-notes/changelog.md#L1163"
+      "rationale": "F04 的 framework_input_repair 判定明写：把解析不了的参数换成空值、替换后照常执行工具的算（有损替换写 value_note）。甲的证据卡指出 parseToolCallArguments 把无法解析的参数回退为 {}，满足模式的调用（如 GetGoal）照常执行；乙只看了 AJV 校验失败回传（那是 model_self_repair），没有处理这条回退路径。依 R2，失败分支也计入。其余三项两人一致。",
+      "evidence": "packages/agent-core-v2/src/tool/tool-args-parse.ts#L6-L19; packages/agent-core-v2/src/agent/toolExecutor/toolExecutorService.ts#L733-L793; packages/agent-core-v2/src/features/goal/tools/get-goal/get-goal.ts"
     },
-    "F30": {
-      "choice": "opus",
+    "F14": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "project_rules",
-        "skill_directory",
-        "role_template",
-        "prompt_template"
+        "truncation",
+        "summarization"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "prompt_template 站得住但依据与甲的主理由不同：技能按名调用按现行码本 skill_directory 例外句只记 skill_directory（R8 同一机制），flow 类型属个别用户调用技能、不改变本项；但技能目录之外另有命令文件装载路径（插件 commands/ 目录 + pluginCommandService 装载代码），命令 Markdown 按名斜杠调用、$ARGUMENTS 替换后展开为一条提示发给代理，按 prompt_template 判定记入（例外句\"另有目录和装载代码\"即指此类）。装插件属经产品默认开放扩展点添加内容（R2），扩展包带来的形式计入取值。故取值同甲。",
-      "evidence": "https://github.com/MoonshotAI/kimi-code/blob/5af9942e9fb789b6a1530830575b3768499932e9/packages/agent-core-v2/src/app/plugin/manager.ts#L271; https://github.com/MoonshotAI/kimi-code/blob/5af9942e9fb789b6a1530830575b3768499932e9/packages/agent-core-v2/src/app/plugin/manager.ts#L480-L494; https://github.com/MoonshotAI/kimi-code/blob/5af9942e9fb789b6a1530830575b3768499932e9/docs/en/customization/plugins.md#L5-L57; https://github.com/MoonshotAI/kimi-code/blob/5af9942e9fb789b6a1530830575b3768499932e9/docs/en/customization/plugins.md#L337-L397"
+      "rationale": "F14 问的是上下文变长时对主对话请求内容的缩减。后台完成通知只附输出文件引用，是一条任务状态通知，而不是某条已存在或本应进入上下文的工具结果被整条换成占位；甲自己也承认若通知按状态消息看则不成立，且没有证据说明它是在超长时才触发的缩减。按 R7 不把拿不准的成员硬收，保留 truncation 与 summarization。",
+      "evidence": "packages/agent-core-v2/src/agent/task/taskService.ts#L1191-L1197; packages/agent-core-v2/src/agent/task/taskService.ts#L1487-L1499"
+    },
+    "F17": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "state_snapshot 判定是“某一时刻工作区文件或执行状态的持久副本，且恢复流程会读取”。后台任务的运行状态由 persistLive 落盘，重开会话时 loadFromDisk 读回并对账、把遗留非终态任务标为 lost，满足这两条；判定不要求能恢复原进程执行点。它不是子对象变更日志，也不是列表缓存或会话元数据。乙只排除了 fileHistory，没有评估任务状态文件。",
+      "evidence": "packages/agent-core-v2/src/agent/task/taskService.ts#L571-L595; packages/agent-core-v2/src/agent/task/taskService.ts#L1001-L1025; docs/en/configuration/data-locations.md › Session data"
     }
   }
 }

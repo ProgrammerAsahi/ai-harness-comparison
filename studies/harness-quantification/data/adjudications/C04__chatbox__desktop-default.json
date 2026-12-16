@@ -1,28 +1,26 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C04__chatbox__desktop-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "recode-1",
-    "gpt": "recode-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro-long)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F04": {
+    "F20": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "call_retry",
-        "model_self_repair",
-        "escalate_to_human",
-        "framework_input_repair"
+        "session_branch",
+        "idempotency_key"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -30,35 +28,83 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 escalate_to_human 判定句「框架为这次失败给出的专门入口（错误处的重试或继续按钮）算留下待答的选择」：MessageErrTips 只在 msg.error 时渲染 Retry，有工具步骤时 handleErrorTipRetry 走 retryFromLastToolCallAfterApiError，keepContentPartsThroughToolCall 保留此前结果后 appendToMessage 续原任务，属失败专用入口且从原处接着走；其余三项双方一致，乙的集合站得住。",
-      "evidence": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/components/chat/MessageErrTips.tsx#L13-L25; src/renderer/components/chat/GenericMessageError.tsx#L343-L362; src/renderer/components/chat/Message.tsx#L407-L410; #L825-L831"
+      "rationale": "F20 idempotency_key 判定：重试路径上按存储里的调用编号与结果配对，只让 call 状态的调用重跑，其余沿用旧结果，这条路径默认开着即可计入（总则 R2），范围写 value_note。乙引的 GenerationService retryFromLastToolCallAfterApiErrorUnlocked（L1538-L1579、L1692-L1700）符合；甲没有查这条路径。session_branch 双方一致。快照源码未能解压，此条依据码本和乙的证据卡。",
+      "evidence": "packages/chatbox-core/src/generation/GenerationService.ts#L1538-L1700；src/renderer/components/chat/Message.tsx#L371-L400"
+    },
+    "F21": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F21 scope_rule 计入界面开关和只能整体开关的粗粒度规则；tool_category 判定写明去掉工具清单里某个工具也算。聊天里有按类别开关网页搜索、记忆工具的设置，所以不是“没有可配置规则”，不能写 known_absent。四个默认动作都是 unavailable，两人一致。快照源码未能解压，此条依据码本和乙的证据卡。",
+      "evidence": "src/renderer/components/InputBox/AgentModePanel.tsx#L1137-L1153；src/renderer/stores/session/tools-builder.ts#L445-L452；src/renderer/components/InputBox/AgentMemorySettings.tsx#L98-L104"
     },
     "F23": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known_absent",
       "value": [],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "事实两位读者一致（聊天模式 filesystemRead 未注册，read_file 只在本会话登记的 /__chatbox__/files/<uuidv5> 句柄表里查，查不到返回 File not found），分歧在码本读法：这是按不透明句柄查资源表的存在性查找，没有任何可配置或成文的限制规则（权限、路径、命令、审核结论），前缀判断在源码里的作用是把非句柄路径分流给工作模式的 filesystemRead，聊天模式下只是落空；性质接近判定句排除的『只核对工具存不存在』，不是对动作作用范围的检查。聊天模式能力边界靠不注册工具落实，不在封闭词表内；工作模式的沙箱和审批属另一入口，故 known_absent []。",
-      "evidence": "src/renderer/packages/model-calls/toolsets/file.ts#L111-L145; src/shared/uploaded-file-tools.ts#L7-L15; src/renderer/stores/session/tools-builder.ts#L344-L357, #L412-L424, #L491-L495"
+      "rationale": "application_check 判定排除只按路径或编号查附件、查不到就报错的对象存在性检查。聊天里的 read_file / search_file_content 只在会话登记的附件表里查找，不按允许或禁止范围判断，不算。聊天不注册命令和文件写工具，工作模式沙箱不在所选入口内，所以是 known_absent 和 []，prompt_only 为 absent。快照源码未能解压，此条依据码本和双方对 file.ts 的描述。",
+      "evidence": "src/renderer/packages/model-calls/toolsets/file.ts#L128-L151；src/shared/uploaded-file-tools.ts#L7-L14；src/renderer/stores/session/tools-builder.ts#L344-L345"
     },
     "F35": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": "persistent",
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按 scope_rule「同一配置有几层队列时取最强一层」：聊天模式生成中用户手动压缩经 requestManualCompaction 把 QueuedCompactionRequest 排进会话队列，与消息同写 localStorage（chatbox-message-queue-state），重启恢复时清 inFlight 以便重试，重开会话由队列栏 wakeQueuedUserMessages 唤醒 drain 自动执行压缩，符合 persistent 判定句；乙的 known_absent 前提（运行中不接受新工作项）不成立。",
-      "evidence": "https://github.com/chatboxai/chatbox/blob/75bb9355f826f9070ff5c53527674aab93eb8b9f/src/renderer/packages/context-management/compaction.ts#L125-L166; src/renderer/stores/session/message-queue.ts#L45-L131; src/renderer/components/InputBox/QueuedMessagesBar.tsx#L291-L299; src/renderer/components/InputBox/InputBox.tsx#L2108-L2114"
+      "rationale": "none 要求没有任何存放未完成工作项的队列。乙指出：聊天会话忙时，用户确认的手动压缩请求入队，队列写 localStorage，重开会话时 QueuedMessagesBar 唤醒投递，不需用户再发消息。这符合 persistent 的判定，并按总则 R2 计入，不要求常走到。消息提交本身被拒，interactive_queue 仍为 none。这条是整个裁决里把握最低的一项：我没能核对 canCompressNow 的路径在聊天模式下是否真会入队。",
+      "evidence": "src/renderer/packages/context-management/compaction.ts#L125-L165；src/renderer/stores/session/message-queue.ts#L78-L137；src/renderer/stores/session/message-queue.ts#L334-L379；src/renderer/components/InputBox/QueuedMessagesBar.tsx#L291-L298"
+    },
+    "F36": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "blocking_approval 双方一致：工具调用满 25 次的继续或停止确认，block_kind 为 question。resumable_todo 要求持久保存、重启后仍在、等人决定是否恢复的待办。乙描述的压缩请求因锚点失效而暂停，保留在持久队列里，用户可以立即发送或清除，符合该判定。这条依赖 F35 的持久队列成立，两条一起取乙。",
+      "evidence": "src/renderer/stores/session/message-queue.ts#L334-L362；src/renderer/stores/session/message-queue.ts#L383-L421；src/renderer/components/InputBox/QueuedMessagesBar.tsx#L342-L374"
+    }
+  },
+  "facets": {
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gemini",
+        "value": [
+          "single_fixed"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gemini"
+        },
+        "rationale": "两位读者差在 remoteConfig.fastModel 算“固定取另一个型号槽位”（per_role）还是“本地默认关、仅服务端可开”（R10）。快照显示该槽位并非固定取用：buildModelSettings 只在 fastModel 的 provider 和 model 都存在时才用它，否则回落 threadNamingModel（默认未设）再回落会话型号；remoteConfigAtom 本地默认为 {}，唯一写入点只按键 setting_chatboxai_first 拉取，RemoteConfig 类型里没有 fastModel，仓库内设计文档也把 fastModel 定给 ChatboxAI 用户（非本配置钉住的自有密钥、无许可证环境）。看不到的不只是型号名，而是槽位是否存在，故按 R10 本地默认判为不进取值、value_note 写“服务端可改：”。标题生成与首轮模式建议分类均回落会话型号，OCR 在无 ocrModel 且无许可证时不发请求；清单各项已判过，按汇总性取值记 single_fixed，confidence 不高于 medium，coder_note 注明 fastModel 服务端值未核实。",
+        "evidence": "src/renderer/packages/context-management/summary-generator.ts#L68-L101; src/renderer/routes/__root.tsx#L176-L182; src/renderer/packages/remote.ts#L248-L257; src/shared/types.ts#L124-L133; src/renderer/stores/atoms/configAtoms.ts#L8-L12; tasks/prd-context-management.md#L86-L93; packages/chatbox-core/src/application/session/SessionNamingService.ts#L310-L322; packages/chatbox-core/src/generation/GenerationService.ts#L676-L695; src/renderer/stores/session/ocr-helper.ts#L16-L43"
+      }
     }
   }
 }

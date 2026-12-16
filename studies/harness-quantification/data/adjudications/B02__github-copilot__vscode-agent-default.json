@@ -1,18 +1,18 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B02__github-copilot__vscode-agent-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-3",
-    "gpt": "batch-3"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro-long)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
     "F03": {
@@ -20,24 +20,76 @@
       "status": "known",
       "value": [
         "model_end_signal",
-        "budget",
         "user_interrupt"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "lead",
       "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "按总则 R4 与 F03 scope（子代理默认上限计入 budget，口径同 F12）：客户端原生执行子代理默认开启且默认 10 轮工具调用上限，到限强制停循环并有末轮提示，属调用次数阈值结束子任务，budget 应入取值；乙漏记 budget。verification_condition 双方都未确认按默认路径拦结束，不入取值。",
-      "evidence": "src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts#L1343-L1365；src/vs/platform/agentHost/common/copilotCliConfig.ts#L325-L328；extensions/copilot/src/platform/configuration/common/configurationService.ts#L789-L801；extensions/copilot/src/extension/intents/node/toolCallingLoop.ts#L1445-L1457"
+      "rationale": "跨配置统一口径（P1）：enableFileHooks 默认开启仅代表钩子扩展点开放，但 agentStop/subagentStop 拦截需用户自写钩子文件，按 F03 scope_rule（仅默认安装就启用的插件或钩子计入）去掉 verification_condition（改记可选），与全库统一。",
+      "evidence": "data/schema/fields.json F03 scope_rule; docs-pages.txt#L10497-L10498; copilotSessionLauncher.ts#L1704-L1722"
     },
-    "F04": {
+    "F06": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "model_self_repair",
-        "escalate_to_human"
+        "main_process",
+        "subprocess",
+        "local_service",
+        "frontend_host"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "两位读者差在 Agent Host 自行执行的宿主服务端工具算不算 local_service。agent-host 文档把 Client（Chat view 等前端）与 Agent Host（独立于客户端、跨窗口存活的专用进程）明确分开，F06 以运行模型循环的 Copilot 运行时进程为参照；源码证实评论反馈工具组默认启用（isEnabled/isEnabledForSession 均 true）并经 _createServerSdkTools 的 host.executeTool 在 Agent Host 进程内执行，既非前端进程也非核心拉起的子进程，符合 local_service（常驻本机服务）判定。读者一把 Agent Host 归为前端/宿主一侧、只记 frontend_host，与文档的进程划分和 F06 参照点规则不符。",
+      "evidence": "docs-pages.txt#L19513-L19553（agent-host · Process architecture）；src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts#L4710-L4743；src/vs/platform/agentHost/node/shared/agentFeedbackServerTools.ts#L655-L688"
+    },
+    "F10": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "两位读者差在文档证据是否达到 F10 unknown_rule 对 native_structured 的门槛。所选入口自己的 move-to-copilot 文档明说 Copilot harness 与 Copilot CLI、SDK 共用同一运行时，满足 R6 借用前提；CLI 参考写明模型必须支持 tool calling（function calling）、否则运行时报错，VS Code language-models 页也写明 agents 要求模型支持 tool calling，SDK agent-loop 写明每次 LLM API 调用的回复带 toolRequests——这些直接说到“调用经模型接口的函数/工具调用机制发出”这一判定关键条件，不是工具清单、参数模式一类线索，按 R6 足以推断 native_structured（confidence low，借自）。读者二要求文档逐字写明 API 字段名，比 R6“说到了判定句的关键条件”的标准更苛。protocol_translation 双方一致。",
+      "evidence": "docs-pages.txt#L8119-L8121（move-to-copilot · Do I need to install Copilot CLI or the SDK?）；docs-pages.txt#L35941（cli-reference · Using your own model provider）；docs-pages.txt#L7288（language-models）；docs-pages.txt#L52120-L52145（copilot-sdk agent-loop · The tool-use loop / Turns）"
+    },
+    "F11": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "per_role",
+        "per_request_routing"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "两位读者差在 Rubber Duck 的互补模型该记 per_role 还是因与 CLI 参考的 Auto 继承规则矛盾而进 unresolved。该继承句位于自定义代理 frontmatter 的 model 字段行（“regardless of this field”），管的是用户写明的型号字段；同一份 CLI 参考的内置代理表仍单列 rubber-duck 默认“complementary model”，所选入口的 review-code-edits 文档与快照 copilotCliConfig.ts 的设置描述都明写互补模型，概念页更明写“deliberately runs on a different AI model from the one driving your session”，三处一致，不构成 R6 所说的两份文档互相矛盾。互补路径能否触发取决于服务端解析的 Auto 型号（环境前提未钉住），按 R2 照样计入、confidence 不高于 medium、门槛写 value_note，不进 unresolved； Rubber Duck 是能多步用工具的只读评审子代理，按 R4 计入主执行链 value。",
+      "evidence": "docs-pages.txt#L3344-L3355（review-code-edits · Rubber Duck）；docs-pages.txt#L36908-L36912（getting-a-second-opinion 概念页）；docs-pages.txt#L75388、L75404（cli-command-reference · Built-in agents / Custom agent frontmatter model 行）；src/vs/platform/agentHost/common/copilotCliConfig.ts#L169、L289-L294"
+    },
+    "F16": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "retrieval_store"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -45,41 +97,49 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "escalate_to_human 判定句的专门入口命中：主回合失败生成 resumable=true 错误条目，界面在错误处给 Try Again 按钮（错误处的重试按钮），点击后 resume 以 sendMessages({messages:[]}) 带原历史接着走、不必重述任务；乙引 FAQ“自己重试”排除不成立。工具失败交回模型的 model_self_repair 双方一致。",
-      "evidence": "src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts#L11198-L11238；src/vs/platform/agentHost/common/state/sessionState.ts#L129-L135；src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostSessionHandler.ts#L2494-L2510；src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts#L6822-L6852"
+      "rationale": "本地会话索引默认开启，存在本机 SQLite 会话库里；文档写明用户直接用自然语言提问（不限 /chronicle 命令），Copilot 就会按语义找出相关的历史会话。默认工具 session_store_sql 也在白名单里。这符合 retrieval_store“新会话按当前任务检索取回、不整份载入”；甲说只能靠 /chronicle 命令手动查询，与文档不符。",
+      "evidence": "docs-pages.txt#L12131-L12155（Query session history with Chronicle；Ask questions about session history；SQLite 库）"
     },
-    "F05": {
+    "F22": {
       "choice": "gpt",
       "status": "known",
-      "value": "subprocess_protocol",
+      "value": [
+        "tool_call",
+        "specific_operation"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F05 scope 两端生灭关系判：界面与模型循环进程之间隔着 Agent Host 不单取一跳，运行时子进程经 RuntimeConnection.forStdio 由应用拉起、随应用退出而结束（不比应用活得久），且“退出界面”按 F34 scope 指应用整体退出，核心及其宿主都不在界面退出后存活，记 subprocess_protocol；乙取界面到 Agent Host 单跳、按窗口关闭算退出，与现行 scope 相反。",
-      "evidence": "src/vs/platform/agentHost/electron-main/electronAgentHostStarter.ts#L79-L86, L201-L209；docs: code.visualstudio.com Agent Host 页 Session lifetime and client dependencies"
+      "rationale": "共用运行时的 web_fetch 在执行中跟随 3xx 跳转，跳到不同源时要另行审批，同源跳转不再询问。这正是 specific_operation 判定句里的例子，属于部件行为说明，可按总则 R6 借用（借自 CLI 参考）；默认 Manual permissions 下审批交给用户。",
+      "evidence": "docs-pages.txt#L75679-L75685（web_fetch SSRF protection: Validated redirects, cross-origin redirect requires permission approval）"
     },
-    "F09": {
-      "choice": "opus",
+    "F26": {
+      "choice": "gpt",
       "status": "known",
-      "value": "adapter_layer",
+      "value": [
+        "user",
+        "main_agent"
+      ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "两位读者差在事实认定：读者二只看 BYOK 回环路径（核心对本机代理只说 Responses），读者一看默认的 Copilot 服务路径。快照显示运行时在默认路径上对 Copilot 服务按型号分别发 /chat/completions、/responses、/v1/messages 三种协议（Agent Host 对运行时 model.call_failure 事件的分类，非 BYOK 时保留型号名；SDK 文档 assistant.usage 的 apiEndpoint 同样列三种），核心并非只对网关说一种协议，protocol_gateway 的关键条件不成立；核心内有把统一请求转成两种以上协议的适配实现，命中 adapter_layer，且按 R8 词表先后也先于 protocol_gateway。BYOK 回环代理是另加的路径，写 value_note 即可；运行时闭源，按 R6 confidence 为 low。",
-      "evidence": "src/vs/platform/agentHost/node/copilot/copilotFailureTelemetry.ts#L45-L51, L457-L474；src/vs/platform/agentHost/node/copilot/byokLmProxyService.ts#L121-L127；docs: copilot-sdk/features/streaming-events（apiEndpoint 字段表）；copilot-sdk/observability/opentelemetry > Trace context propagation；copilot-sdk/auth/byok > Wire API format"
+      "rationale": "两位读者差在 /btw 侧聊算不算用户直接创建的代理。所选入口的 manage-sessions 文档写明侧聊继承源会话的代理、型号与上下文，可被要求做改动或动作，列在会话列表父项之下，问答留在该附属聊天里——满足 F25“用户命令新开、框架跟踪、结果留在列为发起会话附属的对话”的代理判定，故 F26 user 成立（user 项按 scope_rule 不受 R3 第二档排除）；main_agent 双方一致。读者二引用的“快速侧问、回复渲染为 Markdown、不进对话历史”出自 Copilot CLI 命令表（另一形态的 /ask、/btw），按 R6 不借来覆盖所选入口自己的文档；其引用的 agent 发起 separate chat 一段只支撑 main_agent，不排斥 user 路径。",
+      "evidence": "docs-pages.txt#L5328-L5356、L5382（manage-sessions · Ask side questions / Monitor progress — Chat view）；docs-pages.txt#L74516（cli-command-reference /ask、/btw 行，反证核对）；docs-pages.txt#L5265（Run multiple chats，agent 发起路径）"
     },
-    "F12": {
+    "F32": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "call_count"
+        "cli_subprocess",
+        "library",
+        "public_protocol"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -87,48 +147,11 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 R4 与 F12 scope（子代理自己的默认上限计入、口径写明范围）：执行子代理默认开启（package.json 与设置默认 true），默认 10 轮工具调用上限，到限 hitToolCallLimit 强制截止、末轮注入结束提示，call_count 同入 hard_stop 与 soft_notice；乙的 known_absent 与“存在默认生效上限”不符（absent_rule 要求完整设置参考里无任何默认上限）。运行时实验可能以闭源 execution_subagent 替换客户端实现，替换后预算未知，按 R10 本地默认判。",
-      "evidence": "src/vs/platform/agentHost/common/copilotCliConfig.ts#L325-L328；src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts#L1343-L1365；extensions/copilot/src/platform/configuration/common/configurationService.ts#L789-L801；extensions/copilot/src/extension/tools/node/executionSubagentTool.ts#L66-L79；extensions/copilot/src/extension/intents/node/toolCallingLoop.ts#L1445-L1457"
-    },
-    "F19": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "conversation",
-        "task_plan",
-        "tool_results"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "按 R6 由同一执行核心的官方 SDK 会话持久化文档推断：规划状态（plan.md、待办）随会话持久化并在恢复时从磁盘载入，属于“恢复时自动带回的目标”；宿主恢复后仍可经 plan.read/readSqlTodosWithDependencies 读回，模型可用 manage_todo_list 接着更新，满足 task_plan“回到可用状态、模型和界面能接着更新”。乙因闭源内部读回不可见放 unresolved，低于 R6 的归类标准。",
-      "evidence": "docs: copilot-sdk/features/session-persistence How sessions work；What gets persisted?；src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts#L6188-L6203"
-    },
-    "F31": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "input",
-        "model_call",
-        "tool_before_after",
-        "end",
-        "context_compaction",
-        "session_start"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "按 F31 scope：订阅类型化事件流的接口，事件流里标出某阶段开始或结束的事件类型时按该阶段记事件点，仅观察照入 value 并写 observe_only。SDK 事件流的 assistant.turn_start/turn_end 每次模型请求一对（同一执行核心，R5 构件库条款入取值、不进 via_default_entry），model_call 成立；乙以“没有可改写处理器”为由放 unresolved 与 scope 的观察通知也计入相反。",
-      "evidence": "docs: copilot-sdk/features/agent-loop The tool-use loop；copilot-sdk streaming events assistant.turn_start"
+      "rationale": "同一发行版的 code agent host 子命令可以起独立 Agent Host，它对外说 Agent Host Protocol（官方称为开放、与代理无关的 JSON-RPC 协议，有公开规范仓库），客户端可以订阅会话和对话并驱动代理循环。按总则 R5 收入全部入口，记 public_protocol（要换子命令，不进 via_default_entry；同一个包，不进 needs_official_package）。",
+      "evidence": "docs-pages.txt#L19595-L19605（Agent Host Protocol: open, agent-agnostic protocol; code agent host; connection token）"
     },
     "F33": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "user_interaction",
@@ -139,24 +162,84 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按 R5：F33 收发行版里官方有文档的全部入口，R3 第二、三档排除不适用，默认可用性由 via_default_entry 区分。Agent merge（文档小节 Finish a pull request with agent merge）监视会话 PR，由 GitHub 侧评审、检查失败、冲突等框架外事件触发，经专门监视机制向会话派修复提示并起代理回合，命中 external_event 判定句（源头在外、逐条送进会话、空闲会话开始新一轮）；甲只排除了云端仓库事件形态，漏了本机入口。",
-      "evidence": "docs: code.visualstudio.com/docs/agents/run/agents-window Finish a pull request with agent merge；ai-settings Agent merge；src/vs/platform/agentHost/common/agentMerge.ts"
+      "rationale": "同一发行版的 Agent merge（实验功能，开设置后生效）监视会话的 PR 状态（评审、失败的检查、冲突），发现阻塞就自动发起代理回合。源头在框架之外，能让空闲会话开始新一轮，符合 external_event；F33 按总则 R5 收入需改设置才开放的入口。",
+      "evidence": "docs-pages.txt#L2495-L2523（Agent merge monitors PR, starts agent turns）；agentMergeController.ts L1148-L1169（startTurn）"
     },
-    "F34": {
-      "choice": "opus",
+    "F35": {
+      "choice": "gemini",
       "status": "known",
-      "value": "foreground_process",
+      "value": "in_memory",
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "按 F34 scope：“退出界面”对应用内窗口/面板按应用整体退出判，关窗口不算退出；Agent Host utility process 挂在主进程关闭流程上、随应用退出被销毁，不满足 background_daemon“退出界面后仍然存活”，按判定顺序记 foreground_process。甲把关窗口当 UI exit 判后台与现行 scope 不符。",
-      "evidence": "src/vs/platform/agentHost/electron-main/electronAgentHostStarter.ts#L79-L86, L201-L209；docs: Agent Host 页 Session lifetime and client dependencies"
+      "rationale": "persistent 要求重启后用户只重新打开会话、框架就自动续跑。乙自己写明单纯打开会话只重建会话，要用户点 Keep Going 才恢复执行，属于“要用户再发指令”；排队消息只在宿主内存里，本地 Automation 也不在所选 Chat view 入口里。按最强一层判为 in_memory。",
+      "evidence": "F35 in_memory 判定（fields.json）；乙.json coder_note（单纯打开会话只重建会话，恢复按钮才触发执行）"
+    }
+  },
+  "facets": {
+    "F03": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "lead",
+        "picks": {},
+        "rationale": "随 B02 F03 按 P1 跨配置统一口径排除用户自加 Stop 钩子，verification_condition 属明确可选路径而非疑似默认机制，unresolved 置为空集。",
+        "evidence": "data/schema/fields.json F03 scope_rule"
+      }
+    },
+    "F13": {
+      "layers": {
+        "choice": "gpt",
+        "value": [
+          "sequential_messages"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按子维度总则：能确认一项就写一项，其余写“子维度未确认：”，一项都确认不了才写 null。官方文档确认每轮请求带入累积的对话消息，可以确认 sequential_messages 这一层。",
+        "evidence": "F13 layers 规则（fields.json）：'包括 value 那一层'"
+      }
+    },
+    "F31": {
+      "observe_only": {
+        "choice": "gemini",
+        "value": [
+          "model_call",
+          "context_compaction"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "model_call 唯一的来源是事件流通知，处理器不能阻断或改写，应写进 observe_only；preCompact 只是通知，双方一致。",
+        "evidence": "F31 observe_only 规则（fields.json）；甲.json value_note（turn_start/turn_end 仅观察）；乙.json coder_note（压缩前命令只作观察——同理 model_call 事件为通知）"
+      },
+      "via_default_entry": {
+        "choice": "gemini",
+        "value": [
+          "input",
+          "tool_before_after",
+          "end",
+          "context_compaction",
+          "session_start"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "model_call 只来自 SDK 类型化事件流里的 assistant.turn_start/turn_end，要另装官方 SDK，所选入口没有直接开放。userPromptTransformed 每次提交提示只触发一次，属于输入阶段，不是每次模型请求前后的事件点；文档里也没有逐次模型请求的钩子。",
+        "evidence": "F31 via_default_entry 规则（fields.json）；甲.json value_note（model_call 仅在 SDK 事件流，不在 via_default_entry）"
+      }
     }
   }
 }

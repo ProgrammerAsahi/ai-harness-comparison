@@ -1,47 +1,49 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B05__junie__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-4",
-    "gpt": "batch-4"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Gemini 4 Neon (gemini-4-neon)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
+    "F03": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "按总则 R6，文档说到了 model_end_signal 的关键条件：初始提示完成后会话转为等待新输入，交互工具里有 answer 工具；Custom LLMs 还写明能力不足的模型会在任务完成前停下、这是模型的局限，也就是任务随模型停下而结束。budget 和 user_interrupt 两人都记了。验证条件只见于 EAP 的 Stop 钩子，按 R7 不计。",
+      "evidence": "docs-pages.txt#L843-L850（custom-llm-models.html / Choosing a capable model）；docs-pages.txt#L2651（junie-cli-worktrees.html / Task history 状态表）"
+    },
     "F05": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": "in_process",
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "按 F05 unknown_rule 与总则 R6，闭源产品可据官方对前台与会话进程的说明低置信度推断；文档写明会话就在终端的 Junie CLI 进程（直接二进制或 JAR，由 launcher 仅负责启动与重启）中运行，跨终端为跨进程且互斥控制、无独立常驻服务，足以推断 in_process。",
-      "evidence": "docs-pages.txt#L2529-L2540 (junie-cli-remote-mode: Remote mode / How Remote mode works); #L3144-L3153 (junie-cli-hooks: SessionStart sources); #L3260, #L3311 (interactive TUI host); #L3438; #L4365-L4367 (junie-cli: /restart, managed launcher)"
-    },
-    "F06": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "subprocess"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "按现行码本 F06 scope_rule，闭源文档说命令在本地经 shell 运行的推断 subprocess，而只列出文件类工具却未说明执行方式的应把 main_process 放进 unresolved；Supported tool groups 仅列出 Read/Write/Edit 未说明进程，Sandbox mode 提及 native edit tools 既属未钉住的 EAP 文档（总则 R7 不作推断依据）也未明言进程内执行。",
-      "evidence": "docs-pages.txt#L3603-L3640 (junie-cli-subagents: Supported tool groups); #L4279-L4283, #L4307 (junie-cli: Sandbox mode, 标明 EAP)"
+      "rationale": "F05 的 unknown_rule 允许依据文档对前台、后台进程的说明推断。Remote mode 写明会话在终端里的 Junie CLI 进程中运行，机器睡眠时挂起的也是这个进程；跨进程会话一节说明另一个实例的 live 会话不能接管，没有可供多个前端接入的本地服务；文档也没有提到界面与核心分属不同进程。按 R6 推断为 in_process，confidence 为 low。",
+      "evidence": "docs-pages.txt#L2529（junie-cli-remote-mode.html / Remote mode）；docs-pages.txt#L2658-L2660（junie-cli-worktrees.html / Cross-process sessions）"
     },
     "F10": {
       "choice": "gpt",
@@ -50,72 +52,47 @@
         "protocol_translation"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "gpt"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "按现行码本 F10 unknown_rule，仅提工具能力或报错只算线索，须文档写明走模型接口的函数或工具调用字段才记 native_structured；Choosing a capable model 只建议选用支持 tool/function calling 的自定义模型，未说明本配置请求格式；而 MCP 默认发现与新增即启用按总则 R2 可确认 protocol_translation。",
-      "evidence": "docs-pages.txt#L843-L854 (custom-llm-models: Choosing a capable model); #L2288 (junie-cli-mcp-configuration: Request timeout)"
+      "rationale": "两位读者只差 native_structured。F10 unknown_rule 要求文档写明调用走模型接口的函数或工具调用字段；Custom LLMs 页只说 Junie 靠调用工具推进任务、弱模型会发出畸形 tool calls、建议选 tool/function calling 可靠的模型，属自定义模型的选型建议，与文本解析同样相容，profile 参数表也没有工具调用字段的说明。MCP 握手、列工具、逐次调用有文档，protocol_translation 双方一致。",
+      "evidence": "docs-pages.txt#L842-L854; docs-pages.txt#L881-L958; docs-pages.txt#L2288"
     },
-    "F11": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "single_fixed"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按总则 R1、R4、R6、R7 与 F11，钉住的免费 JetBrains 账户下 Junie 提供方只列 Junie Lite 且容量到顶直接停止、无回退路径，Eco 须提供方路线另备更便宜实施型号才启用且不开 Eco 时全任务用所选型号，子代理自动换便宜档属 EAP 设置不作正式版依据，内部辅助调用归 auxiliary_models，据此可低置信度推断主执行链为 single_fixed。",
-      "evidence": "docs-pages.txt#L2373-L2391 (junie-cli-model-selection: LLM providers; How Junie uses models internally); #L4948-L4950 (junie-lite: Usage limits); #L4434-L4470 (junie-eco: When Eco mode is available); #L3477-L3490 (junie-cli-subagents: Configure subagent usage, EAP)"
-    },
-    "F14": {
+    "F13": {
       "choice": "gpt",
       "status": "unknown",
       "value": null,
       "unknown_reason": "closed_source",
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "gpt"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "按现行码本总则 R7，未钉住的 EAP 文档既不作总则 R6 推断依据也不算迹象，故 Hooks 页中 compact 自动触发历史压缩不能用于 4020.10 正式版；其余非 EAP 文档里 /compress 属用户命令（总则 R3 第二档不进取值），模型选择页仅列 Summarizing context 为辅助模型任务，未说明自动触发及替换主对话历史，应判 unknown（closed_source）。",
-      "evidence": "docs-pages.txt#L2386-L2391, #L888 (model-selection / custom-llm-models); #L6020-L6021 (slash-commands: /compress); #L3081, #L3153-L3154 (junie-cli-hooks, EAP)"
+      "rationale": "分歧在现有文档够不够 F13 unknown_rule 的推断档。该档要求文档明确说每轮发送完整对话历史，或对话历史逐轮累积进请求。追问“appended to the initial prompt”讲的是任务内追加提示；/context 只报告最近一次已度量请求的用量分类；/compress 是用户手动压缩；“full session context”讲的是落盘。没有一处说明请求从哪份数据构造，也分不出顺序消息和事件重建（会话另存 events.jsonl），按 R6 记 unknown（closed_source）。",
+      "evidence": "docs-pages.txt#L4239; docs-pages.txt#L5923-L5924; docs-pages.txt#L6020-L6021; docs-pages.txt#L4355-L4360; docs-pages.txt#L843"
     },
     "F19": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "conversation"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F19 question_rule、scope_rule 及总则 R6、R8，Quickstart 明确恢复保存的会话带回完整会话上下文（用户提示与代理回复），可确认 conversation；而缓存页与 /teleport 仅说保存或打包 terminal output，未说明跨进程恢复后先前的工具调用结果会回到模型上下文而免重跑（worktrees 页所说保留 terminal output 属同进程切回活会话，按规则不计），不足以确认 tool_results。",
-      "evidence": "docs-pages.txt#L4358-L4360 (junie-cli: Switch sessions and resume history); #L2656 (worktrees: 同进程切换); #L1767 (junie-cli-cache); #L5999-L6003 (slash-commands: /teleport, /continue)"
-    },
-    "F24": {
-      "choice": "gpt",
-      "status": "unknown",
-      "value": null,
-      "unknown_reason": "closed_source",
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "gpt"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "按 F24 intent 判定与 scope_rule，intent 要求用户请求或说明能与持久记录中的具体动作唯一对上，模型文字回复不算动作、记录里认不出动作本身的算对不上；非 EAP 文档仅称 transcript.md 存提示与代理输出，另有 events.jsonl、terminal output 与进程／流式日志，均未说明工具动作及其编号或相邻关联结构，无法确认 intent，应判 unknown（closed_source）。",
-      "evidence": "docs-pages.txt#L4354-L4356 (junie-cli: View session transcript); #L1767 (junie-cli-cache: Delete old sessions)"
+      "rationale": "分歧在 tool_results 进取值还是进 unresolved。恢复说明写保存“full session context”，但点名的内容只有用量、用户提示和代理回复，conversation 可确认。/teleport 归档和缓存页的 terminal output 只证明数据落盘，没有说恢复后工具结果回到模型上下文或可按引用取回；按 F19 scope_rule（只留数据、恢复时不读回的不计）和 R6、R7，它是有具体出处的疑似成员，放 unresolved。",
+      "evidence": "docs-pages.txt#L4358-L4360; docs-pages.txt#L5999-L6003; docs-pages.txt#L1767; docs-pages.txt#L843"
     },
     "F26": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "user",
@@ -124,27 +101,128 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "按 F26、总则 R2、R6 与 R7，除了用户经 /review 启动评审子代理（user）外，正式版 Custom subagents 页明确说明主代理会自动发现并按名与描述委派子代理，--agent-default-location 默认开启且发行版自带随包 agents；仅在 EAP 的 Configure subagent usage 小节里出现的环境启用提示不构成正式版否定依据，且文档未如 /goal 那样把子代理排除在 Junie Lite 外，故应同时记入 main_agent。",
-      "evidence": "docs-pages.txt#L3473-L3475 (junie-cli-subagents: How Junie CLI uses subagents); #L3477-L3491 (Configure subagent usage, EAP); #L5128-L5137 (junie-review-agent: How it works)"
+      "rationale": "子代理页的正式说明写明主代理发现可用子代理，按名称和描述匹配后作为子任务委派，这符合 main_agent 的判定；用户只需添加代理定义文件（R2）。“Subagents 设置只在启用子代理的环境中出现”一句位于明标 EAP 的设置小节，按 R7 不作为迹象，配置记录也写明 subagents_enabled=true。user 来自 /review，两人都记了。",
+      "evidence": "docs-pages.txt#L3474-L3475、L3490（junie-cli-subagents.html / How Junie CLI uses subagents；Configure subagent usage）"
+    },
+    "F31": {
+      "choice": "gemini",
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "Hooks 页正面写明该功能在 EAP、需装 EAP 构建，扩展里打包的钩子走的也是同一机制。按 R7，配置记录没钉住的预览版本既不作依据，也不算迹象。config.json 参考里的 hooks 键只写了“See Hooks”，指向同一 EAP 页。json-stream 只列了选项名、没给事件格式，按 F31 的规定不算；ACP 页没有给出可挂处理器的事件。可挂处理器的入口只有 hooks，文档又正面说明正式版没有，因此 known_absent 站得住。",
+      "evidence": "docs-pages.txt#L3079-L3081（junie-cli-hooks.html / Hooks 开头 EAP 声明）；docs-pages.txt#L5602（parameters.html / --output-format 仅列 json-stream 选项名）"
+    }
+  },
+  "facets": {
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "Model selection 写明上下文摘要、分类等内部任务使用另一个模型，由 Junie 从同一提供方自动选取。按 auxiliary_models 的槽位规则，只要不能确认解析到主型号，就记 per_role，value_note 写“型号由服务端决定”。Lite-only 账户只限制用户可选的列表，不能证明辅助槽位就是 Lite。确认一项写一项，不应整层写 null。",
+        "evidence": "docs-pages.txt#L2383-L2396、L854、L888（junie-cli-model-selection.html / How Junie uses models internally；custom-llm-models.html / Profile structure）"
+      }
+    },
+    "F12": {
+      "soft_notice": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "文档没有涉及步数到上限前有没有提醒，也没有覆盖这一层的完整清单。按 R6 和子维度总则，文档没涉及的层写 null，不写 []。",
+        "evidence": "docs-pages.txt#L2572、L5924（junie-cli-remote-mode.html / What you can do from the web UI；slash-commands.html / /context，均无阈值前提醒的说明）"
+      }
+    },
+    "F20": {
+      "unresolved": {
+        "choice": "gpt",
+        "value": [
+          "workspace_snapshot"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "默认 Edit 工具组明列 undo，这是一个模型可调、指向“把文件改回”这一关键条件的具体迹象。但文档没说是否预留原文、范围和生命周期如何，按 R6 不能确认，按 R7 应写进 unresolved。",
+        "evidence": "docs-pages.txt#L3633（junie-cli-subagents.html / Supported tool groups / Edit）"
+      }
     },
     "F27": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "independent_context"
-      ],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "opus"
-      },
-      "rationale": "两位读者认的事实相同，分歧在码本 shared_files 闭源条款的读法：读者一把只读评审代理打开同一项目文件、加上 worktrees 页说并行会话共享文件系统，算作“同一项目目录里读写、默认不隔离”。按判定句，关键条件是代理在执行中读写同一目录、靠文件交换中间结果（R6 要求文档说到这一关键条件）。评审代理文档明写从不编辑、创建文件，结果经评审界面交回，不经文件交换；worktrees 页讲的是用户用 /new 开的并行会话，两位编码者的 F26 都没有把它记为子代理路径，不能移用到评审代理；自定义子代理页只列出 Write/Edit/Bash 工具组，没写在哪个目录，属于判定句明确排除的“只说能读写文件”。所以只确认 independent_context，shared_files 留作疑似成员即可。",
-      "evidence": "docs-pages.txt junie-review-agent.html#How it works (L5128-L5143), #Navigating review results (L5181-L5190); junie-cli-worktrees.html#Parallel sessions and worktrees (L2617-L2620), #Use worktrees to isolate file changes (L2662-L2664); junie-cli-subagents.html 开头 (L3458-L3461), #Supported tool groups (L3603-L3642)"
+      "unresolved": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "shared_files 的判定要求文档写明子代理在同一工作区读写；只说能读写文件的不算。乙援引的“touch at most one module”是写提示的建议，Write/Edit 工具组也没说工作目录，都不是指向关键条件的迹象（R7），因此不写 unresolved。",
+        "evidence": "docs-pages.txt#L3601、L3633（junie-cli-subagents.html / Tips；Supported tool groups）"
+      }
+    },
+    "F30": {
+      "executable_items": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "四项取值的文件格式文档都有覆盖：AGENTS.md 规则、代理定义和命令模板都是 Markdown 加 frontmatter 的文本；技能的 scripts/ 是 Junie（模型）按需执行的，按子维度规则不算。没有由框架执行的嵌入代码。各项都判过，应写 []，不是 null。",
+        "evidence": "docs-pages.txt#L185、L384（agent-skills.html / How Junie CLI uses skills；Skill directory structure）"
+      }
+    },
+    "F32": {
+      "via_default_entry": {
+        "choice": "gemini",
+        "value": [
+          "cli_subprocess"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gemini"
+        },
+        "rationale": "分歧在管道输入算不算直接开放。R5 明写：同一命令只因输入来自管道就进入有文档的非交互模式的，算直接开放。headless 页把 piped-input tasks 列为非交互运行类型，CLI 参考有“piped input”的 --input-format（text/json），管道示例不带 --auth。读者一所说“须另配 Junie API token”出自面向 CI 的 headless 页，文档没有说已登录的 JetBrains 账户不能用于管道运行；模型选择页写已登录账户时默认用 Junie 提供方。cli_subprocess 进，ACP 要 --acp 参数不进。",
+        "evidence": "docs-pages.txt#L5216; docs-pages.txt#L5597-L5603; docs-pages.txt#L5853; docs-pages.txt#L2378; docs-pages.txt#L5205-L5210"
+      }
+    },
+    "F33": {
+      "via_default_entry": {
+        "choice": "gemini",
+        "value": [
+          "user_interaction",
+          "api"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gemini"
+        },
+        "rationale": "F33 scope_rule 规定 api 进不进 via_default_entry 照 F32：F32 的 via_default_entry 有任何一项，api 就进。F32 已裁定 cli_subprocess 经管道输入直接开放，所以 api 进；user_interaction（终端直接输入提示）双方一致。",
+        "evidence": "docs-pages.txt#L5216; docs-pages.txt#L5597-L5599; docs-pages.txt#L4233-L4236"
+      }
     }
   }
 }

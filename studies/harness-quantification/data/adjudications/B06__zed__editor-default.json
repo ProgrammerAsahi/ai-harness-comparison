@@ -1,68 +1,52 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B06__zed__editor-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-2",
-    "gpt": "batch-2"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F04": {
-      "choice": "opus",
+    "F30": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "call_retry",
-        "model_self_repair",
-        "escalate_to_human",
-        "framework_input_repair"
+        "project_rules",
+        "skill_directory",
+        "prompt_template"
       ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "分歧只在 framework_input_repair：现行码本该项收“执行前按输入模式改正参数格式、免于解析失败后照常执行”，快照里 edit_file 的 edits 参数带 deserialize_maybe_stringified，模型把 edits 写成 JSON 字符串时框架先解析再照常执行，正合词表示例；按 R2 只覆盖单个工具也计入。共识的 call_retry、model_self_repair、escalate_to_human 三项逐一核对均成立，甲的集合不多不少。",
-      "evidence": "crates/agent/src/tools.rs#L43-L70; crates/agent/src/tools/edit_file_tool.rs#L61-L72"
-    },
-    "F12": {
-      "choice": "opus",
-      "status": "known_absent",
-      "value": [],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "两位读者差在事实认定：80%/100% 提醒量的是什么。源码里 used_tokens 取最近一次请求的 total_tokens（输入+输出+缓存），max_tokens 取模型窗口 max_token_count，衡量的是当前上下文占窗口的比例而非按会话累计的 Token；横幅只在窗口小于 MIN_COMPACTION_CONTEXT_WINDOW（80000，不能自动压缩）时出现，提示 /compact 或开新线程，属 scope_rule 排除的窗口限制／压缩替代提示，用量环则是用量显示。不合 total_tokens“累计”标准，其余各维两位编码者一致为无，故 known_absent。",
-      "evidence": "crates/acp_thread/src/acp_thread.rs#L3522-L3545; crates/agent/src/thread.rs#L120-L124, #L2504-L2531; crates/agent_ui/src/conversation_view/thread_view.rs#L13294-L13325; crates/language_model_core/src/language_model_core.rs#L538-L543"
-    },
-    "F19": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "conversation",
-        "tool_results",
-        "subagent_links"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "分歧在 subagent_links：进程重启恢复父线程后，from_db 读回消息，spawn_agent 输出里的 session_id 随工具结果落盘、replay 重建 subagent_session_info，界面按工具调用引用自动 load_session 从数据库载入原子代理线程并注册进 sessions，父会话用默认 spawn_agent 带 session_id 即可带原上下文续派，符合该项判定第（1）条及“框架按原编号载入原子代理的记录、另起一次运行接着做”。乙的“原编号续办仅查活进程 sessions、不从磁盘载入”与 open_thread 的数据库载入回退不符。",
-      "evidence": "crates/agent_ui/src/conversation_view.rs#L1680-L1692, #L2585-L2645（load_subagent_session 文档注释写明用于从数据库载入的线程）; crates/agent/src/agent.rs#L1812-L1835, #L3279-L3292, #L3690-L3719"
+      "rationale": "分歧只在 MCP 服务器提示是否算 prompt_template：读者一以“不是命令文件目录装载”排除，读者二按 R2 与 scope_rule 计入。快照证实原生 Zed Agent 把已配置 MCP 服务的具名提示经独立于技能目录的注册表（PromptsList）注册成斜杠命令（可带一个参数），用户按名调用后 send_mcp_prompt 取回消息装入会话并只发起一次模型执行，不按步骤推进、不定义角色；官方文档也写明支持 MCP Prompts。按 R2（添加一条带命令或地址的服务定义算添加内容，扩展带来的形式计入取值，默认 write 档 enable_all_context_servers=true）和 F30 scope_rule（按内容怎样被发现、装载和调用判，不按存放介质判），这是技能目录之外另一条独立装载路径，应记 prompt_template。读者一引用的“扩展斜杠命令已移除”属实，但只排除扩展命令这条路径，不影响 MCP 提示路径。project_rules、skill_directory 双方一致。",
+      "evidence": "crates/agent/src/agent.rs#L1706-L1770; crates/agent/src/agent.rs#L307-L337; crates/agent/src/agent.rs#L2099-L2213; crates/agent/src/agent.rs#L3396-L3411; crates/agent/src/tools/context_server_registry.rs#L88-L94; crates/agent/src/tools/context_server_registry.rs#L210-L225; docs/src/ai/mcp.md#L14; docs/src/ai/mcp.md#L51-L73; docs/src/extensions/slash-commands.md#L1-L11"
+    }
+  },
+  "facets": {
+    "F21": {
+      "default_edit": {
+        "choice": "gpt",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "总则 R1：配置记录对默认工具行为的陈述不是证据，以代码为准。乙引用 tool_permissions.rs authorize_file_edit（L716-L790）和 edit_file_tool.rs 的 test_streaming_authorize（L1488-L1518）：项目内普通文件解析成功就直接放行，不发权限请求。只有敏感设置路径和越界符号链接才要确认。甲只依据全局 confirm 和配置记录判 review，没有代码依据。F21 的范围规则是几条路径取最宽的一条，所以记 allow。",
+        "evidence": "crates/agent/src/tools/tool_permissions.rs#L779-L780（match resolved → Ok）; crates/agent/src/tools/edit_file_tool.rs#L1513-L1518（Test 3：普通项目文件不需确认）"
+      }
     }
   }
 }

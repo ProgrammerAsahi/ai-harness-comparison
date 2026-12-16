@@ -1,65 +1,111 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B17__avante-nvim__neovim-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-3",
-    "gpt": "batch-3"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F04": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "call_retry",
-        "model_self_repair",
-        "framework_input_repair"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "现行码本 framework_input_repair 明确收“框架接受一个没有发给模型的工具名（旧名、兼容别名），映射到已注册的工具后照常执行”的修正，且写明只有“别名本身就作为工具名声明给模型的”才不记。快照里 str_replace_editor／str_replace_based_edit_tool 不在注册表也不在发给模型的工具清单里，process_tool_use 在查注册表之前把这两个名字直接映射到本地编辑实现（init.lua L1223-L1227），没有这一步会返回“This tool is not provided”（L1234）；另有缺 new_str 时改填 file_text（L136-L138）和 write_to_file 非字符串 the_content 先 JSON 编码（write_to_file.lua L68）两处执行前修正。乙按“显式支持的编辑工具别名不按畸形名称修正计”把整类别名排除，与现行码本的界线不符。call_retry、model_self_repair 两人一致，故整体取甲。",
-      "evidence": "lua/avante/llm_tools/init.lua#L110-L143, #L1199-L1238; lua/avante/llm_tools/write_to_file.lua#L64-L68; crates/avante-llm/src/lib.rs（无编辑器内置工具声明）"
-    },
-    "F17": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "event_log"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "同一份会话 JSON 里，消息列表之外单独存放着 memory 对象（压缩摘要 content、last_summarized_timestamp、last_message_uuid），满足 scope_rule 对压缩摘要控制条目的两条：作为消息列表之外的独立对象，且回放时据它决定从哪里取起——get_history_messages_for_api 按 memory.last_message_uuid 丢弃其之前的消息、滤掉 is_compacted 消息（sidebar.lua L3089-L3115）；storage.lua M.write 把整个 ChatHistory（含 memory）编成一份 JSON 写盘。turn_contexts 每回合固定写一条的配置记录按码本不算控制条目，但 memory 一项已足以记 event_log；乙的 messages 要求同一份记录里没有控制条目，不成立。",
-      "evidence": "lua/avante/types.d.lua#L503-L525; lua/avante/sidebar.lua#L2605-L2622, #L3082-L3100, #L3212, #L3614-L3630; lua/avante/history/storage.lua#L244-L270"
-    },
-    "F23": {
+    "F07": {
       "choice": "gpt",
       "status": "known",
-      "value": [
-        "application_check"
-      ],
+      "value": "client",
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "application_check（路径范围检查）两人一致；分歧只在 run_python 的容器策略。run_python 靠本机 Docker 执行，无 docker 可执行文件时直接返回“不可用”错误、不启动容器（init.lua L508-L511）。配置记录的环境前提由研究负责人确认“环境里按没有 Docker 算”，钉住值达不到容器机制的门槛，按总则 R1/R2 应写“其他环境：”不计入（即便按“没列为环境前提”读，run_python 需另装产品之外的 Docker，也按 R3 第三档只写“可选：”）；钉住环境下容器策略并不生效。故取乙的 [application_check]。",
-      "evidence": "lua/avante/llm_tools/init.lua#L486-L530（vim.fn.executable(\"docker\") == 0 时返回不可用）; lua/avante/llm_tools/helpers.lua#L185-L208"
+      "rationale": "F07 scope_rule 按保存、读回状态的代码属于界面层还是代理循环层判（口径同 F05：前端是承载界面逻辑的层，核心是运行模型循环和工具的层）。按双方引用，chat_history 由 Sidebar 持有、保存、重载，并经侧栏回调把历史交给 Lua 循环，符合 client 判定。history/storage.lua 只是侧栏调用的读写工具，不是循环层持有的权威副本。甲的 execution_core 依据不足。",
+      "evidence": "lua/avante/sidebar.lua#L3042-L3076, #L2835-L2865, #L3575-L3586"
+    },
+    "F17": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "event_log"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "两位读者都认 event_log（memory 是消息列表之外的独立对象，回放时按 last_message_uuid 丢弃前缀），分歧只在 external_reference。核对后不成立：图片由第三方 img-clip.nvim 落盘，README 片段把它列在“The below dependencies are optional”之下，属 R3 第三档的另装东西；Avante 只传目录和模板 \"image: $FILE_PATH\"，路径是输入框里的普通文本，侧栏没有任何代码把它解析成 image_paths 或附件。这不是 scope_rule 所说“用户上传的附件另存、记录里只留路径”的框架机制，只写 value_note“可选：”。",
+      "evidence": "lua/avante/types.d.lua#L504-L525; lua/avante/sidebar.lua#L3087-L3116; lua/avante/history/storage.lua#L244-L274; README.md#L203-L230; lua/avante/clipboard.lua#L19-L57; plugin/avante.lua#L23-L58; lua/avante/config.lua#L707-L710; lua/avante/llm.lua#L306-L308"
+    },
+    "F31": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "end"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在 AvanteViewBufferUpdated 算不算 end。读者一未核快照，把它当成一般的缓冲区更新通知；实际 doc/avante.txt 写明它在“a generation stops without an error, including cancellation”后触发，全库唯一发出点在 handle_submit 的 on_stop 收尾处，README FAQ 也把它作为“LLM answer completion”的订阅点。这是官方有文档、标出一轮回复结束的事件点，按 F31 scope_rule 仅观察的通知也记入 value 并写 observe_only，故记 end。",
+      "evidence": "doc/avante.txt#L93-L104; lua/avante/sidebar.lua#L3420-L3501; lua/avante/sidebar.lua#L116; README.md#L1489-L1501; lua/avante/llm.lua#L400-L415; lua/avante/api.lua#L205"
+    },
+    "F36": {
+      "choice": "gemini",
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在限流分支的 Utils.info→vim.notify 算不算 message_notification。代码显示它只报“Rate limit reached. Retrying in N seconds”，随后定时器自动重发，不需要人做任何事，属进度提示，不是完成、等待输入、出错或被阻塞这类交还给人的提醒（词表对状态序列和标题的同类界线：只显示进度的不记）。R2 只管条件分支算不算默认，不改变这条判定。一般失败只写进侧栏消息，完成通知要用户按 README 自挂 autocmd，默认 auto_approve_tool_permissions=true 无阻塞审批，故 known_absent、[]。",
+      "evidence": "lua/avante/llm.lua#L1505-L1554; lua/avante/utils/init.lua#L402-L458; lua/avante/sidebar.lua#L3432-L3449; README.md#L1489-L1501"
+    }
+  },
+  "facets": {
+    "F29": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "R7 要求 unresolved 的迹象对着取值的关键条件：框架作为客户端连接 MCP 服务、服务工具出现在模型工具清单里。README L1455-L1457 只说明经第三方插件 mcphub.nvim 接入，乙自己写明无法从快照确认服务工具怎样成为模型工具，这只说明相关功能存在，不够列为疑似成员。经 custom_tools 接入已由 plugin_api 覆盖。此条未能核对快照。",
+        "evidence": "README.md Integrations·MCP(L1455-L1457); lua/avante/extensions/init.lua#L41-L43; lua/avante/libs/acp_client.lua#L733-L746"
+      }
+    },
+    "F30": {
+      "executable_items": {
+        "choice": "gpt",
+        "value": [
+          "project_rules"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gpt"
+        },
+        "rationale": "分歧在 Config.system_prompt 函数算不算以代码装载的 project_rules。project_rules 判定收写在设置项里的常驻说明；该设置官方文档类型为 string|fun():string，generate_prompts 每次请求由框架调用该函数并把返回值追加进系统提示。这是框架执行的代码而非给模型读的文字，与词表“可执行文件由框架运行、输出交给模型的同时记进 executable_items”同理。R8 的跨字段清单不禁止它同时在 F31 记 model_call，故 executable_items 含 project_rules；.avanterules 与 # 快捷提示只是文本渲染或替换，不计。",
+        "evidence": "lua/avante/llm.lua#L400-L415; doc/avante.txt#L490; lua/avante/config.lua#L302; lua/avante/config.lua#L353; README.md#L1365-L1372"
+      }
     }
   }
 }

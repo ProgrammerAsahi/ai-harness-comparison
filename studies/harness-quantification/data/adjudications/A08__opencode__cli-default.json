@@ -1,41 +1,28 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A08__opencode__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F13": {
-      "choice": "gpt",
-      "status": "known",
-      "value": "sequential_messages",
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "按现行 scope_rule，每轮从存储重读后控制条目只用来定位起点、只被一对一修整的记 sequential_messages。默认免费型号路径的压缩是摘要式：compaction.mdx Providers 小节写明 native 要经 settings.compaction 显式开启、默认 OpenCode 自己写摘要，model-resolver.ts L130 注明省略即 summary，compaction.ts L314 只有型号声明 compaction.type=native 才走原生压缩。系统条目过滤（history.ts L228-L232）只对原生压缩条目生效，默认设置下没有触发来源，按 R2 属「要先改设置才有触发来源」不计入、只写「可选：」。甲引的另一处依据「不能重放时退回更早压缩边界」在现行 scope_rule 明文属定位起点（「位置可以在几个边界里选，退回更早一个边界也算」），不支持 typed_event_rebuild。",
-      "evidence": "packages/core/src/session/history.ts#L35-L53, #L193-L235; packages/core/src/session/compaction.ts#L300-L330; packages/core/src/model-resolver.ts#L210-L222, #L505; packages/core/src/plugin/provider/chatgpt.ts#L285-L320; packages/core/src/models-dev/snapshot.txt（无 native 字样）; packages/core/src/session/runner/to-llm-message.ts#L226-L301"
-    },
-    "F29": {
+    "F04": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "internal_code",
-        "plugin_api",
-        "external_protocol_service",
-        "embedder_declared"
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -43,26 +30,107 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "现行 embedder_declared 判定写明「工具由嵌入方经嵌入接口为某个会话声明的，一律记本项，不记 plugin_api」，并限定「plugin_api 只收经插件或扩展接口注册、对所有会话生效的工具」。官方 SDK（与所选程序同一源码提交，R5 按 library 记）的 instances 机制由嵌入方按会话 metadata 选键、configure 返回带工具的应用插件（packages/sdk/README.md Session-Selected Plugins），工具只对该键会话生效，不满足「对所有会话生效」，按上述两句归 embedder_declared；「即使嵌入方和核心在同一进程里也这样记」覆盖该进程内场景。甲称「SDK 传入的插件对整个宿主生效」与 README 的 instances 文档不符，但其取值少记 embedder_declared 一项。",
-      "evidence": "packages/sdk/README.md#L31-L74（Session-Selected Plugins）; packages/sdk/src/promise.ts#L21-L43; services/site/src/docs/content/build/sdk/index.mdx#L72-L99"
+      "rationale": "F04 escalate_to_human 的判定明写“服务商额度用尽后框架暂停任务、用户补足额度或换账户后从原请求接着走的，比照认证失效记本项”，并把框架为这次失败给出的专门入口算作待答选择。甲的证据卡显示：免费额度耗尽时 TUI 弹专用订阅对话框、恢复原提示，订阅并且 Go 型号可用后经 prompt.submit 自动重发；环境前提钉的是免费模型、无凭据，这条失败分支正在默认路径上（R2）。乙没有核这条分支。未能解压快照，此项依据码本与双方证据卡，未亲核源码。",
+      "evidence": "packages/tui/src/routes/session/index.tsx#L647-L706; packages/tui/src/component/dialog-go-upsell.tsx#L233-L254"
     },
-    "F33": {
-      "choice": "neither",
+    "F22": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "user_interaction",
-        "api",
-        "schedule"
+        "tool_call",
+        "specific_operation"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "neither",
-        "r2": "opus",
-        "r3": "neither"
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "两位读者差在事实认定：schedules 是否算发行版有文档的入口、console_watches 是否算发行版内的事件接收。schedule 进取值：钉住版本自带本地原生定时器（SQLite 表、到点经 sessions.prompt 唤醒会话），模型用 schedule_create、用户用 /schedule 能建任务；除配置 schema（config.mdx 称其为可用字段的 source of truth）的开关说明外，发行说明 v2.2.1、v2.2.4 也写明经 experimental.schedules 开启，按 R5 改设置才开放的入口照记进 F33 取值，不该放 unresolved。external_event 不进：Slack、GitHub 等的监视和事件订阅由厂商云端 Console 的 /api/event-watches 服务承担（服务端不在本仓库），本机只拉取 Console 的事件流，且还要 Console 端为工作区开启 watches，按 F33 scope_rule「托管在厂商云端的定时或事件服务不在所选发行版内，不记」排除，写 value_note。",
-      "evidence": "packages/schema/src/config/flag.ts#L6-L21; packages/schema/src/config/experimental.ts#L17-L21; packages/core/src/flag.ts#L34-L71; packages/core/src/schedule.ts#L71-L80、L262-L275; packages/core/src/tool/plugin/schedule.ts#L45-L62; CHANGELOG.md#L517（v2.2.1）、#L268（v2.2.4）; services/site/src/docs/content/config.mdx#L111-L127（Schema）; packages/core/src/plugin/provider/opencode-watches.ts#L13-L31、L455-L527; packages/core/src/plugin/provider/opencode.ts#L336-L358"
+      "rationale": "分歧在默认规则下图像工具的逐文件读授权能否触发。读者二称读图一律 allow，但默认规则对 read 的 *.env / *.env.* 为 ask，通配符 * 可跨目录匹配绝对路径，名如 x.env.png 的输入图即命中，并非“默认设置下不可能出现触发来源”。工具自身的 assert 通过后，images 数组（最多 8 项）经 Effect.forEach 逐项 readImage → authorizeRead → permission.assert，一次批准只放行一个文件的读取，符合 specific_operation“一次调用多个效果、批准逐个效果给出”。工具注册取决于未钉住的服务端目录是否有图像模型，按 R2 照样计入、confidence 不高于 medium，甲已如此处理。",
+      "evidence": "packages/core/src/tool/plugin/image-generate.ts#L53-L54; packages/core/src/tool/plugin/image-generate.ts#L187-L200; packages/core/src/tool/plugin/image-generate.ts#L232-L257; packages/core/src/tool/plugin/image-generate.ts#L275-L293; packages/core/src/file-access.ts#L139-L156; packages/schema/src/agent.ts#L46-L51; packages/core/src/util/wildcard.ts#L3-L14; packages/core/src/permission.ts#L256-L288"
+    },
+    "F33": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "总则 R5 明说 F33 的取值收同一发行版全部入口，R3 第二、三档（含改设置）的排除对它不适用，默认能不能用只由 via_default_entry 区分；乙因实验开关默认关而排除 schedule 和 external_event，用的是 R3 第三档的排除理由，与 R5 不符。甲给出了定时 API（openapi、CHANGELOG v2.2.4）以及本地接收并唤醒会话的 opencode-watches 代码。external_event 靠厂商 Console 作事件源，是否算“厂商云端服务不计”存在疑点，但本地接收端在发行版内，按 external_event 判定仍记。未亲核源码，此项 confidence 至多 medium。",
+      "evidence": "CHANGELOG.md#L258-L268; packages/protocol/openapi.json#L12085-L12151; packages/schema/src/config/flag.ts#L7-L21"
+    },
+    "F36": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "message_notification 判定：终端状态序列表示被阻塞（需要人注意）时记，依赖终端支持，value_note 写明。甲的证据卡显示默认 TUI 把权限或表单等待汇入 blocked 状态，并经 OSC 7501 发出；乙只核了系统通知、提示音和终端标题，没有核这条状态序列。系统通知和声音默认关，属可选。未亲核源码。",
+      "evidence": "packages/tui/src/context/program-status.ts#L15-L42; packages/tui/src/context/session-tabs.tsx#L165-L201"
+    }
+  },
+  "facets": {
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role",
+          "per_request_routing",
+          "failover"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "子维度规则要求按核对清单逐项判：标题优先用小型号（per_role）；首选无结果且主型号不同时再用主型号生成（failover，title.ts 的回退）；图像工具带参考图时过滤成支持图片输入的型号（按请求特征挑，per_request_routing），目录条件按 R2 照计。乙只记 per_role，漏了后两项。未亲核源码。",
+        "evidence": "packages/core/src/session/title.ts#L141-L149; packages/core/src/tool/plugin/image-generate.ts#L371-L393"
+      }
+    },
+    "F31": {
+      "in_use_by_default": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "分歧在浏览器插件订阅 session.deleted 能否算 end 阶段默认在用。订阅本身属实，插件也是可按 ID 停用的独立包，但两点不支持记入：一是 session.deleted 是会话记录被删除的持久事件，不是一轮回复、一次任务或会话结束的事件点，按 F31 scope_rule 词表里没有对应阶段的通知不记；二是所选入口为纯 CLI、无桌面端附着时，状态机里没有该会话条目，处理器直接返回、不产生任何效果，不算“已有内容在起作用”（R2 关于需另一宿主在场的同类界线）。GoalPlugin 等挂 experimental.idle 的处理器编在核心 pre 列表里，按 R2 不计。故取 []。",
+        "evidence": "packages/plugin-browser/src/connection.ts#L202-L210; packages/plugin-browser/src/machine.ts#L188-L232; packages/plugin-browser/src/machine.ts#L375-L380; packages/schema/src/session-event.ts#L182-L190; packages/core/src/plugin/internal.ts#L244-L305; packages/plugin-browser/README.md#L33-L37; packages/plugin-browser/README.md#L130-L134"
+      }
+    },
+    "F32": {
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [
+          "service_api"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "总则 R5：自动拉起的本机服务凭令牌访问时，若令牌默认安装后不改设置就能拿到（写进文件）、官方文档又写明供外部程序使用，算直接开放，value_note 写“凭令牌”。甲的证据卡显示首次启动写入持久口令、注册文件带地址与口令，client 文档给出发现端点和生成认证头的方法。乙引用的 web.mdx 讲的是 Web 访问配对，也没有说明口令是每次随机生成。未亲核源码。",
+        "evidence": "packages/cli/src/server-process.ts#L146-L158; services/site/src/docs/content/build/client/index.mdx#L147-L167"
+      }
     }
   }
 }

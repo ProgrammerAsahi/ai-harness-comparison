@@ -1,22 +1,22 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C07__librechat__compose-default-chat",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-4",
-    "gpt": "batch-4"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Gemini 4 Neon (gemini-4-neon)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro-long)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
     "F03": {
-      "choice": "gpt",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "model_end_signal",
@@ -25,103 +25,84 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "按现行码本 fields-0.10 总则 R2 与 F12 scope_rule（内部上限有无触发来源仍按 R2 判），默认普通聊天不注册任何工具、无多步工具循环，50 步 recursionLimit 不可能触发，不计 budget；输出截断续写按 R8 与 F03 scope_rule 只在 F12 记，故仅保留 model_end_signal 与 user_interrupt。",
-      "evidence": "packages/api/src/agents/load.ts#L104-L122; api/server/controllers/agents/client.js#L5148-L5171; docs-llms-full.txt Message Composer 快捷键 L38650-L38662"
+      "rationale": "按总则 R2：默认普通聊天不注册任何工具，单轮只有一次模型节点，50 图步的 recursionLimit 在默认设置下没有触发来源，不计 budget，写“可选：”；model_end_signal 与停止按钮的 user_interrupt 两人一致。与 F12 去掉 call_count 的裁决口径一致。",
+      "evidence": "packages/api/src/agents/config.ts#L35-L59；api/server/services/ToolService.js#L817-L818"
     },
-    "F12": {
-      "choice": "neither",
-      "status": "known_absent",
-      "value": [],
-      "unknown_reason": null,
+    "F04": {
+      "choice": "gpt",
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "not_found",
       "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "neither",
-        "r3": "neither"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "两位读者对 call_count 一致（F12 scope_rule 明写触发来源按 R2 判，默认零工具普通聊天碰不到 50 步上限和只在工具批次上累计的步数提醒，不计，乙错）；分歧在事实：截断后是否真有 Continue。核对源码：普通聊天走 /api/agents/chat，悬停 Continue 要求 finish_reason 非空且非 stop、非步数上限，而服务端只在用户中止时写 'incomplete'、步数用尽时写步数上限原因，输出截断不写 finish_reason，所以截断后不出现 Continue；文档那句与代码不符，按代码判。OpenAI 的 max_tokens 默认 undefined，getModelMaxOutputTokens 只有定义没有调用，没有框架默认输出上限，output_limit 不计（甲错）。余额默认关。故 known_absent []。",
-      "evidence": "client/src/hooks/useGenerationsByLatest.ts#L64-L76; api/server/middleware/abortMiddleware.js#L54; api/server/controllers/agents/request.js#L3010-L3024; api/server/routes/agents/chat.js#L23-L90; packages/data-provider/src/schemas.ts#L477-L479; packages/api/src/utils/tokens.ts#L752（全仓无调用）; docs-llms-full.txt#L38916（Message Actions 表 Continue 一行，与代码不符）"
+      "rationale": "读者二认为钉住提交的应用层出错处理已查、且无合格 R7 迹象即可 known_absent；但 call_retry 的关键条件（框架不经模型自动重发同一请求）发生在被委托的外部执行核心 @librechat/agents 的模型客户端内，其代码不在钉住快照（run.ts L4/L3011 委托 Run.create，package-lock 锁 4.0.1、MIT），应用层 catch 只见重试耗尽后的错误，无法区分“无重试”与“SDK 默认重试后放弃”。按 R6 末段（执行核心是嵌进来的另一款产品、代码不在钉住快照）该部分依官方文档推断，而 LibreChat 文档全文无模型调用默认重试说明，R6 明言文档未提及不得据此写 known_absent；又无任何成员可确认存在（known 要求取值非空），故只能 unknown。产品与依赖均开源、实现不在快照，按 R7 开源记 not_found，取甲。maxRetries 透传仅说明相关状态存在、google/memory 的设置在可选路径，均不构成 R7 合格迹象，但这不改变 R6 文档沉默→不可确认的结论；读者二把 R7“范围拿不准不写 unknown”用于事实不可观测属误用，其 known_absent 亦与自认“底层是否重试不在快照内”相矛盾。",
+      "evidence": "packages/api/src/agents/run.ts#L4,L3011; package-lock.json#L10611-L10627; packages/api/src/endpoints/openai/llm.ts#L75-L86; api/server/controllers/agents/request.js#L3273-L3307; docs-llms-full.txt（retry/maxRetries 检索仅命中基础设施与可选路径，无模型调用默认重试说明）"
+    },
+    "F12": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "output_limit"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "output_limit 判定写明截断后由框架给出、用户点选的“继续”按钮也算专门续写处理；官方文档写明最新回复在输出 token 上限处停下时出现 Continue 按钮，与乙所引 continueSupported（finish_reason 非 stop）一致，hard_stop 默认含 output_limit。call_count（50 图步）在无工具的默认普通聊天里没有触发来源（R2），不计入。",
+      "evidence": "client/src/hooks/useGenerationsByLatest.ts#L64-L77；packages/data-provider/src/config.ts#L4227-L4234"
+    },
+    "F14": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "truncation 判定收“单条内容进入上下文时被截短”；默认 fileConfig 不禁用上传，文本附件提取全文随消息发送，并按 fileTokenLimit（默认 100000）截短后进入提示，属默认开放的机制（R2）。summarization 两人一致。乙漏了附件截短。",
+      "evidence": "packages/api/src/files/context.ts#L53-L87；packages/data-provider/src/file-config.ts#L555-L592"
+    },
+    "F21": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "tool_category"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F21 不在 R5 的四个字段里，只看所选普通聊天入口。乙据以记 network_target 的 actions.allowedDomains 只管 Actions，文档写明 actions 由 Agents 和 Assistants 使用，所选 OpenAI 普通聊天走不到；MCP allowedDomains 按判定归 tool_category。所以只记 tool_category，Actions 写 value_note。",
+      "evidence": "packages/data-provider/src/config.ts#L1054-L1074"
     },
     "F23": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known_absent",
       "value": [],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F23 question_rule/scope_rule 与总则 R2，只记“机制所管的动作在默认配置里能够发生”的代理动作约束；默认普通聊天不注册工具（工具与 MCP 均须会话内打开，属 R3 第二档），按 F24 口径模型文字回复不算动作，既无代理动作可经 Compose 容器边界约束，历史附件用户归属过滤也属网页端请求鉴权而非代理动作检查，故为 known_absent []。",
-      "evidence": "packages/api/src/agents/load.ts#L104-L122"
-    },
-    "F24": {
-      "choice": "opus",
-      "status": "known_absent",
-      "value": [],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "现行码本 fields-0.10 的 F24 scope_rule 明确界定“动作指框架替模型执行、在模型之外产生效果的操作……模型的文字回复不算动作。默认路径上有没有动作按总则 R2 判”；默认普通聊天零工具、无代理动作发生，会话消息库里的问答与用户编号不能对应代理动作，故为 known_absent []。",
-      "evidence": "packages/api/src/agents/load.ts#L104-L122"
-    },
-    "F25": {
-      "choice": "gpt",
-      "status": "known_absent",
-      "value": "absent",
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F25 question_rule 与 present 判定，“代理”须“有自己的上下文、能自己多步调用工具”，且多个模型调用不自动算多代理；普通聊天默认零工具（工具开关和 MCP 芯片须在会话内显式开启，属 R3 第二档），按 + 开启的多会话并排回复在默认配置下只是并排比较模型单步文本回复，子代理、记忆代理、定时聊天与事件触发亦均默认关，故为 known_absent absent。",
-      "evidence": "api/server/services/Endpoints/agents/addedConvo.js#L25-L40; packages/api/src/agents/load.ts#L104-L122"
-    },
-    "F26": {
-      "choice": "gpt",
-      "status": "not_applicable",
-      "value": null,
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "F25 判为 absent，按门控规则条件字段 F26 记 not_applicable。",
-      "evidence": ""
-    },
-    "F27": {
-      "choice": "gpt",
-      "status": "not_applicable",
-      "value": null,
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "F25 判为 absent，按门控规则条件字段 F27 记 not_applicable。",
-      "evidence": ""
-    },
-    "F28": {
-      "choice": "gpt",
-      "status": "not_applicable",
-      "value": null,
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "F25 判为 absent，按门控规则条件字段 F28 记 not_applicable。",
-      "evidence": ""
+      "rationale": "scope_rule 只记“机制所管的动作在默认配置里能够发生”的机制；默认普通聊天不给模型注册任何工具，模型没有可被容器挂载限制的动作，Compose 容器只约束应用进程本身，属“被保护的功能本身默认不启用”，写“可选：”，不记 container_policy。所以 known_absent []，prompt_only=absent。",
+      "evidence": "api/server/services/ToolService.js#L817-L818；docker-compose.yml#L5-L38"
     },
     "F30": {
       "choice": "gpt",
@@ -136,8 +117,54 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F30 skill_directory 判定，模型按名称或描述按需装载是关键条件，且按总则 R2/R3 在会话里打开工具开关或用提及符号启用工具属第二档；普通聊天临时代理的技能开关默认关，仅添加技能文件模型看不到技能目录，须先在输入区开 Skills 开关或按 $ 提及，故不计 skill_directory。Presets（含默认预设，按 fields-0.10 role_template 判定不归 project_rules）与 Prompts 库分别记 role_template、prompt_template。",
-      "evidence": "packages/api/src/agents/skills.ts#L353-L373; client/src/components/Chat/Input/SkillsCommand.tsx#L100-L110,L202-L215; client/src/Providers/BadgeRowContext.tsx#L105-L113,L257-L263"
+      "rationale": "role_template（Preset）与 prompt_template（/ Prompts）两人一致。skill_directory：普通聊天里技能要在会话里开技能开关或用 $ 选用才装载，按 R3 第二档不进取值。project_rules：用户写的库内记录要“每个会话（指所有会话）自动装载”，项目说明只作用于该项目内的聊天；甲还指出钉住提交的 chatProject 模式没有说明字段（R10 以实现为准），所以不记。",
+      "evidence": "packages/data-schemas/src/schema/chatProject.ts#L4-L44；packages/api/src/agents/skills.ts#L335-L375"
+    },
+    "F32": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "service_api",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "按 R5 收发行版全部有文档的入口。Agent Events（POST /api/agents/v1/events 开新会话交任务、GET 轮询结果）是自家定义的 HTTP 接口，任意程序凭 Agents API key 按文档就能发起任务，符合 service_api；它不是只接收某个外部平台回调格式的接收端。public_protocol 两人一致。甲漏了 service_api。",
+      "evidence": "docs-llms-full.txt#L37874-L37915（Agent Events）"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "explicit_workflow 要求步骤顺序由事先写好的流程或节点推进；composer 的 + 并排回复只是让两个模型对同一条消息各答一次，分支互不传递产物，答完照样交还用户，没有改变任务推进方式，不算显式工作流。Agents 属配置记录排除的另一入口；工具开关要另配服务或密钥（R3 第三档）。",
+        "evidence": "api/server/services/Endpoints/agents/addedConvo.js#L25-L38；docs-llms-full.txt#L38657（+ 增加并排回复）"
+      }
+    },
+    "F29": {
+      "via_default_entry": {
+        "choice": "gemini",
+        "value": [
+          "external_protocol_service"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "第一个注册用户是 ADMIN，interface.mcpServers.create 默认 true，可在 MCP Settings 点 Add MCP 注册远程服务器，不改 librechat.yaml、不重启，按 R2 算添加内容；随后在普通聊天 composer 的 + 面板里按会话选中即可用。这既不改设置也不另配凭据，所以 external_protocol_service 由所选入口直接开放。",
+        "evidence": "docs-llms-full.txt#L36983-L37006、L36918-L36922（MCP：Create a server from the UI / Use a server in chat）；packages/data-provider/src/config.ts#L2433-L2438"
+      }
     }
   }
 }

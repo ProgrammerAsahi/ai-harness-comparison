@@ -216,8 +216,16 @@ class RealRecompute(unittest.TestCase):
             copy_scripts(root)
             shutil.copytree(HERE / "data", root / "data", ignore=ignore)
             shutil.copytree(HERE / "batches", root / "batches")
+        # Reconstruct pre-recode-2 / pre-adjudication-2 layout in legacy if adjudication-1 is already archived.
+        legacy_arch = legacy / "batches" / "adjudication-1" / "adjudications"
+        if legacy_arch.is_dir():
+            legacy_adj = legacy / "data" / "adjudications"
+            for p in sorted(legacy_adj.glob("*.json")):
+                p.unlink()
+            for p in sorted(legacy_arch.glob("*.json")):
+                p.rename(legacy_adj / p.name)
         archive = future / "batches" / "adjudication-1" / "adjudications"
-        archive.mkdir(parents=True)
+        archive.mkdir(parents=True, exist_ok=True)
         for p in sorted((future / "data" / "adjudications").glob("*.json")):
             if json.loads(p.read_text(encoding="utf-8")).get("round") == "adjudication-1":
                 p.rename(archive / p.name)

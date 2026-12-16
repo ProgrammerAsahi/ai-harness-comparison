@@ -25,7 +25,7 @@
 
 码本修订后，也可以把已经编过的配置换现行码本重编一次，看修订有没有减少分歧。这样的一轮单独写一条轮次记录，工具的角色记 `recode`；配置记录的 `round` 仍是原批次，编码文件的 `round` 写重编那一轮，校验只在轮次记录把这份配置列为 `recode` 时放行。第一次重编写在 `rounds/recode-1.json`：从第三到第五批挑出十个配置，按 `fields-0.10` 重编。编码者照样看不到这些配置在原批次里的编码、交叉核对和批次记录。做法、一致率和它能说明什么见 [`../batches/recode-1.md`](../batches/recode-1.md)；码本修订为 `fields-0.11` 后，这 20 份编码移到 `../batches/recode-1/`，那里另存一份它们所用的 `fields-0.10.json`。
 
-两位编码者的分歧逐项裁决过一轮，记录在 `adjudications/<config_id>.json`：每个配置一份，只含两人判得不同的字段，逐字段写最终状态和取值、选了哪位编码者（或都不对）、由谁定下（两位读者一致、第三读者或主控统一）、各读者的选择、理由和证据位置。裁决按当时的现行码本 `fields-0.10` 做，只改分歧字段，不改编码文件；子维度不裁决。`../adjudicate.py check` 校验这些记录和编码、码本对得上，码本按记录里写的版本取：现行的 `schema/fields.json`，或者归档在 `../batches/` 某一轮下的旧版。做法、结果和局限见 [`../batches/adjudication-1.md`](../batches/adjudication-1.md)。裁决结果同样不是对任何工具的评分。
+两位编码者的分歧先后做过两轮逐项裁决：第一轮（`adjudication-1`，51 份，按 `fields-0.10`、不裁决子维度，对应归档的 `opus`／`gpt` 编码）已归档于 `../batches/adjudication-1/adjudications/`，做法与局限见 [`../batches/adjudication-1.md`](../batches/adjudication-1.md)；第二轮（`adjudication-2`，52 份，按统一 `fields-0.11`、含主字段与子维度、`adjudication-0.2` 格式）记录在 `adjudications/<config_id>.json`，每个配置一份，逐项写明最终状态和取值、选了哪位编码者（或都不对）、由谁定下（`readers_agree`、`third_reader`、`lead`）、各读者的选择、理由和证据位置，做法、结果和局限见 [`../batches/adjudication-2.md`](../batches/adjudication-2.md)。`../adjudicate.py check` 同时校验现行 `adjudications/` 与归档轮记录，确认和对应编码、码本完全对得上。裁决结果同样不是对任何工具的评分。
 
 ## 为什么用 JSON
 

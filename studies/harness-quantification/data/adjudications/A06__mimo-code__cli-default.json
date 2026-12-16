@@ -1,71 +1,54 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A06__mimo-code__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F03": {
-      "choice": "opus",
+    "F21": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "model_end_signal",
-        "user_interrupt",
-        "verification_condition"
-      ],
-      "unknown_reason": null,
-      "settled_by": "lead",
-      "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "gpt"
-      },
-      "rationale": "循环定时和 loop 的 7 天到期是触发来源的存活期限，不是一次任务的用量阈值；同一机制在 A01、A04、A05、A11、A17、A18 都没有据此记 budget，这里统一不记。",
-      "evidence": ""
-    },
-    "F04": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "call_retry",
-        "model_self_repair",
-        "escalate_to_human",
-        "framework_input_repair"
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "F04 scope_rule 明写“循环检测由框架直接发起权限询问或确认、暂停等用户决定的，记 escalate_to_human，审批的形式另记 F22”；快照里同一工具同参连续 3 次触发 permission.ask(doom_loop)（processor.ts L36、L671-L698），默认 doom_loop: ask（agent.ts L127-L129），暂停等用户允许后原调用继续，故应计入 escalate_to_human；乙把它只归 F22 与现行码本的这句不符。",
-      "evidence": "packages/cli/src/session/processor.ts#L671-L697；packages/cli/src/agent/agent.ts#L129"
+      "rationale": "F21 scope_rule：只约束某一个网页抓取工具的地址或域名规则也记 network_target（仅限该工具）；乙引的 ObjectShape 接受通用工具名键加参数模式、webfetch 把完整 URL 交给权限引擎匹配，故可表达。默认效果按“并列路径取最宽”，bash 子进程无沙箱可写工作区外，default_outside_write 取 allow，乙的做法合规，甲的 review 只看了文件工具路径。",
+      "evidence": "packages/cli/src/tool/webfetch.ts#L40-L42；packages/cli/src/config/permission.ts#L33-L54；packages/cli/src/permission/index.ts#L596-L607；packages/cli/src/permission/evaluate.ts#L9-L14；packages/cli/src/skill/builtin/.bundle/mimocode-docs/reference/permissions.md#L37-L57"
     },
-    "F12": {
-      "choice": "opus",
+    "F26": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "output_limit"
+        "user",
+        "main_agent",
+        "framework_internal"
       ],
       "unknown_reason": null,
-      "settled_by": "lead",
+      "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "gpt"
+        "r2": "gpt"
       },
-      "rationale": "time 只计一次任务、一轮或一个会话的总时长；7 天到期限的是还会不会再触发，与 F03 同口径不记。",
-      "evidence": ""
+      "rationale": "F26 的 user 项“默认开放就记入，不按 R3 第二档排除”，用户命令文件带 subtask 时运行时直接以 actor run 派生，不经主代理（乙引 prompt.ts handleSubtask）；用户命令文件属 R2 的添加内容。甲只排除了 @提及，没有处理 subtask 命令和 /btw 路径。cron 投递给主会话、不记 event_scheduling，两人一致。",
+      "evidence": "packages/cli/src/session/prompt.ts#L6758-L6775；packages/cli/src/session/prompt.ts#L2467-L2563；packages/cli/src/tool/session.ts#L35-L124；packages/cli/src/cli/cmd/tui/component/prompt/index.tsx#L1182-L1216"
     },
     "F28": {
       "choice": "gpt",
@@ -77,14 +60,30 @@
         "cancel_propagation"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "差在任务表加 progress.md 算不算“调用方或协调者从那里汇总”。模型可传 task_id（R3 第一档）；派生时框架在任务库把任务 start 并记 owner；子代理写 tasks/<TID>/progress.md，框架 postStop 校验必需小节并注入 frontmatter（memory.disable_write 默认 false）；默认开的 checkpoint 每次写入前由 buildProgressDiff 扫描新增或改动的 progress.md，交 checkpoint-writer 按任务表整合进主 checkpoint，供主会话重建上下文。这是框架维护结构、有内置汇总流程的共享任务表，与通知返回并存；读者二说的“未见汇总路径”漏看了这条 reconcile。",
-      "evidence": "packages/cli/src/tool/actor.ts#L147-L153；packages/cli/src/actor/spawn.ts#L381-L394；packages/cli/src/plugin/subagent-progress-checker.ts#L125-L170；packages/cli/src/memory/write-gate.ts#L31-L33；packages/cli/src/session/checkpoint.ts#L850-L851；packages/cli/src/session/checkpoint-progress-reconcile.ts#L85-L100；packages/cli/src/agent/prompt/checkpoint-writer.txt#L10-L16、#L99-L112"
+      "rationale": "shared_board：乙指出框架校验固定章节的任务进度文件、并由检查点流程按任务汇总，符合“框架维护固定结构、各代理写结果、框架内置汇总流程读”，只覆盖任务绑定子代理也按 R2 计入；甲只看到任务状态表而排除。取消传播：普通受委派子代理没有 actor 工具，代理树一层，按 cancel_depth 规则记 direct_children；默认 spawn 路径上解除 wait（输入打断或超时）时子代理继续运行，故三种取消方式不全连带，记 some_ways。甲的 whole_tree/all_ways 依据的是能力而非默认路径。",
+      "evidence": "packages/cli/src/plugin/subagent-progress-checker.ts#L11-L38；packages/cli/src/plugin/subagent-progress-checker.ts#L102-L173；packages/cli/src/session/checkpoint-progress-reconcile.ts#L45-L101；packages/cli/src/session/checkpoint-paths.ts#L70-L85"
+    },
+    "F36": {
+      "choice": "neither",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "neither",
+        "r2": "gpt",
+        "r3": "neither"
+      },
+      "rationale": "回查快照源码核实：actor-notification（TerminalNotification / renderActorNotification）是子代理完成后经 inbox.accept 发给父代理（parentSessionID / main）的合成 user XML 消息，供父代理与 checkpoint-writer 读取，属 F28 代理间结果返回范畴；TUI 卡片仅是该代理间消息的摘要展示，无目标、遗留问题或产出位置等交接单语义，不计 structured_handoff（与 A17 WorkflowRunResult 同口径）。保留 blocking_approval、message_notification 与 block_kind。",
+      "evidence": "packages/cli/src/actor/notification.ts#L12-L24,L41-L64; packages/cli/src/inbox/render.ts#L43-L130; packages/cli/src/inbox/inbox.ts#L101-L146; packages/cli/src/actor/spawn.ts#L40-L59"
     }
   }
 }

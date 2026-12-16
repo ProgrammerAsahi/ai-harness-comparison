@@ -1,18 +1,18 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A10__cline__vscode-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
     "F03": {
@@ -24,32 +24,13 @@
         "user_interrupt"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
-      },
-      "rationale": "两位读者对事实认定不同：stepCountIs(8) 到点后是回主循环继续，还是结束任务。核对：本地工具在 AI SDK 侧不带 execute，有本地调用的那一步本来就会停，所以 8 步上限只在连续 8 步都只有 web_search 时才起作用；此时输出里没有本地 tool-call，外层 toolCalls 为 0，也没有完成提醒（completionPolicy 未设），于是 finishRun('completed')，按调用次数结束了任务。web_search 默认挂载（全局默认 enabled、Cline 提供方声明支持、Act 非 yolo），有触发来源；按 R2 只覆盖一个工具也计入，budget 成立，与 F12 hard_stop 含 call_count 对应。",
-      "evidence": "sdk/packages/llms/src/providers/ai-sdk.ts#L2471-L2473,L867-L887; sdk/packages/agents/src/agent-runtime.ts#L880-L905,L950-L973; sdk/packages/core/src/runtime/orchestration/runtime-builder.ts#L450-L461; sdk/packages/core/src/services/global-settings.ts#L369-L381; sdk/packages/llms/src/providers/vendors/cline.ts#L271-L287; sdk/packages/llms/src/providers/builtins.ts#L676-L677"
-    },
-    "F04": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "call_retry",
-        "model_self_repair",
-        "escalate_to_human",
-        "framework_input_repair"
-      ],
-      "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "提供方错误重试耗尽后，框架以 ask:api_req_failed 收尾并在界面留下 Retry/Sign In/Buy Credits 按钮，属 escalate_to_human 判定标准中\"框架为这次失败给出的专门入口（错误处的重试按钮）\"；用户点 Retry 后同一会话收到 TASK_RESUMPTION_PROMPT 续跑，原有历史保留、不必重述任务。码本明确\"按用户看到的行为判，不按底层运行是否结束判\"且\"从原处接着走不要求恢复同一次被中断的调用\"。",
-      "evidence": "apps/vscode/src/sdk/message-translator.ts#L1322-L1347；apps/vscode/webview-ui/src/components/chat/chat-view/shared/buttonConfig.ts#L30-L37；apps/vscode/src/sdk/sdk-followup-coordinator.ts#L169-L196"
+      "rationale": "F03 定义末句要求 F12 hard_stop 含 output_limit 以外的维时这里通常含 budget；默认挂载的 web_search 经提供方适配器在 streamText 内续步、stopWhen 到第 8 步截止，属 R2 所说只在超限时走到的分支，截止后无本地工具调用即结束回合，算按调用次数结束任务。乙只核了根代理 maxIterations 未设，没有处理这一内层上限。未能解压快照，依据为码本和甲所引 ai-sdk.ts#L2469-L2475、runtime-builder.ts#L448-L459 的描述。",
+      "evidence": "sdk/packages/llms/src/providers/ai-sdk.ts#L2471-L2473"
     },
     "F12": {
       "choice": "gpt",
@@ -59,22 +40,25 @@
         "call_count"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "两位读者对 output_limit 看法一致，分歧在 stepCountIs(8) 算不算 call_count。码本 F12 的 call_count 包括代理步数和模型调用次数，并不要求是任务级上限；scope_rule 明确计入写在代码里始终生效的内部上限，R2 规定只覆盖一个工具的也计入。这些模型调用属于主模型自己的多步循环，web_search 的 execute 只调搜索接口，不属于 R4 所说的辅助调用。到 8 步就不再发下一次调用，外层随后以 completed 结束，属于 hard_stop。",
-      "evidence": "sdk/packages/llms/src/providers/ai-sdk.ts#L2471-L2473; sdk/packages/llms/src/providers/vendors/cline.ts#L105-L124,L216-L217,L287; sdk/packages/agents/src/agent-runtime.ts#L950-L973"
+      "rationale": "F12 scope_rule 计入“写在代码里始终生效的内部上限”；内层续步每步都是主模型调用（不是工具内部的辅助调用，R4），上限 8 步、到点即停，符合 call_count，也不属于重试次数或重复检测等排除项。output_limit 双方一致。与 F03 的 budget 同口径。未能核对快照。",
+      "evidence": "sdk/packages/llms/src/providers/ai-sdk.ts#L2471-L2473"
     },
-    "F17": {
+    "F31": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "messages",
-        "state_snapshot",
-        "external_reference"
+        "input",
+        "model_call",
+        "tool_before_after",
+        "save",
+        "end",
+        "context_compaction",
+        "session_start"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -82,8 +66,108 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "前台命令超 300 秒自动 detach（timeout 分支）时框架把后续输出写入临时目录日志文件并在工具结果中只返回日志路径，后续输出不进会话记录，满足 external_reference 判定。日志文件跨进程保留、按年龄 50 小时和容量 2 GB 定期清理，符合持久性要求。超时触发是默认行为，不需要用户操作。",
-      "evidence": "apps/vscode/src/sdk/vscode-run-commands-tool.ts#L51-L52,L121-L123,L209-L216,L253-L269；apps/vscode/src/shared/storage/state-keys.ts#L77-L81；apps/vscode/src/services/temp/ClineTempManager.ts#L17-L19,L39-L40"
+      "rationale": "按 R5，F31 收同一发行版官方构件库的回调：SDK 公开类型里的 compaction.compact 与 checkpoint.createCheckpoint 由框架在压缩、保存阶段调用并使用返回值（scope_rule 里“使用其返回值的方法”算处理器），插件 setup 每会话一次算 session_start。乙只核了 VS Code 文件钩子映射（PreCompact、TaskResume 未接入），没有按 R5 计入 SDK 和插件回调。未能核对快照。",
+      "evidence": "sdk/packages/core/src/types/config.ts#L159-L221"
+    },
+    "F32": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "host_extension_api",
+        "library"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "回查快照核实：Hub 的 WebSocket 线路在官方文档里只给概念与个别命令名，无可供第三方直接按文档建会话发任务的完整线协议与鉴权说明（鉴权令牌存于属主只读发现文件），官方对外集成入口仅给 ClineCore / @cline/core/hub SDK；gRPC 为扩展与 webview 内部开发协议。按 F32 library 条款（仅经官方 SDK 对接的本机服务归 library），去掉 service_api 且不入 unresolved。",
+      "evidence": "docs/sdk/architecture/hub-spoke.mdx#L7,L30,L45,L60-L74; sdk/ARCHITECTURE.md#L1-L8,L190,L361-L371; apps/vscode/src/sdk/vscode-session-host.ts#L180"
+    },
+    "F33": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "external_event 收官方文档或随发行版示例给出的事件接收机制：甲引 sdk/examples/cron/README.md 的 Event-Driven Specs，说外部 PR 事件进入 SDK 事件摄取口，经规格匹配、过滤、去重后开新任务，这是框架专门的接收与匹配机制，不只是普通的 API 调用。乙判示例只演示定时，看的是 automation-events.ts，没有看到这一节。R5 下需另装 SDK 的入口照样计入取值。未能核对快照。",
+      "evidence": "sdk/examples/cron/README.md#L130-L160"
+    },
+    "F35": {
+      "choice": "gemini",
+      "status": "known",
+      "value": "in_memory",
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在于点 Resume Task 算不算“重新打开会话”。按 persistent 判定句，要用户再下一条指令才继续的不算：从历史打开任务只追加 resume_task 询问并把回合置为 resumable，不发起任何回合；要用户再点按钮（经 askResponse）才发送合成继续提示。恢复的是会话记录而非排队工作项（scope_rule），唯一的队列 pendingPrompts 在会话重建时初始化为空，故记 in_memory。",
+      "evidence": "apps/vscode/src/sdk/sdk-task-control-coordinator.ts#L236-L312; apps/vscode/src/sdk/sdk-followup-coordinator.ts#L20-L27,L117-L121,L277-L308; sdk/packages/core/src/runtime/host/local-runtime-host.ts#L1094-L1100"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gpt",
+        "value": [
+          "user_stepwise"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gpt"
+        },
+        "rationale": "分歧在于 Generate Commit Message 是独立任务路径还是“附带提问”。它是扩展原生注册、由用户用命令启用的路径，不依附任何会话：框架调一次模型，把结果写进提交框后交还用户，符合 user_stepwise 的判定句和示例（编辑器插件单次改写）。“附带提问”排除的是挂在会话旁的一问，不适用于这种产出外部产物的独立委托；乙只核了斜杠命令表，没有判扩展命令。",
+        "evidence": "apps/vscode/src/extension.ts#L485-L493; apps/vscode/src/hosts/vscode/commit-message-generator.ts#L214-L286; apps/vscode/package.json#L188"
+      }
+    },
+    "F29": {
+      "via_default_entry": {
+        "choice": "gemini",
+        "value": [
+          "internal_code",
+          "plugin_api",
+          "external_protocol_service"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "分歧在于扩展自己经 extraTools 声明 run_commands 算不算所选入口“直接开放”这条边界。那是官方前端在用（in_use_by_default），不是向用户开放：VS Code 入口对外的 ClineAPI 只有 startNewTask、sendMessage 和两个按钮，没有声明工具的接口。新工具要走这条边界须另装 @cline/sdk 自写嵌入程序，按 R5 构件库的工具声明不进 via_default_entry。",
+        "evidence": "apps/vscode/src/sdk/vscode-session-host.ts#L141-L176; apps/vscode/src/exports/index.ts#L6-L42"
+      }
+    },
+    "F30": {
+      "executable_items": {
+        "choice": "gpt",
+        "value": [
+          "project_rules"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gpt"
+        },
+        "rationale": "分歧在于插件注册的函数型规则算不算“由框架执行的代码”。规则的 content 可以是函数，框架在合成系统提示时调用它（插件侧经 guardedCall 包装执行），输出并入每个会话的系统提示；这是随指导装载、由框架而非模型执行的插件代码，与“可执行文件由框架运行、输出交给模型也记 executable_items”同理。VS Code 入口保留 plugins 扩展种类，这条路径可达，故 project_rules 入本子维度；读者二引的 rules.ts 只覆盖文件规则的文本拼接。",
+        "evidence": "sdk/packages/shared/src/extensions/contribution-registry.ts#L23-L32; sdk/packages/core/src/runtime/orchestration/session-runtime-orchestrator.ts#L130-L137,L757-L774; sdk/packages/core/src/extensions/plugin/plugin-registry.ts#L872-L882,L1049-L1076; apps/vscode/src/sdk/vscode-session-host.ts#L168-L174; docs/sdk/plugins.mdx#L19-L37"
+      }
     }
   }
 }

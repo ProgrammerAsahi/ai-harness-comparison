@@ -1,35 +1,91 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A07__deepseek-harness__web-prerelease",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F02": {
-      "choice": "opus",
+    "F03": {
+      "choice": "gpt",
       "status": "known",
-      "value": "structured_task_list",
+      "value": [
+        "model_end_signal",
+        "verification_condition",
+        "budget",
+        "user_interrupt"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "现行码本（R8、F02 判定）明确“模型现写、由运行时推进的脚本不算计划条目，本字段不因它记 executable_flow_constraint”，甲据 workflow 脚本判可执行流程约束是旧码本口径，不成立；todo_write 为默认注册的带条目三态待办工具，框架只整表保存并展示、不按表推进或拦偏离动作，按判定顺序命中 structured_task_list；plan-mode 需用户 /plan 进入且仅软提示，按 R3 记“可选：”，不影响取值。",
-      "evidence": "packages/bundle/web-app/presets/standard.patch.yml#L106-L117；packages/plan/plan-mode/README.md#L12；packages/workflow/workflow/README.md#L127"
+      "rationale": "verification_condition 的判定和例子明写：派生子代理时带结果结构、交回不合结构就不让结束、把错误交回重做的算，要模型传参数才启用的按 R3 第一档算默认。乙指出默认 workflow 把 schema 作为子代理 outputSchema 传入，structured_output 校验失败时拒绝提交并把错误交回模型（workflow-ptc/src/host.ts startChild；subagent/src/structured.ts）。甲只查了 tool-subagent，没有查 workflow 这条路径。快照未能解压核对。",
+      "evidence": "packages/subagent/subagent/src/structured.ts#L94-L105"
+    },
+    "F04": {
+      "choice": "neither",
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "neither",
+        "r2": "neither"
+      },
+      "rationale": "call_retry 与 model_self_repair 双方一致成立。escalate_to_human 成立：goal-round-driver 在 followup 排队抛错或 pre-step 被拒时按框架规则 block 目标（queue-failed/prompt-rejected），GoalBar 留恢复按钮，resume 带原有历史续跑，符合 scope_rule“框架判定受阻、留下可恢复任务状态、用户要恢复命令才继续”。workflow_branch 不成立：workflow 运行时只把普通失败溶为 null 或跳过该项剩余阶段，无事先写好的失败分支连线，模型现写脚本里的 if 是脚本自身逻辑，不属“流程里事先写好失败分支”。",
+      "evidence": "packages/goal/goal-round-driver/src/index.ts#L207-L219"
+    },
+    "F14": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "tool_result_replacement 的判定：同一流程先截短、不够再把整条工具结果换成文件引用的，第二步也记这一项。默认挂载的 spill-policy 在首尾都放不下时整条换成 spill 引用（双方都认可有这个分支）。R2 规定只在超限分支才走到的也计入；能否触发取决于未钉住参数的，照样计入，不写进 unresolved。所以乙把它放进 unresolved 不对。快照未能解压核对。",
+      "evidence": "packages/compaction/compaction-image-offload/src/project-message.ts#L16-L40"
+    },
+    "F23": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "application_check",
+        "os_isolation",
+        "runtime_sandbox"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "runtime_sandbox 按代码行为判：workflow-ptc 在空对象构造的 node:vm 上下文里执行模型脚本，只注入 agent/parallel/pipeline/phase/log 等宿主函数。码本明写文档称其“不是安全边界”的仍按代码行为记，只是 confidence 不高于 medium；另有 OS 层 Node 进程沙箱，不影响本项。甲给的 confidence 是 medium，符合要求。快照未能解压核对。",
+      "evidence": "packages/workflow/workflow-ptc/src/runtime.ts#L83-L98"
     },
     "F26": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "main_agent",
@@ -37,47 +93,169 @@
         "event_scheduling"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gpt"
       },
-      "rationale": "分歧只在 user：两位读者对 F25 用户开出对话的条件读法不同。F26 user 明写按钮也须以 F25 算作代理为前提，F25 对用户命令开的对话要求框架跟踪并把结果交回发起会话或汇总界面；Run now 只是让宿主立即投递一次定时任务指令，resolveTarget 建的是根会话（runNow 显式 withoutInitiator），Automation 页的记录只给投递时间、指令和会话链接，文档明说记录不描述模型执行结果，结果不交回，故不记 user；main_agent、workflow、event_scheduling 三项双方一致。",
-      "evidence": "packages/schedule/schedule/src/runtime.ts#L134-L168, #L425-L478; docs/user/guide/schedule.md › Inspect, run, and delete tasks（Records ... do not describe model execution results；Run now）"
+      "rationale": "F26 scope_rule：定时器或外部事件直接起的独立代理运行，记 event_scheduling（F25 也把它算作代理）。乙指出默认挂载的 Schedule 服务在 new/new_once 目标下，到期时由调度器直接创建新代理会话并投递指令，投递记录可打开对应会话（schedule/src/runtime.ts resolveTarget；docs/user/guide/schedule.md）。甲只考虑了投递到已有会话的分支。快照未能解压核对。",
+      "evidence": "packages/schedule/schedule/src/runtime.ts#L425-L450"
     },
-    "F30": {
-      "choice": "opus",
+    "F27": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "project_rules",
-        "skill_directory"
+        "independent_context",
+        "messages",
+        "shared_files",
+        "shared_state"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "F30 skill_directory 判定句写明同一技能“模型按需装载、用户按名调用”只记 skill_directory、不记 prompt_template：tool-skill 的 /name 入口由技能目录自身的 workspace catalog 生成，注入与工具装载同一 renderSkillContent 渲染，属同一机制（R8）；dsh-commands 只注册插件命令、无用户命令文件装载路径，不存在独立的 prompt_template 路径，甲多记一项。",
-      "evidence": "packages/skill/tool-skill/README.md#L52-L61；packages/interaction/commands/README.md#L10-L12"
+      "rationale": "R3 第一档：随产品装好、默认关着的内容，模型能用默认注册的 plugin_manager 自行启用的，算默认，写明“模型自行启用后”“需用户批准”。甲指出随包附带的 agent-team 启用后提供各成员都能读写的共享任务板，符合 shared_state。乙在 F01 已用同一路径（set_bundle 启用 Ralph），却没有查 agent-team。快照未能核实它是否在 OPTIONAL_BUNDLES 里，可信度中等。",
+      "evidence": "packages/experimental/agent-team/README.md#Shared-task-board"
     },
-    "F32": {
-      "choice": "opus",
+    "F28": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "public_protocol",
-        "cli_subprocess"
+        "synchronous_return",
+        "async_wait",
+        "shared_board",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "和 F27 同理（R3 第一档，模型自行启用、需用户批准）。agent-team 的共享任务板由框架维护、结构固定，Lead 与成员都读写任务状态并据此汇总，符合 shared_board。两人在其余三项和取消子维度上一致。快照未能解压核对。",
+      "evidence": "packages/experimental/tool-agent-team/src/index.ts#L299-L395"
+    },
+    "F29": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "internal_code",
+        "plugin_api",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "R5 规定：官方构件库与所选程序同一提交、F32 记 library 的，它开放的工具声明按对应取值记入 F29。乙指出公开的 ctx.agents 工厂的 setup 回调能为单个代理安装只对它可见、由宿主执行的工具（core/agent-loop/README.md、core/agent/README.md），这按 embedder_declared 记，同进程也一样。我在 F32 选了 library，所以这里与之一致。in_use_by_default 跟随乙，是否应含 internal_code 未能核实。",
+      "evidence": "packages/core/agent/README.md#L52-L58"
+    },
+    "F30": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "role_template 的判定：用户不写代码、不另装包，就能新增角色并按名选用的才记。乙指出启动时自动合并 profile 自有的 YAML，用户可在其中新增具名预设、用内附 persona 行写角色文本，再从会话选择器选用（apps/cli/reference/README.md Profile boot；ui-agent-preset/README.md）。按 R2，这是添加自带定义的内容。甲说新增预设须经包补丁与 plugin_manager，但没有排除 profile YAML 这条路。两种说法冲突，快照未能核实，可信度偏低。",
+      "evidence": "packages/preset/persona/README.md#Use-this-package"
+    },
+    "F32": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library",
+        "service_api",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "library：按 R5，同一提交的官方公开构件库（agent-loop 有公开包入口，README 给出 ctx.agents 工厂），在调用方进程内跑同一代理循环，要另装独立包，所以 needs_official_package 含 library。service_api：F32 的取值收发行版里官方有文档的全部入口；乙指出文档区分程序用的 API Peer 和浏览器 Peer，并给出 HTTP RPC 与会话创建、提示接口（client/connection/README.md；docs/api-gateway.md）。令牌每次启动随机生成，只影响 via_default_entry（为空）。甲以“只供自家前端”排除，与乙引的文档不符。快照未能解压核对。",
+      "evidence": "packages/core/agent-loop/package.json#L1-L21"
+    },
+    "F36": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo",
+        "structured_handoff"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
       },
-      "rationale": "分歧在 agent-loop 包算不算 library（事实一致、读法不同）。该包虽 public 发布，但自述为 dsh 的 agent loop 插件，ctx.agents 供挂进 dsh 组合的插件和宿主调用；docs/architecture.md 写明受支持的 Node 应用都经 dsh 档案启动，自定义组合是档案加补丁文件，直接在进程内挂插件、调用方自带 Cordis 树都不是受支持的启动方式。插件跑在 dsh 进程里，属扩展产品本身，不是别的程序在自己进程里运行核心循环，不满足 library 及 R5 构件库句的“供人组装自己代理”；SDK 客户端只包装 dsh --profile sdk 子进程记 cli_subprocess，ACP 记 public_protocol。",
-      "evidence": "packages/core/agent-loop/package.json#L1-L7; packages/core/agent-loop/README.md#L9-L13, #L29-L31, #L59-L69; docs/architecture.md#L40-L44"
+      "rationale": "两位读者只差 present 算不算 structured_handoff（blocking_approval、resumable_todo 一致）。按该项判定的三个条件核对快照：present 的入参与出参是封闭的固定字段（files[{path, description}]，additionalProperties:false，出参另带 turn）；框架逐个校验文件存在且为常规文件，成功后持久化 deliverables/presented{turn, callId, files}；Web 在回合结束后以交付卡按字段（文件名、描述）呈现给人。它记录的正是判定句列举的“产出位置”，既不是普通结果文本，也不是改动摘要（改动摘要是另一张 changed-files 卡）。甲“无固定字段”的理由与实现不符，读者一未核快照。present 在 standard 预设默认挂载、模型可直接调用，按 R3 第一档计入。",
+      "evidence": "packages/deliverables/tool-present/src/index.ts#L38-L109; packages/deliverables/tool-present/src/types.ts#L5-L16; packages/client/ui-deliverables/README.md#L32-L39"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gpt",
+        "value": [
+          "explicit_workflow"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按 F01 explicit_workflow 判定和 R8：模型现写的脚本接管后续多步、由运行时推进的，嵌在模型循环里时记进 secondary_modes。workflow 工具的 run_in_background 是模型可选参数（R3 第一档）；选上后工具调用先返回 jobId，脚本作为作业由运行时继续推进后续子代理阶段，不是在一次工具调用内跑完。甲把前台和后台合并按“交回同一循环”处理，漏了这一层。快照未能解压核对。",
+        "evidence": "packages/workflow/tool-workflow/README.md#Background-runs"
+      }
+    },
+    "F13": {
+      "layers": {
+        "choice": "gpt",
+        "value": [
+          "sequential_messages",
+          "typed_event_rebuild"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "layers 规则：运行中把新事件按类型转换后并进维护列表、且转换层真的按控制条目改动列表（替换别的条目）的，这一层记 typed_event_rebuild。默认自动压缩会自己产生 compaction/summary 事件，SurfaceManager 每次提交事件时按 surfaceOp: replace 替换节点区间，这满足条件。两人对这段代码的描述一致，分歧只在归类，甲把它当成修整。快照未能解压核对。",
+        "evidence": "packages/core/session/src/surface.ts#L563-L577"
+      }
+    },
+    "F22": {
+      "ui_layers": {
+        "choice": "gpt",
+        "value": [
+          "tool_call"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gpt"
+        },
+        "rationale": "两位读者差在 exit_plan_mode 的整份计划审核能否进 ui_layers。子维度规则只收“模型可以不经用户操作发起的计划审核”。快照里 exit_plan_mode 以 when 条件注册，只有会话已进入 plan-mode 才开放，未处于 plan-mode 时调用直接报错；进入只有用户的 /plan 命令，新派生的代理默认不在 plan-mode，全仓未见模型侧的进入工具或其他 planMode.set 调用方。因此这是 R3 第二档的可选路径。ui_layers 记的是审批界面所在层，不是记录可选路径的子维度，且 F22 scope_rule 写明非默认模式下才有的审批以“可选：”写 value_note。读者二所引的那句规则恰好带着“不经用户操作”这个前提，这里不满足，whole_task 不进 ui_layers。",
+        "evidence": "packages/plan/plan-mode/src/index.ts#L232-L278; packages/plan/plan-mode/src/index.ts#L301-L306; packages/plan/plan-mode/src/index.ts#L375; packages/plan/plan-mode/README.md#L53-L57; packages/plan/plan-mode/README.md#L188"
+      }
     }
   }
 }

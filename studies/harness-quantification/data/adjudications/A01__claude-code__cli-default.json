@@ -1,22 +1,52 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A01__claude-code__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Qwen4-Max (qwen-4-max-tp)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
+    "F09": {
+      "choice": "gemini",
+      "status": "known",
+      "value": "vendor_sdk",
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "两位读者差在 Bedrock InvokeModel / rawPredict 算不算另一种消息协议。按 F09 scope_rule，同一厂商经几家云接入、只差地址、认证和外层封装的算一种协议。网关协议页三种格式的差别只在端点、anthropic_version/anthropic_beta 放请求头还是请求体、可发的能力子集和 Bedrock 的二进制事件流封装；Foundry 与 Claude Platform on AWS 直接实现 Messages。没有第二种消息格式的转换实现，记 vendor_sdk。",
+      "evidence": "docs-llms-full.txt#L75263-L75277；#L75302；#L75304-L75333"
+    },
+    "F15": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "macOS/Linux 主会话没有 Glob/Grep，经 Bash 跑内置 bfs/ugrep 属通用命令行，不计。但文档写明：子代理在 tools 里列 Grep、不带 Bash 时就拿回这个专用工具。总则 R2 规定，用户在自己的代理定义里按名选用产品自带的工具算添加内容，按工具的默认行为记；Grep 是框架自带、按正则匹配内容的工具，所以记 keyword。启动时加 --tools 那条路属 R3 第二档，不计。",
+      "evidence": "docs-llms-full.txt#L103719-L103745（Glob/Grep tool behavior：子代理 tools 列出 Grep 可恢复）；L50357-L50400（Available tools）"
+    },
     "F16": {
-      "choice": "opus",
+      "choice": "neither",
       "status": "known",
       "value": [
         "user_maintained_files"
@@ -24,12 +54,12 @@
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "neither",
+        "r2": "gemini",
+        "r3": "neither"
       },
-      "rationale": "两位读者差在对事实的认定：Cron 一次性提醒能否算跨会话记忆。scheduled-tasks 页写明任务是会话级的，只在同一会话里运行，--resume/--continue 时恢复（属 F18/F19），关掉会话就不再触发，跨会话调度要改用云端或桌面定时任务；F16 只计新会话能用上的记忆，structured_records 的触发式提醒也要把内容带进触发当时的会话，这里永远只是建它的那个会话，所以不计。auto memory 主题文件由 Claude 用标准文件工具按需读、索引整份载入，不够 structured_records 或 retrieval_store；CHANGELOG 的 memory recall/extraction 只是迹象。",
-      "evidence": "docs-llms-full.txt#L47649（Tasks are session-scoped… restores on --resume）；#L47767-L47808（Set a one-time reminder；Cron 工具表）；Limitations 小节 L47864-L47872；#L37604-L37616（memory › How it works）"
+      "rationale": "两位读者都否定甲的 structured_records：CronCreate 提醒是会话内任务，只在 --resume/--continue 时恢复，属 F18/F19。分歧在 auto memory 算不算 auto_summary。按该项判定，写入靠通用编辑工具、没有专门记忆工具或固定时点触发代码的不计，自动读入的那份文件按 user_maintained_files 计；文档明写 auto memory 用标准 Write/Edit 而非专门记忆工具，由 Claude 自行判断何时写，所以乙的 auto_summary 不成立。发布说明的 memory extraction、recalled/indexed 和类型声明里引擎自有的 memory fork 只是迹象，现行 Memory 页未确认，按 R6/R7 放进 unresolved。",
+      "evidence": "docs-llms-full.txt#L37532-L37618；#L105018；#L47649；#L6732；src/anthropics-claude-code-6e1e44f/CHANGELOG.md#L7919；#L2570；src/anthropics-claude-code-6e1e44f/mods/types/claude-code.d.ts#L164-L173"
     },
     "F26": {
       "choice": "gpt",
@@ -41,37 +71,21 @@
         "framework_internal"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "neither",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "两位读者都认 user、main_agent、framework_internal（agent hook 是往默认开放的 hooks 扩展点添加自带 prompt 的定义，框架在生命周期事件上派生最多 50 轮、能调工具的子代理），分歧只在 event_scheduling，属对文档的读法不同。scheduled-tasks 页把定时触发分成两种：Claude 可自行调用的技能会被执行，disable-model-invocation 等技能则以纯文本交给 Claude；skills 页写 context: fork 技能由 Claude Code 起子代理，定时任务以它为提示触发时也等结果。disable-model-invocation 那一行说的是能否在定时触发时运行的准入条件，没有说由主模型调用，所以定时器到点不经主代理决定就创建子代理，计 event_scheduling，与甲一致。",
-      "evidence": "docs-llms-full.txt#L47681-L47688（A scheduled fire only runs skills… reach Claude as plain text instead of executing）；#L48823（disable-model-invocation）；#L49214-L49229（Run skills in a subagent）；#L72807-L72849（Agent-based hooks）"
+      "rationale": "user（/subtask）和 main_agent（Agent 工具）双方一致。另外两项：(1) 技能文档写明，会话内定时任务以 context: fork 技能为提示触发时，由框架直接按技能起子代理，不经主代理决定，记 event_scheduling；(2) agent 型钩子由框架在 Stop 等事件点派出能多步调用工具（最多 50 轮）的子代理。钩子定义自带提示，按 R2 算添加内容，所以默认开放，记 framework_internal。",
+      "evidence": "docs-llms-full.txt#L48823（disable-model-invocation 也拦 scheduled task 以技能为 prompt 的运行）；L49214-L49231（Run skills in a subagent）；L33596-L33640（Agent-based hooks：spawn 多步子代理）"
     },
-    "F32": {
-      "choice": "neither",
-      "status": "known",
-      "value": [
-        "cli_subprocess",
-        "public_protocol"
-      ],
-      "unknown_reason": null,
-      "settled_by": "lead",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "Agent SDK 包装 CLI 子进程，按 F32 library 条款记背后的边界 cli_subprocess（已记），不另记 library；与 A02、A04、B08、B09、A18 的记法统一。字段条款与 R5 构件库一句冲突，按 R7 以字段为准。",
-      "evidence": ""
-    },
-    "F36": {
+    "F28": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "blocking_approval",
-        "message_notification"
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -79,8 +93,131 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "resumable_todo 不应计入：SendFeedback 草稿是写给 Anthropic 的产品反馈，属代理已做完、留在审阅区（草稿队列）等人接受（发送）或撤销（丢弃）的产出，不是任务本身的待办或目标，也不是索要材料/凭据/确认的请求，按判定排除，乙多记了此项。blocking_approval（auto 模式仍弹权限提示、AskUserQuestion 默认持续等回答）与 message_notification 双方一致且成立。",
-      "evidence": "docs-llms-full.txt tools-reference › SendFeedback tool behavior L103961-L104003；settings feedbackDrafts L100408-L100418"
+      "rationale": "F28 看 F26 记入的全部创建路径。主代理委派在交互终端默认后台运行，记 async_wait。用户添加的 fork 技能可设 background: false，在调用它的回合等结果；定时任务以该技能为提示触发时也等。agent 型钩子要等子代理交回结构化决定，框架才往下走。这几条都满足 synchronous_return。",
+      "evidence": "docs-llms-full.txt#L50843-L50896（foreground/background）；L50993-L50995（nested：spawning subagent waits）；L49214-L49226（scheduled task fires with skill waits）；L33596-L33615（agent hooks return decision）"
+    },
+    "F30": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "文档说 commands 已并入 skills，但仍保留独立的 .claude/commands/ 目录。文档还写明“让 Claude 在相关时自动装载”是技能另外加的能力，可见命令文件只由用户按名展开成一条提示。F30 判定：技能目录之外另有命令文件装载路径（另有目录）的，另记 prompt_template；发现路径不同，不按 R8 合并。",
+      "evidence": "docs-llms-full.txt#L48438（Custom commands merged；skills 独有 auto-load）；L48593（Command files older format）；L48858-L48875（命令名来源表：.claude/commands/ 一行）"
+    },
+    "F32": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F32 按 R5 收同一发行版的全部入口。claude mcp serve 以 MCP（公共工具协议）服务端身份把 Claude Code 的工具交给外部客户端；文档导出里的发布说明点名修复了 mcp serve 中 Agent 工具报告无可用代理、拒绝所有 subagent_type 的问题。Agent 工具能接一项任务、跑完整子代理循环，满足 public_protocol 的门槛。",
+      "evidence": "docs-llms-full.txt#L36177-L36235（Use Claude Code as an MCP server）；CHANGELOG.md#L2143（mcp serve 的 Agent 工具修复记录）"
+    }
+  },
+  "facets": {
+    "F03": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "R7 要求 unresolved 的迹象对着判定的关键条件，即框架拦住结束。文档只说 SubagentHandback 在子代理停止前交回报告，而且分类器反对时也照样执行；拒绝交回、要求重交，只发生在用户自设的 PreToolUse 钩子上（可选路径）。默认路径上没有框架拒绝结束的迹象，不写疑似成员。",
+        "evidence": "docs-llms-full.txt#L32148-L32160（goal 对比表）；fields.json F03 verification_condition 判定与 R7"
+      }
+    },
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role",
+          "failover"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按核对清单：标题用小型快速模型、本地动作审核用 Sonnet 5，都记 per_role。压缩摘要先用主型号，文档导出的发布说明写明摘要请求被拒时改用回退型号重试；回退链说明也写明覆盖压缩。所以摘要一项记 failover，乙漏了这一项。",
+        "evidence": "CHANGELOG.md#L2723（compaction summarization refused → retry on fallback model）；docs-llms-full.txt#L77647-L77665（Automatic model fallback）"
+      }
+    },
+    "F12": {
+      "soft_notice": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "两位读者差在写 [] 还是 null。Errors 页已说清到达输出上限时的行为：回复在上限处被截断并报错，属 hard_stop；截断后的 continue 按 soft_notice 规则是恢复处理，不算软提醒。这一层文档有涉及，不属于 R6 的“文档未涉及写 null”，唯一的一维已判过，按 facet_rule 写 []。",
+        "evidence": "docs-llms-full.txt#L26715-L26730"
+      }
+    },
+    "F13": {
+      "layers": {
+        "choice": "gpt",
+        "value": [
+          "sequential_messages"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "子维度总则：证明“有”时确认一项写一项，一项都确认不了才写 null。value 已按 F13 unknown_rule 依文档推断为 sequential_messages，这一层成立；其他层文档没涉及，写“子维度未确认：”即可，不必整层写 null。",
+        "evidence": "docs-llms-full.txt#L45787-L45801（How the cache is organized：每轮重发完整上下文）；L33921-L33944（context window / auto-compact）"
+      }
+    },
+    "F16": {
+      "unresolved": {
+        "choice": "gpt",
+        "value": [
+          "auto_summary",
+          "retrieval_store"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r3": "gpt"
+        },
+        "rationale": "随 F16 主字段改判：auto_summary 与 retrieval_store 都有指向默认 auto memory 路径的具体迹象（记忆目录被 recalled、indexed、used by memory extraction；recalled memory notes 与 MEMORY.md 分开描述；memory recall 依赖结构化输出的模型调用）。现行 Memory 页只说主题文件由模型用标准文件工具按需读取，未能按判定确认，按 R6/R7 列为疑似成员。取值与甲的 unresolved 相同，且不与新 value 重叠。",
+        "evidence": "docs-llms-full.txt#L6732；#L5240；#L37612-L37616；src/anthropics-claude-code-6e1e44f/CHANGELOG.md#L2570；#L7919"
+      }
+    },
+    "F24": {
+      "unresolved": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "approval 的关键条件是批准和拒绝都落盘，或能分出人工批准和自动放行。乙的迹象只有两条：auto 拒绝原因写入转录（判定明说只存拒绝的不计），以及为“自身检查”追加的元数据行（没说记的是审批决定）。两条都对不上关键条件，按 R7 不算迹象，不写疑似成员。",
+        "evidence": "docs-llms-full.txt#L17153-L17175（Application data）；L81057 附近（transcript 检查元数据）；L79882-L79933（OpenTelemetry 审计为另开导出）"
+      }
     }
   }
 }

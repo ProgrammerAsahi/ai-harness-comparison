@@ -1,19 +1,70 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C08__lobehub__docker-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "recode-1",
-    "gpt": "recode-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Gemini 4 Neon (gemini-4-neon)",
-    "r2": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
+    "F02": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "executable_flow_constraint",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "按 R3 第一档，模型可以用默认注册的 lobe-activator 自行启用 Goal 工具（需用户批准）。Goal 由规划器把当前请求拆成带依赖的任务图，协调器据图跳过依赖未完成的节点推进，属于任务中产出、由框架逐条推进的计划；按 F02 的判定顺序先取 executable_flow_constraint。甲只看普通回合的计划/待办工具，没处理模型可启用的 Goal 路径。",
+      "evidence": "apps/server/src/services/goal/decideNextMove.ts#L84-L135"
+    },
+    "F03": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "verification_condition",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "模型自行启用的 Goal/Task 路径按 R3 第一档计入：Goal 交付受验收关卡约束，验收没过不判 achieved（verification_condition）；派生规划运行 80 步、管理轮次 50 等子任务默认上限计入 budget，与 F12 的 hard_stop 对应。甲在 F26 已认 lobe-task 第一档启用后的 Verify 代理，却没在 F03 记验证条件，前后不一。",
+      "evidence": "packages/builtin-tool-goal/src/manifest.ts#L43-L62；apps/server/src/services/goal/manager/index.ts#L65-L66,L686"
+    },
+    "F04": {
+      "choice": "neither",
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "neither",
+        "r2": "gpt",
+        "r3": "neither"
+      },
+      "rationale": "修正原裁决理由编号笔误（主取值不变）：两位读者差在 workflow_branch 是否成立。Goal 在可发现池里由模型经激活器自行启用、createGoal 需用户批准，按 R3 第一档算默认，其失败处理计入；凭据/费用/权限阻断或连续失败时框架把 Goal 置为 paused 并留 lh goal resume 恢复入口，尝试耗尽开 decision gate 转 review，符合 escalate_to_human。拆解失败改派主代理规划是 GoalService 代码里的内置回退，不是流程里事先写好的失败分支，workflow_branch 不成立；读者一的取值正确。",
+      "evidence": "apps/server/src/services/goal/GoalService/planning.ts#L39-L57、L130-L147；apps/server/src/services/goal/manager/failedTurn.ts#L76-L87；apps/server/src/services/goal/manager/index.ts#L413-L427；apps/server/src/services/goal/GoalService/tick.ts#L200；packages/builtin-tools/src/index.ts#L570-L578；packages/builtin-tool-goal/src/manifest.ts#L19-L62"
+    },
     "F11": {
       "choice": "gpt",
       "status": "known",
@@ -26,14 +77,15 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按总则 R3 第一档，模型可用常驻的 lobe-activator 自行启用发现池里的内置工具 lobe-task（即使启用需用户批准仍属第一档）；启用后 runTask/runTasks 与 editTask 均开放 model/provider 参数且代码无用户命令校验，在已配 OpenAI 密钥的环境下可为子任务指定其他 OpenAI 型号，故 model_selected_delegation 成立，single_fixed 不成立。Verify 默认解析到未配密钥的 zhipu 型号，按总则 R1 不计入主链 per_role。",
-      "evidence": "packages/builtin-tool-task/src/manifest.ts#L373-L403; apps/server/src/services/toolExecution/serverRuntimes/task.ts#L900-L925; apps/server/src/services/taskRunner/index.ts#L359-L364,L422-L427; apps/server/src/modules/AgentRuntime/executorHelpers.ts#L708-L727"
+      "rationale": "模型可以自行启用 lobe-task（R3 第一档；甲在 F26 也认这一档），之后 runTask 带 model/provider 参数，服务端原样采用；“要用户点名”只写在工具说明里，按 R3 仍算默认。钉住的 OpenAI 提供方有多个型号可选，因此记 model_selected_delegation，而 single_fixed 不能和它并列。",
+      "evidence": "packages/builtin-tool-task/src/manifest.ts#L39-L59,L107-L128"
     },
     "F12": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "output_limit"
+        "call_count",
+        "time"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -41,11 +93,24 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F12 output_limit 判定“或者对截断有专门的续写、重试处理，才算”，builtin.ts 在解析工具参数失败时专门调用 detectTruncatedJSON 区分截断与普通 JSON 语法错，返回 TRUNCATED_ARGUMENTS 错误码并向模型注入拆分成更小片段重调的恢复提示。其余四维（total_tokens/call_count/time/money）在默认 web 对话与子代理路径均无默认上限。",
-      "evidence": "apps/server/src/services/toolExecution/builtin.ts#L147-L181"
+      "rationale": "普通对话确实没有默认上限，但 F12 的 scope_rule 规定：模型能用默认工具启动的目标续跑，其默认上限计入。Goal 接管规划单轮 80 步、管理轮次 50 都是步数/轮数上限（call_count），规划悬空 20 分钟就暂停 Goal（time），到达后都会停下，属于 hard_stop。单任务 8 次尝试接近错误恢复次数，但不改变取值。",
+      "evidence": "packages/builtin-tool-goal/src/manifest.ts#L60-L62；apps/server/src/services/goal/manager/index.ts#L65-L66,L686"
+    },
+    "F13": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "typed_event_rebuild",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "Gateway 服务端每一步执行都从数据库重读话题。压缩组 messageGroups 是独立条目类型，属于压缩边界，满足控制条目两条件。压缩按编号保留最新用户消息、折叠它前后的其他消息，同一侧的条目有的发、有的不发，不是一刀切地定位起点，按 F13 判定记 typed_event_rebuild。甲只看到回合开始加载一次和一对一摘要转换。",
+      "evidence": "apps/server/src/services/agentRuntime/AgentRuntimeService/messages.ts#L233-L289；packages/database/src/models/message/groupNodes.ts#L123-L241"
     },
     "F15": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "user_specified",
@@ -55,14 +120,14 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按总则 R2，用户创建知识库、上传文件并绑定到代理（agents_knowledge_bases.enabled 默认 true，无全局关闭开关）属于添加用户资料与内容而非改动产品级设置，随后 defaultToolIds 里的 lobe-knowledge-base 自动注册；其 searchKnowledgeBase 在本配置默认自带的 ParadeDB（pgvector + pg_search）与已配 OpenAI 密钥下同时执行文件分块向量检索（semantic_retrieval）和文档 BM25 全文检索（keyword），连同用户上传附件（user_specified）三项均成立。",
-      "evidence": "apps/server/src/services/aiAgent/pipeline/toolDiscovery/index.ts#L357-L366; packages/database/src/schemas/agent.ts#L145-L160; packages/builtin-tool-knowledge-base/src/manifest.ts#L98-L102"
+      "rationale": "按 R2，把知识库加到助手上属于往默认开放的扩展点添加内容，新关联立即启用后注册 searchKnowledgeBase；嵌入用的 OpenAI 凭据在钉住环境内。该工具分别执行向量查询和 BM25 查询，记 semantic_retrieval 和 keyword。甲把它当“可选”排除，不符合 R2。",
+      "evidence": "apps/server/src/services/aiAgent/pipeline/toolDiscovery/index.ts#L359-L368；packages/builtin-tool-knowledge-base/src/manifest.ts#L101"
     },
     "F17": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "event_log",
@@ -72,26 +137,60 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按 F17 scope_rule“消息和事件日志按同一份记录里有没有控制条目只记一项：没有的记 messages，有的记 event_log”。PostgreSQL 会话记录在默认开启上下文压缩下将压缩摘要存为独立的 message_groups（type='compression'）对象，并在查询回放时据此替换被压缩消息，因此该会话记录本身已属 event_log 而非纯 messages；生产镜像另存的 S3 运行轨迹亦属 event_log，不存在不含控制条目的独立纯消息记录。",
-      "evidence": "packages/database/src/schemas/message.ts#L37-L75; packages/database/src/models/message/queryByIds.ts#L482"
+      "rationale": "PostgreSQL 的会话记录里，压缩摘要作为独立的 messageGroups/compressedGroup 条目存放，回放时用它取代被压缩内容，算控制条目。按 F17 的 scope_rule，这份记录只能记 event_log，不能再记 messages。生产 S3 轨迹（event_log）、Redis 执行状态（state_snapshot）、附件引用（external_reference）双方一致。",
+      "evidence": "packages/database/src/schemas/message.ts#L63-L81,L149；packages/database/src/models/message/groupNodes.ts#L238-L255"
     },
-    "F23": {
-      "choice": "opus",
+    "F20": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "application_check"
+        "session_branch",
+        "idempotency_key"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "按 F23 question_rule 与 scope_rule（“机制所管的动作在默认配置里能够发生，而且发生时机制已在起作用”），lobe 容器虽以非 root 用户运行且仅挂内部卷，但默认 web 入口代理没有任何在 lobe 容器内读写本地文件或起进程的工具（命令走远端云沙箱，设备工具未启用，容器对外网无限制，私网拦截靠应用层 ssrf-safe-fetch），容器仅作服务端部署封装而非约束默认代理动作的强制机制，故只记 application_check。",
-      "evidence": "packages/builtin-tool-skills/src/ExecutionRuntime/index.ts#L351-L375; Dockerfile#L367-L373; apps/server/src/services/toolExecution/serverRuntimes/skills.ts#L339-L391"
+      "rationale": "resolveToolReplay 在重新进入工具步时，按 tool_call_id 和父消息查已落库的工具结果，有结果就复用、不再执行；这条路径在默认执行器里一直开着。F20 的 idempotency_key 和 R2 都只要求重入/恢复路径默认开着，不要求常走到，因此确认计入，不放进 unresolved。",
+      "evidence": "packages/agent-runtime/src/executors/toolReplay.ts#L6-L69；packages/agent-runtime/src/executors/callLlm.ts#L386-L388"
+    },
+    "F21": {
+      "choice": "neither",
+      "status": "known",
+      "value": [
+        "tool_category",
+        "network_target"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "neither",
+        "r2": "gemini",
+        "r3": "neither"
+      },
+      "rationale": "两位读者差在 network_target 是否可配。SSRF_ALLOW_IP_ADDRESS_LIST/SSRF_ALLOW_PRIVATE_IP_ADDRESS 是管理员可写的环境变量，官方自托管文档有专门小节，ssrfSafeFetch 读取后作用于网页抓取等请求，按 F21 范围规则“只约束某一个网页抓取工具的地址规则记 network_target”计入，读者一“未核实到可配规则”与快照不符。file_path 需另装 CLI 经 lh connect 接入设备才参与路径审批，属 R3 第三档，不入 value。默认效果：改文件/运行命令经 always-on lobe-skills runCommand 的 required 审批记 review；批准后命令转远端沙箱，沙箱对越界写与命令联网的最终处理快照不可见，最严一道关定不下来，按“查不到写 null”取 null（同读者二）。",
+      "evidence": "packages/ssrf-safe-fetch/index.ts#L133-L143；docs/self-hosting/environment-variables/basic.mdx#L224-L231（SSRF_ALLOW_IP_ADDRESS_LIST 小节）；packages/web-crawler/src/crawImpl/naive.ts#L39-L51；packages/builtin-tool-skills/src/manifest.base.ts#L63-L67；packages/builtin-tools/src/index.ts#L99-L104；apps/server/src/services/toolExecution/serverRuntimes/skills.ts#L342-L391；packages/types/src/tool/intervention.ts#L124-L150"
+    },
+    "F23": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "application_check",
+        "container_policy"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "默认 Compose 部署里，代理服务和内置工具都在 lobe 容器内的服务端进程执行，镜像用非 root 用户启动，只挂载列出的卷，符合 container_policy“代理在容器里运行、靠挂载与用户设置限制可见范围”。application_check 双方一致。",
+      "evidence": "Dockerfile#L367；docker-compose/deploy/docker-compose.yml"
     },
     "F26": {
       "choice": "gpt",
@@ -109,26 +208,25 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "任务完成时 TaskLifecycleService.completeTask 直接调用 TaskRunnerService.cascadeOnCompletion，由框架运行时按任务依赖图确定性地发现已解锁任务并调用 runTask 启动下游代理，不逐次经模型决定，符合 F26 workflow 判定；连同双方一致的 user、main_agent、event_scheduling、framework_internal 共五项成立。",
-      "evidence": "apps/server/src/services/taskLifecycle/index.ts#L615-L637; apps/server/src/services/taskRunner/index.ts#L633-L675; packages/builtin-tool-task/src/manifest.ts#L288-L355"
+      "rationale": "用户可以在任务页指定代理、直接启动（user，界面按钮）。任务依赖解除后，框架按预存的依赖直接 runTask 下游（workflow）。定时后端默认走进程内固定间隔计时器，到点直接运行任务，不依赖 QStash（event_scheduling）。甲只按 QStash 排除了定时调度。",
+      "evidence": "src/store/task/slices/lifecycle/action.ts#L69-L100；apps/server/src/services/goal/decideNextMove.ts#L377-L427；apps/server/src/services/taskScheduler/impls/local.ts#L26-L50"
     },
     "F27": {
-      "choice": "neither",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "independent_context",
         "messages",
-        "shared_files",
         "shared_state"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "neither",
-        "r2": "neither"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "callSubAgent 子代理是同一 agentId 的匿名克隆，inbox 运行时注入 lobe-agent-documents，父子读写同一组代理文档；该工具自述为 touch/cat/rm/mkdir/mv/ls 等价的文件树，按“同一文件区”记 shared_files（乙漏）。任务路径（F26 已计入）里主代理与任务运行代理都读写框架维护的任务表（状态、评论、子任务）、互见改动，记 shared_state（甲漏）。",
-      "evidence": "packages/builtin-agents/src/agents/inbox/index.ts#L14-L18; apps/server/src/modules/AgentRuntime/executorHelpers.ts#L281-L300; packages/builtin-tool-agent-documents/src/systemRole.ts#L3-L25; apps/server/src/services/taskRunner/index.ts#L339-L351; packages/builtin-skills/src/task/SKILL.md#L1-L30"
+      "rationale": "在模型自行启用的 Task 路径上，多个任务代理和验收代理按同一任务编号读写框架维护的任务详情、评论和检查项（viewTask/addTaskComment），能看到彼此的改动，满足 shared_state。independent_context 和 messages 双方一致。",
+      "evidence": "apps/server/src/services/taskReview/index.ts"
     },
     "F28": {
       "choice": "gpt",
@@ -144,81 +242,29 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F28 scope_rule 覆盖 F26 记入的全部创建路径：任务执行路径将各代理的状态、进度与 handoff 汇总写回框架维护的共用任务表供调用方与协调者读取，符合 shared_board；同时 operationControl.interruptOperation 仅中断单个 operation、不遍历子运行（与 2026-08-03 变更日志一致），不计 cancel_propagation。",
-      "evidence": "apps/server/src/services/taskLifecycle/index.ts#L864-L910; apps/server/src/services/toolExecution/serverRuntimes/task.ts#L605-L627"
-    },
-    "F30": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "skill_directory",
-        "role_template"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "F30 问的是“可复用指导”及“按名调用”的装载机制。任务表里的具体任务及其阻塞依赖（T-1 阻塞 T-2）是一次性执行实例的依赖图，完成后即置为 completed，不是保存后可在会话里按名反复调用的可复用工作流指导，不记 workflow_definition；agent documents 属单代理范围，不构成跨所有会话的 project_rules，故只记 skill_directory 与 role_template。",
-      "evidence": "packages/builtin-tool-task/src/manifest.ts#L288-L403"
+      "rationale": "在 Task 路径上，各任务运行的摘要、发现和交接由框架写进固定结构的任务运行记录与评论，调用方用 viewTask 汇总，符合 shared_board。synchronous_return、async_wait 及无取消传播双方一致。",
+      "evidence": "apps/server/src/services/taskReview/index.ts；packages/database/src/models/task/index.ts#L577"
     },
     "F31": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "input",
-        "model_call",
-        "tool_before_after",
-        "end",
-        "context_compaction"
-      ],
+      "choice": "gemini",
+      "status": "known_absent",
+      "value": [],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gemini"
       },
-      "rationale": "按总则 R5 与 F31 scope_rule（“订阅整条类型化事件流的接口，事件流里有标出某一阶段开始或结束的事件类型时，按该阶段记一个事件点”）及 session_start 判定（“每轮运行开始都触发的事件归输入，事件名叫什么不影响判定”），OpenAPI/SDK 文档化的 /api/v1/responses 流式接口在每次运行开始、executeResponseRun 调模型前均发出 response.created 事件，故 input（仅观察）成立。",
-      "evidence": "packages/openapi/openapi.yml#L21192; packages/sdk/README.md#L31-L53; packages/openapi/src/services/responses.service.ts#L456-L479"
+      "rationale": "两位读者差在 webhook 与 SSE 入口算不算“官方有文档”。webhook 配置只写在 docs/development/agent-tool-result-hooks.md，属仓库内部开发参考，且不在文档站 llms-full 清单里；@lobehub/sdk 与 @lobechat/types 在此提交均 private:true，不是公开发布的包；SDK README 只教读原始 SSE 块并明说类型化事件方法尚未提供，openapi.yml 的 text/event-stream schema 仅为 string，全部 docs 与 openapi 中查无 response.* 事件名。按 F31 scope“入口只写在仓库内部开发参考的不算”“文档写了命令、却没写事件流输出格式或事件的不算”，读者二的事实依据不成立，甲的 known_absent [] 正确。",
+      "evidence": "docs/development/agent-tool-result-hooks.md#L64-L80；packages/sdk/package.json#L4；packages/types/package.json#L4；packages/sdk/README.md#L44-L58；packages/openapi/openapi.yml#L21496-L21498；docs-llms-full.txt（development 清单 L301-L320，无 hook/webhook 条目）"
     },
     "F32": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "public_protocol",
-        "cli_subprocess",
-        "service_api"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按总则 R5 与 F32 cli_subprocess 判定，同一源码提交 apps/cli 随附并在官方文档导出的 @lobehub/cli（lh，面向自动化而非替代网页的完整交互界面）提供 lh agent run -p ... --json 非交互子进程模式，带明确命令行参数、标准输出 JSON 事件流和 0/1/2/3 退出码，底层调内部 tRPC 与网关流而非包装公开 REST API 的客户端库，故与 public_protocol、service_api 并列记入 cli_subprocess。",
-      "evidence": "apps/cli/src/commands/agent/run.ts#L1-L31; docs-llms-full.txt: Official CLI (agent-ready automation); docs/development/start.mdx#L24-L25"
-    },
-    "F35": {
-      "choice": "opus",
-      "status": "known",
-      "value": "in_memory",
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "核查服务端启动钩子与所有恢复路径可见崩溃后语义明确：src/instrumentation.ts 启动时只拉起 IM 网关与 agent-transfer 回填，不重排 LocalTaskScheduler 的进程内 setTimeout，也不消费 Redis steerQueue；startQueuedFollowUp 仅在运行正常完成时触发，重开网页后 serverSteerQueue 的孤儿回收（reclaimServerQueuedMessages）仅将排队消息收归客户端并按 queuedFollowUp.findOrphanedQueueKey 等用户下次发送时一并带走。按 F35“工作项写进了记录，但进程重启后框架不会自动执行它、要人重新发起的，也记本项”，应判 known / in_memory。",
-      "evidence": "src/store/chat/slices/agentRun/actions/lifecycle/queuedFollowUp.ts#L12-L29; apps/server/src/services/taskScheduler/impls/local.ts#L14-L52; apps/server/src/services/agentRuntime/AbandonOperationService.ts"
-    },
-    "F36": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "blocking_approval",
-        "resumable_todo",
-        "structured_handoff"
+        "service_api",
+        "public_protocol"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -226,8 +272,79 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "框架在 taskTopicHandoff.ts 定义了固定必填字段（title/summary/keyFindings/nextAction）的 JSON Schema，任务完成时由 TaskLifecycleService 经 generateObject 生成并落库，再经 taskResultBridge 格式化为带分节的 taskCallback 卡片直接呈现在面向人的对话界面（TaskCallback）与任务详情活动流（task/detail.ts），完全符合 F36 structured_handoff 判定。",
-      "evidence": "packages/prompts/src/chains/taskTopicHandoff.ts#L77-L91; apps/server/src/services/taskLifecycle/index.ts#L864-L910; apps/server/src/services/taskResultBridge/index.ts#L46-L73"
+      "rationale": "cli_subprocess 要求宿主把本核心当子进程启动。@lobehub/cli 的 lh agent run 只是经 HTTP 调服务端的网络客户端，代理循环在服务器里跑，不是被拉起的子进程，不记这一项。service_api 和 public_protocol 双方一致，needs_official_package 相应为空。",
+      "evidence": "apps/cli/src/commands/agent/run.ts#L28-L48"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "F01 的 explicit_workflow 判定写明：按计划派发、计划由模型产出的结构仍记 model_loop，计划约束记 F02。Goal 的任务图由规划器从当前请求现拆，不是事先写好的流程，已在 F02 记 executable_flow_constraint，不在 F01 重复记控制方式。Graph Mode 要改代理设置，属 R3 第三档；newTopic/compact 不改变推进方式。",
+        "evidence": "apps/server/src/services/goal/GoalService/planning.ts#L73-L107；src/features/ChatInput/InputEditor/ActionTag/types.ts#L21,L46-L49"
+      }
+    },
+    "F21": {
+      "default_network": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "默认唯一命令路径是 runCommand 经 required 审批（review），但远端云沙箱对命令联网的最终处理在快照不可见。F21 default_* 规则：同一路径记最严一道、查不到写 null。甲写 review 只凭审批关，漏了沙箱未知关；乙 null 符合'查不到写 null'。",
+        "evidence": "packages/builtin-tool-skills/src/manifest.ts#L14-L31；packages/types/src/tool/intervention.ts#L124-L150"
+      },
+      "default_outside_write": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "同 default_network：runCommand 审批为 review，但远端沙箱越界写策略不可见，按 F21 default_* '查不到写 null' 应为 null，甲 review 不成立。",
+        "evidence": "packages/builtin-tool-skills/src/manifest.ts#L14-L31"
+      }
+    },
+    "F22": {
+      "ui_layers": {
+        "choice": "gemini",
+        "value": [
+          "whole_task",
+          "tool_call"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "ui_layers 规则明写：模型不经用户操作就能发起的计划审核，在界面上呈现整份计划、但不改变后续放行方式的，只在 ui_layers 记 whole_task。createPlan 为 required，会在界面呈现计划审批卡，正属这种情形。",
+        "evidence": "packages/builtin-tool-lobe-agent/src/manifest.ts#L54-L74；packages/agent-runtime/src/executors/humanApprove.ts#L14-L62"
+      }
+    },
+    "F33": {
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [
+          "user_interaction",
+          "schedule"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "用户在默认网页界面建一个固定间隔任务属于添加内容，不改设置；默认定时后端是进程内计时器，不需要 QStash，因此 schedule 也由所选入口直接开放。cron 依赖 QStash 的部分写 value_note。",
+        "evidence": "apps/server/src/services/taskScheduler/impls/index.ts#L23-L31；packages/env/src/app.ts（AGENT_RUNTIME_MODE === 'queue'）"
+      }
     }
   }
 }

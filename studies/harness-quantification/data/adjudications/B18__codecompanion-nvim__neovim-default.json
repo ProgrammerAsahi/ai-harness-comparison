@@ -1,26 +1,51 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B18__codecompanion-nvim__neovim-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-4",
-    "gpt": "batch-4"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F03": {
+    "F01": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "user_stepwise",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F01 scope_rule 第 1 步：不加额外命令、直接描述任务的路径是默认新聊天；default_tools 为空，回复后交还用户。用 @{...} 加工具属 R3 第二档（会话内提及），不进主取值，model_loop 只能作可选路径。",
+      "evidence": "lua/codecompanion/config.lua#L350; lua/codecompanion/interactions/chat/agent_loop.lua#L7-L38; doc/getting-started.md#L73-L96"
+    },
+    "F02": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "prompt_text_only",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "默认系统提示第 1 条“For complex architectural changes, describe your plan first.”是明确要求先写计划，只是限定在复杂架构改动；prompt_text_only 判定只要求提示明确要求先出计划，不要求覆盖所有任务，也没有计划工具，故不是 none。",
+      "evidence": "lua/codecompanion/interactions/chat/init.lua#L108-L130; lua/codecompanion/config.lua#L342-L350"
+    },
+    "F04": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "model_end_signal",
-        "user_interrupt"
+        "call_retry"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -28,40 +53,27 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "message_too_big 检查整段会话 token 是否超过型号输入上限（max_prompt_tokens/context_window），属于 F12 明确排除的\"整段上下文超过模型窗口时拒绝发送\"，不是预算截止，故 budget 不计入。甲的 model_end_signal 和 user_interrupt 均有源码依据。",
-      "evidence": "lua/codecompanion/interactions/chat/init.lua#L1313-L1341; lua/codecompanion/interactions/chat/helpers/context.lua#L27-L41"
+      "rationale": "call_retry（curl --retry 3，默认生效）两方一致。model_self_repair 的触发来源是工具调用，默认新聊天没有工具，要用户在会话里 @ 加工具才有，按 R2/R3 属可选路径、不计入取值，应写 value_note“可选：”。",
+      "evidence": "lua/codecompanion/http.lua#L139-L157; lua/codecompanion/interactions/chat/tools/init.lua#L121-L137; lua/codecompanion/config.lua#L350"
     },
-    "F12": {
+    "F11": {
       "choice": "gpt",
-      "status": "known_absent",
-      "value": [],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "F12 scope_rule 明确排除\"整段上下文超过模型窗口时拒绝发送或报错（这属于窗口限制，超窗处理见 F13、F14）\"。message_too_big 估算整段会话 token 后与 input_limit（max_prompt_tokens 或 context_window）比较、超限拒发并警告，正是被排除的窗口限制检查，不属 total_tokens 预算。copilot schema 无输出上限，无截断续写，无步数/时长/金额阈值，故 known_absent []。",
-      "evidence": "lua/codecompanion/interactions/chat/init.lua#L1313-L1341; lua/codecompanion/interactions/chat/helpers/context.lua#L27-L41"
-    },
-    "F19": {
-      "choice": "opus",
       "status": "known",
       "value": [
-        "conversation"
+        "per_request_routing"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "两位读者对事实无分歧（序列化连同 tools 存取消息、load 写回 chat.messages），差在码本读法：F19 scope_rule 只说恢复命令本身不按 R3 降档，tool_results 判定没有像 task_plan 那样写明“不按 R3 第二档排除”；按 R2，只能由工具调用产生的内容，要用户在消息里用 @{...} 加工具才有触发来源的，按 R3 第二档不计、写“可选：”。所选配置 default_tools 为空，默认路径上不会出现工具结果，故只计 conversation。",
-      "evidence": "lua/codecompanion/config.lua#L348-L350; lua/codecompanion/interactions/chat/sessions/init.lua#L284-L308; lua/codecompanion/interactions/chat/sessions/serializer.lua#L25-L50"
+      "rationale": "两位读者对事实无分歧（copilot 默认 model=\"auto\"，请求体删去 model，由 GitHub 逐次请求代选），只差归到哪个取值。F11 的 per_request_routing 判定明文覆盖“挑选在服务端、看不到依据的”，要求记本项并写“型号由服务端决定”；single_fixed 须“主执行链从头到尾只用一个型号”且其他取值都不成立，这里客户端不发送也不固定任何已解析型号，官方文档自称 auto model selection，同一型号无从确认。按 R10 机制照记、不写 unknown，confidence 取 medium；摘要请求复用 chat.adapter、同样走 auto 省略型号，与乙的整项记法一致。",
+      "evidence": "lua/codecompanion/adapters/http/copilot/init.lua#L185-L195; lua/codecompanion/adapters/http/copilot/init.lua#L398-L419; lua/codecompanion/adapters/http/copilot/get_models.lua#L50-L82; doc/configuration/adapters-http.md#L459-L461; doc/guides/choosing-an-adapter.md#L26; lua/codecompanion/interactions/chat/context_management/compaction.lua#L263-L279; lua/codecompanion/interactions/chat/context_management/compaction.lua#L392-L400; lua/codecompanion/interactions/background/init.lua#L45-L70"
     },
     "F30": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "project_rules",
@@ -73,24 +85,44 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "environment_premises.other 确认研究机器装有 Tree-sitter yaml 解析器、技能路径按可用处理。skills 目录默认扫描（config L1370-L1376），add_skill 注入名称与描述并附 read_file 供模型按需读全文（skills/init.lua L164-L191），符合 skill_directory 判定\"框架从约定目录发现技能包，按名称或描述在需要时装载进上下文\"。甲以解析器可选为由排除，与配置记录钉住的环境前提不符。",
-      "evidence": "lua/codecompanion/skills/init.lua#L55-L70; lua/codecompanion/skills/init.lua#L160-L191; lua/codecompanion/config.lua#L1368-L1380"
+      "rationale": "官方文档写明工具组带自己的 system_prompt 即成为 agent，按名 @{...} 选用，用户在配置里加一个组就能新增；这是可按名选用、带专门提示和工具的可复用角色定义，符合 role_template 判定，应与其余四项并列记入。",
+      "evidence": "lua/codecompanion/config.lua#L130-L191; doc/configuration/tools.md#L34-L70; doc/configuration/system-prompt.md#L104-L145"
     },
-    "F35": {
-      "choice": "opus",
+    "F36": {
+      "choice": "gpt",
       "status": "known",
-      "value": "in_memory",
+      "value": [
+        "message_notification"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "F35 scope_rule 明确写\"用户在任务运行中提交的后续消息那一层也参与 value 的比较\"，构成对 R3 的字段级覆盖。默认 buffer 布局下普通提交遇 current_request 直接返回，但 gm 键（默认绑定）将后续消息存入 chat._btw（进程内存），agent_loop after_response 检测到 _btw 后自动提交下一轮（L16-18）。_btw 不序列化、崩溃即丢，符合 in_memory。interactive_queue 同为 in_memory。",
-      "evidence": "lua/codecompanion/interactions/chat/init.lua#L1178-L1202; lua/codecompanion/config.lua#L830-L835; lua/codecompanion/interactions/chat/prompt/buffer.lua#L91-L97; doc/usage/chat-buffer/index.md#L33"
+      "rationale": "herdr 与 Rex 集成默认启用，向终端状态协议上报 done（回合完成）和 blocked，属 message_notification 所收的“终端状态序列、表示需要人注意”。能否触发取决于未钉住的终端环境，按 R2 照样计入，confidence 不高于 medium，value_note 写依赖条件；两方一致认为默认无工具，审批通知另属可选，故不记 blocking_approval，也不是 known_absent。",
+      "evidence": "lua/codecompanion/config.lua#L1215-L1223; lua/codecompanion/integrations/herdr.lua#L1-L45; lua/codecompanion/integrations/rex.lua#L114-L167"
+    }
+  },
+  "facets": {
+    "F31": {
+      "observe_only": {
+        "choice": "gpt",
+        "value": [
+          "save",
+          "context_compaction"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "end 阶段不能只算观察：工作流订阅里的 condition 和 repeat_until 在每轮回复结束时由框架调用，其返回值决定下一提示是否加入或自动发出，属于结束点上能影响后续流程的处理器。on_completed、ChatDone 只是通知，但同一阶段有一个能干预的事件就不写进 observe_only，故只剩 save 与 context_compaction。",
+        "evidence": "lua/codecompanion/interactions/chat/init.lua#L592-L597; lua/codecompanion/interactions/chat/subscribers.lua#L85-L117; lua/codecompanion/interactions/chat/sessions/init.lua#L140-L165"
+      }
     }
   }
 }

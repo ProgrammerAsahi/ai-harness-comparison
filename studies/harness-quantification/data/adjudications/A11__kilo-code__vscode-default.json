@@ -1,49 +1,131 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A11__kilo-code__vscode-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-3",
-    "gpt": "batch-3"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "Qwen4-Max (qwen-4-max-tp)",
+    "r3": "Claude Opus 5.5 (claude-opus-5-5)"
   },
   "fields": {
-    "F05": {
-      "choice": "opus",
+    "F06": {
+      "choice": "gpt",
       "status": "known",
-      "value": "subprocess_protocol",
+      "value": [
+        "main_process",
+        "subprocess",
+        "frontend_host"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "现行 F05 scope_rule 明确：子进程协议与本地服务 API 按执行核心相对应用的生灭关系分，不按传输方式分，核心由应用拉起、不比应用活得久的，即使走本机端口也记 subprocess_protocol。快照核对：扩展 spawn 随包 bin/kilo 作子进程跑 kilo serve --port 0（server-manager.ts L129 起，KILO_PARENT_PID 看守父进程），扩展 dispose 时 SIGTERM/SIGKILL 结束它，核心随应用退出而结束；甲按 HTTP+SSE 传输取 local_service_api，与现行判定标准不符，乙的 subprocess_protocol 站得住。",
-      "evidence": "packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L58-L171（getServer/spawn，KILO_PARENT_PID）, #L279-L296（dispose）; packages/opencode/src/kilocode/parent-watchdog.ts#L11-L20"
+      "rationale": "F06 判定只收默认安装后已有工具在其中执行的位置；agent_manager 在 VS Code 客户端默认注册，其概览由核心交给扩展宿主进程计算后回传，符合 frontend_host（核心交给前端进程执行、结果交回）。甲漏了这一项。",
+      "evidence": "packages/opencode/src/kilocode/tool/registry.ts#L369; packages/opencode/src/kilocode/tool/agent-manager.ts#L299-L300; packages/kilo-vscode/src/agent-manager/orchestration-bridge.ts#L351-L374; packages/kilo-vscode/src/extension.ts#L378"
+    },
+    "F11": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "model_selected_delegation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "per_request_routing 要按请求特征（长度、任务类型、图片）挑型号；kilo-auto/free 只是服务端在当时可用的免费模型间分流，配置记录和乙自己的 coder_note 都只确认分流，没有请求特征依据，故不记。task 工具默认公开 model/provider/variant，按 R3 第一档记 model_selected_delegation；标题小模型槽位记在 auxiliary_models。",
+      "evidence": "packages/kilo-docs/pages/gateway/models-and-providers.md#L89-L91; packages/kilo-docs/pages/code-with-ai/agents/auto-model.md#L34; packages/opencode/src/kilocode/tool/task.ts#L38-L53"
+    },
+    "F22": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "tool_call",
+        "specific_operation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "apply_patch 多文件修改对每个目标逐个走外部目录审批、各次批准只放行当次路径，符合 specific_operation（一次多文件修改里逐个文件确认）。默认型号的 family 由服务端定、环境没钉住，按 R2 照记，confidence 不高于 medium。",
+      "evidence": "packages/opencode/src/tool/apply_patch.ts#L77-L80; packages/opencode/src/tool/external-directory.ts#L36-L52; packages/opencode/src/kilocode/tool/registry.ts#L74-L83"
+    },
+    "F27": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "共享看板上可写的是 board_post/board_read 的留言与回复，这条通道按 messages 记；shared_state 要有双方都能读写、框架维护的结构化运行状态，甲的证据只说看板是结构化的，没说明有这类状态，且 R8 一个机制只归先命中的一项。此项我没能核对 board.ts，把握偏低。",
+      "evidence": "packages/opencode/src/kilocode/board/store.ts#L20-L31; packages/opencode/src/kilocode/board/store.ts#L59; packages/opencode/src/kilocode/tool/board.ts#L21-L31; packages/opencode/src/kilocode/tool/board.ts#L88-L99"
     },
     "F36": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "blocking_approval",
-        "resumable_todo"
+        "message_notification",
+        "resumable_todo",
+        "structured_handoff"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "两位读者对事实无分歧，差在码本读法：goal_report 的 status/reason 算不算另一个机制。源码里 runner 的 settle 把框架自己生成的 blocked/paused 理由和模型报告的 complete/blocked 理由写进同一个会话元数据 kilo.goal {text,status,active,reason}，goal dock 展示的就是这个目标状态对象；这是同一条存储与执行路径，按总则 R8 只归词表先后第一项命中的 resumable_todo，不另记 structured_handoff。reason 是模型自报的普通文本（runner 加前缀“not independently verified”），仅 status 两值加一段文字，也不足以构成独立的固定字段交接单。",
-      "evidence": "packages/opencode/src/kilocode/session/goal/tool.ts#L6-L9, #L54-L83; packages/opencode/src/kilocode/session/goal/runner.ts#L354-L365, #L479-L504; packages/opencode/src/kilocode/session/goal/state.ts#L41-L63; packages/kilo-vscode/webview-ui/src/components/chat/goal/useGoalDock.tsx#L115-L124; packages/kilo-docs/pages/code-with-ai/agents/goals.md 小节 Goal statuses / Completion reports"
+      "rationale": "goal_report 要求完成或受阻状态加规定长度的原因，由框架校验，并在 Goal 控件里分字段展示给人，符合 structured_handoff；Agent Manager 批量启动全败时走 VS Code 窗口级错误通知，是失败分支，R2 照记 message_notification。甲两项都没记。message_notification 一项较勉强。",
+      "evidence": "packages/kilo-vscode/src/agent-manager/tool-start.ts#L352; packages/kilo-vscode/src/agent-manager/AgentManagerProvider.ts#L1115; packages/kilo-vscode/src/agent-manager/vscode-host.ts#L481-L483; packages/opencode/src/kilocode/session/goal/tool.ts#L6-L9; packages/kilo-vscode/webview-ui/src/components/chat/goal/useGoalDock.tsx#L117-L123"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "lead",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "跨配置统一口径（P8）：回合间定时或事件唤醒属外层触发续跑，按 F01 scope_rule 不另记 event_scheduling，改为 []，与 B12（/schedule）和 C01（/loop）对齐。",
+        "evidence": "按 F01.secondary_modes 跨配置统一口径（与 B12/C01 对齐）"
+      }
+    },
+    "F21": {
+      "default_outside_write": {
+        "choice": "gemini",
+        "value": "review",
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gemini"
+        },
+        "rationale": "两位读者的分歧在于：工作区外的白名单目录能不能当成“最宽一条路径”。码本取最宽的规则只用于比较能做同一类动作的几条并列工具路径（写文件工具和终端命令）；白名单目录是代码里写死、用户改不了的名单，不能替换掉要判定的对象，也就是“工作区外的任意一个文件”。这两条工具路径遇到工作区外路径都要先过 external_directory 检查，其中 `*` 为 ask，所以最宽也只到 review。白名单里只有 Kilo 自己的临时目录（os.tmpdir()/kilo）、技能目录、配置目录和引用目录，这些例外应写进 value_note，不能据此记 allow。读者二引用的是配置记录，没有回到快照核对。",
+        "evidence": "packages/opencode/src/agent/agent.ts#L122-L142; packages/opencode/src/tool/external-directory.ts#L24-L55; packages/opencode/src/tool/write.ts#L44-L73; packages/opencode/src/tool/shell.ts#L287-L316; packages/core/src/global.ts#L28"
+      }
     }
   }
 }

@@ -1,55 +1,89 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A02__codex__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
+    "F03": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "跨配置统一口径（P1）：按 F03 scope_rule（字段条文优先于总则 R2），只有默认安装就启用的插件或钩子拦住结束才计 verification_condition；用户自加的 Stop 钩子不计入默认终止条件（改记可选），与 A01、A14、B01、B03、B05、B07、B08、B10、B12、B15、B16 全库统一。",
+      "evidence": "data/schema/fields.json F03 scope_rule（默认安装就启用的插件或钩子）"
+    },
     "F04": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "call_retry",
         "model_self_repair",
-        "escalate_to_human"
+        "escalate_to_human",
+        "framework_input_repair"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "framework_input_repair 的判定标准明确排除对每次调用都做的规范化（修剪参数值首尾空白、把空字符串当作未提供）。甲引证的 mcp_resource.rs normalize 函数（去首尾空白、空串归 None）和 goal 工具的 objective.trim() 均属此类规范化，不做也不会失败，不构成使调用免于校验失败的修正。快照中未见其他输入格式转换或工具名映射。",
-      "evidence": "codex-rs/core/src/tools/handlers/mcp_resource.rs#L392-L411; codex-rs/core/src/tools/router.rs#L271-L340; codex-rs/protocol/src/tool_name.rs#L39-L44; codex-rs/core/src/tools/runtimes/apply_patch.rs#L120-L145"
+      "rationale": "framework_input_repair 只收让本次调用免于解析失败的修正。甲指出的 apply_patch 宽松解析只在严格边界校验失败后，才剥掉 heredoc 外层再执行，符合这一条；乙只泛称没看到通用路径，没有针对这条补丁解析路径。其余三项双方一致。",
+      "evidence": "codex-rs/apply-patch/src/parser.rs#L53, #L145-L151, #L225-L253"
+    },
+    "F14": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "按总则 R2，机制只覆盖默认路径上某一个工具的也计入。可信本地 TUI 经嵌入接口声明的工作树工具，结果超限时不先截短，整条换成一句说明，符合 tool_result_replacement 里“进入上下文时没有先截短、整条换成占位”。乙的结论没有覆盖 TUI 声明的工具。未能解包核对源码，这一判断依据甲证据卡指向的具体位置。",
+      "evidence": "codex-rs/tui/src/managed_worktree_tools.rs#L95-L117"
     },
     "F17": {
       "choice": "gpt",
       "status": "known",
       "value": [
+        "messages",
         "event_log"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "两位读者对事实无分歧（rollout 含 Compacted、TurnContext 等控制条目记 event_log），分歧在 history.jsonl 算不算一份运行记录。实现里它是 TUI 输入框跨会话的提示回溯历史（append_message_history_entry 只写用户提交的提示文字，供 Up/Ctrl+R 召回），不含模型和工具结果，记录的不是运行过程而只是输入框的一类子对象，按 F17 question_rule 与 scope_rule“只记某一个子对象的日志不计”不另记 messages；文档称其为 session transcripts，与实现不符，按 R10 以实现为准，写 value_note。",
-      "evidence": "codex-rs/message-history/src/lib.rs#L1-L15, #L62-L66; codex-rs/tui/src/app/thread_routing.rs#L624-L633; codex-rs/tui/src/bottom_pane/chat_composer_history.rs#L1-L17; codex-rs/rollout/src/policy.rs#L21-L50; docs-llms-full.txt L12777-L12786（History persistence）"
+      "rationale": "F17 规定“分开存放的几份记录各自判”。官方文档说默认把会话记录存进 ~/.codex/history.jsonl（history.persistence 默认 save-all），这份记录只有用户消息、没有控制条目，按 messages 计；线程 rollout 另有 Compacted 条目，按 event_log 计。乙漏了这份独立记录。",
+      "evidence": "codex-rs/config/src/types.rs#L222-L242; codex-rs/tui/src/app/thread_routing.rs#L624-L638"
     },
     "F24": {
-      "choice": "gpt",
+      "choice": "neither",
       "status": "known",
       "value": [
         "intent",
@@ -58,13 +92,117 @@
         "identity"
       ],
       "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "neither",
+        "r3": "neither"
+      },
+      "rationale": "两位读者都不计 approval，分歧只在 identity。approval：auto_approved 只在补丁 Begin（ItemStarted）上为 Some，完成条目写 None，而 ItemStarted、PatchApplyBegin 和各审批请求事件都不落盘，记录里只剩 Declined 状态，分不出人工批准和自动放行，按 approval 判定不计（乙错）。identity：SessionMeta 把 ChatGPT 登录的 creator_user_id、creator_account_id 写进同一份线程 rollout 和状态库，属登录账户编号、能区分账户；按 identity 判定“按账户机制判……记录带登录账户编号的……也算”，且 scope_rule 把审计记录定为能按会话或调用编号对上的记录，线程内动作可唯一对到该账户，应计（甲错）。该编号只记创建者、恢复时不更新，应写进 value_note。",
+      "evidence": "codex-rs/core/src/tools/events.rs#L241-L264; codex-rs/core/src/tools/events.rs#L326-L350; codex-rs/core/src/tools/events.rs#L599-L619; codex-rs/rollout/src/policy.rs#L197-L215; codex-rs/rollout/src/policy.rs#L253-L285; codex-rs/protocol/src/protocol.rs#L3417-L3424; codex-rs/core/src/session/session.rs#L1096-L1107; codex-rs/state/migrations/0056_threads_creator_identity.sql#L1-L2"
+    },
+    "F26": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user",
+        "main_agent",
+        "workflow"
+      ],
+      "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "approval 判定要求能从记录里分出人工批准和自动放行。auto_approved 字段仅出现在 ItemStarted 事件（events.rs L258 写入 Some 值），而 policy.rs L215 将 ItemStarted 列为瞬时不落盘事件。持久化的 ItemCompleted 中 FileChangeItem 的 auto_approved 为 None（events.rs L614）。命令条目仅有 Declined 状态。审批请求事件（ExecApprovalRequest 等）也是瞬时事件。持久记录无法区分人工批准与自动放行，不满足 approval 判定。",
-      "evidence": "codex-rs/core/src/tools/events.rs#L243-L264, #L598-L618; codex-rs/rollout/src/policy.rs#L128-L141, #L190-L225; codex-rs/protocol/src/protocol.rs#L4042-L4046"
+      "rationale": "user 一项本身就是用户显式发起的路径，按 F26 scope_rule 不按 R3 第二档排除。/review 由用户命令直接起一个独立审阅子循环并交回结果，记 user。默认型号是 code_mode_only，模型现写的脚本经 Code Mode 循环调用 TUI 的 create_thread 批量派出任务，按 workflow 判定（脚本可以是当场写的）、按 R3 第一档“需用户批准”计入。乙说 /review 在同一会话内执行，与 ReviewTask 起子会话的实现不符。",
+      "evidence": "codex-rs/tui/src/app/thread_routing.rs#L837-L845; codex-rs/tui/src/dynamic_tools.rs#L475-L510"
+    },
+    "F28": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在 /review 是否构成 synchronous_return。读者一称审阅在独立线程异步运行，与快照不符：TUI 以 ReviewDelivery::Inline 发起，app-server 把 Op::Review 提交给父线程本身，返回的 review_thread_id 就是 params.thread_id；父会话以 ReviewTask 占用当前任务，等待一次性子会话的事件直到 TurnComplete，再由 exit_review_mode 把结果写回父线程历史。其间父代理不能推理也不能发起工具调用，符合 synchronous_return 判定。scope_rule 规定用户直接发起、F26 已记入的路径也按默认路径算（F26 未列入待裁决，按读者二所述含 user）。async_wait、cancel_propagation 及子维度双方一致。",
+      "evidence": "codex-rs/tui/src/app_server_session.rs#L1903-L1920; codex-rs/app-server/src/request_processors/turn_processor.rs#L383-L407; codex-rs/tui/src/app/thread_routing.rs#L836-L845; codex-rs/core/src/session/handlers.rs#L745-L748; codex-rs/core/src/session/review.rs#L174-L178; codex-rs/core/src/tasks/review.rs#L54-L97; codex-rs/core/src/tasks/review.rs#L145-L186; codex-rs/core/src/tasks/review.rs#L212-L286"
+    },
+    "F30": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "/presets 的条目以 tui.presets.<digit>.input/label 存进 config.toml，用户在 /presets 里按编号或标签选用，展开为一条提示或斜杠命令，符合 prompt_template“以文件保存、用户按名调用、展开为一条提示”；写入提示正文按 R2 算添加内容。乙以“只按数字槽位、不按名”为由排除，但 label 就是为条目起的名字，理由不成立。",
+      "evidence": "codex-rs/tui/src/slash_command.rs#L136"
+    }
+  },
+  "facets": {
+    "F29": {
+      "in_use_by_default": {
+        "choice": "gpt",
+        "value": [
+          "internal_code",
+          "embedder_declared"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按总则 R2，官方前端经嵌入接口为会话声明的工具按 embedder_declared 记在用；默认 TUI 起的任务工具宿主（create_thread 等）就属于这类，乙漏记。codex_apps 在本 Plus 账户里实际给模型哪些工具，快照核不了。按子维度规则“确认一项写一项”，写进 value_note“子维度未确认：”，不写进子维度，甲的处理对。",
+        "evidence": "codex-rs/features/src/lib.rs#L1464-L1469; codex-rs/tui/src/dynamic_tools_mcp.rs#L141; codex-rs/tui/src/dynamic_tools.rs#L79"
+      }
+    },
+    "F33": {
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [
+          "user_interaction",
+          "api"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "所选入口就是交互式 TUI，用户在终端直接发起任务，不加参数也不改设置，显然直接开放，user_interaction 必须在子维度里；乙只写了 api，漏了这一项。",
+        "evidence": "config record entrypoint; orch-inputs/studies/harness-quantification/data/configs/A02__codex__cli-default.json"
+      }
+    },
+    "F36": {
+      "block_kind": {
+        "choice": "gpt",
+        "value": [
+          "permission",
+          "question"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "默认 on-request 下 MCP elicitation 提示会弹出、不会被自动拒绝；添加一条 MCP 服务配置属于 R2 的添加内容。form 模式的 elicitation 打断回合、等用户填写信息后才继续，按 block_kind 记 question。乙只看了默认关闭的 request_user_input，漏了这条路径。",
+        "evidence": "codex-rs/rmcp-client/src/elicitation_client_service.rs#L1-L45"
+      }
     }
   }
 }

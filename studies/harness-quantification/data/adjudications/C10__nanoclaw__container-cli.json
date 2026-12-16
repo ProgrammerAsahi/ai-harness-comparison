@@ -1,27 +1,27 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C10__nanoclaw__container-cli",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-3",
-    "gpt": "batch-3"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro-long)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F04": {
+    "F06": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "call_retry",
-        "model_self_repair",
-        "framework_input_repair"
+        "main_process",
+        "subprocess",
+        "container"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -29,57 +29,84 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "send_card 在校验前用 normalizeLinkUrl 把非 ASCII URL 按输入模式改正、丢弃不合法按钮后照常发送（有损修正但工具仍执行、不经模型重发），符合 framework_input_repair 判定；乙称此项只能在闭源核心里是漏看了这段开放源码。call_retry、model_self_repair 两人一致。",
-      "evidence": "container/agent-runner/src/mcp-tools/interactive.ts#L92-L128, #L325-L350; container/agent-runner/src/mcp-tools/server.ts#L134-L140"
+      "rationale": "F06 scope_rule：参照点是运行模型循环的进程（容器内 Claude Code）；随仓 SDK 说明把内置工具执行归于该核心，按 R6 可推断文件工具为 main_process（low），Bash 与内置 nanoclaw MCP 另起进程记 subprocess，整体在容器内加记 container。甲把 main_process 只放 unresolved，忽略了这段文档。",
+      "evidence": "docs/SDK_DEEP_DIVE.md#L20-L38"
     },
-    "F05": {
-      "choice": "opus",
-      "status": "known",
-      "value": "local_service_api",
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "界面（pnpm run chat 单次客户端）与模型循环进程（容器内 Claude Code）之间隔着常驻宿主，按 F05 scope 取两端生灭关系：核心的宿主由 launchd/systemd 维持、界面退出后仍存活且前端经 Unix 套接字接入，记 local_service_api；甲单取 runner→Claude Code 一跳正是码本禁止的取层方式。",
-      "evidence": "docs-llms-full.txt「CLI channel」Using it / How it works; scripts/chat.ts#L1-L15"
-    },
-    "F06": {
-      "choice": "opus",
+    "F08": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "subprocess",
+        "logical_id",
+        "process",
         "container"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "模型的文件、命令与 MCP 工具都执行在会话容器内（Bash 与 MCP bun 子进程，加记 container），与两人一致；ncl 只是经邮箱访问宿主管理面的 CLI 客户端（产品文档自述它管理安装），宿主 dispatch 属命令后端而非模型工具执行位置，按“只查询/委托常驻后端按工具代码自己位置记”的口径不加记 local_service。",
-      "evidence": "container/agent-runner/src/cli/ncl.ts#L1-L76; container/agent-runner/src/index.ts#L97-L108; src/cli/guard.ts#L49-L118"
-    },
-    "F10": {
-      "choice": "neither",
-      "status": "known",
-      "value": [
-        "native_structured",
-        "protocol_translation"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "neither",
-        "r2": "opus",
-        "r3": "neither"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "两位读者都同意甲的 script_dispatch 不成立，分歧只在乙的 text_parsing。ncl 是模型经原生 Bash 工具运行的产品命令行程序，发出的是 cli_request 宿主命令，不在模型工具表里，也不和任何 MCP 工具共用执行器（add_mcp_server 走的是另一个 system action），所以不满足“脚本里调用其他工具、接到真实工具”。<message to> 块是本回合回复内容的收件人标记：分派函数按收件人投递正文，不经工具处理器，也不把工具结果交回模型；任务回合里只认显式工具。这是内容投递格式，不是从文本里识别出的工具调用，所以不记 text_parsing。两位编码者一致认定的原生结构化调用和 MCP 协议转换保留。",
-      "evidence": "container/agent-runner/src/poll-loop.ts#L1173-L1267; container/agent-runner/src/destinations.ts#L131-L139; container/agent-runner/src/cli/ncl.ts#L40-L76; container/agent-runner/src/mcp-tools/self-mod.ts#L190-L211; container/agent-runner/src/mcp-tools/cli.instructions.md#L1-L46"
+      "rationale": "分歧只在 filesystem：读者二把容器可写层和会话邮箱目录当作独立文件系统视图，读者一认为工作面按组共享。filesystem 判定句要求别的会话看不到它的改动，而同组会话读写共用 /workspace/agent 与 .claude-shared，文档也写明状态都在挂载的宿主目录里；容器 --rm 的私有层属于已记的 container，不另记。",
+      "evidence": "src/container-runner.ts#L1203-L1223；src/drivers/docker-driver.ts#L786-L790；docs-llms-full.txt#L3089（Container lifecycle）"
+    },
+    "F11": {
+      "choice": "gpt",
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "single_fixed 只在其他取值都不成立时才记；Task/TeamCreate 默认放行而内嵌 Claude Code 2.1.321 子代理的型号解析与派生参数不在材料内，甲自己也把 model_selected_delegation 列为疑似，二者自相矛盾。按 R6 文档未涉及写 unknown（closed_source）。",
+      "evidence": "docs/SDK_DEEP_DIVE.md#L141-L154"
+    },
+    "F12": {
+      "choice": "gpt",
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "NanoClaw 自身未设预算上限，但主执行链在内嵌 Claude Code 内，其单次输出上限与截断续写在快照和文档中都看不到；R6 只在文档正面说明没有时才写 known_absent，unknown_rule 说设置参考不完整写 unknown。",
+      "evidence": "container/agent-runner/src/providers/claude.ts#L263-L312；docs/SDK_DEEP_DIVE.md#L80-L110"
+    },
+    "F13": {
+      "choice": "gemini",
+      "status": "known",
+      "value": "sequential_messages",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "F13 unknown_rule 允许依据“对话历史逐轮累积、只在接近窗口时压缩”的文档推断 sequential_messages（low）；NanoClaw 文档说恢复的提供方会话已含先前内容、压缩时丢弃旧对话细节，代码设 165000 自动压缩窗口，甲已按推断、low 记，站得住。",
+      "evidence": "container/agent-runner/src/providers/claude.ts#L270-L284；docs-llms-full.txt《Agent memory · How memory reaches a conversation》"
+    },
+    "F15": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "keyword"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在 Grep 是否只有工具名（R6）。快照里除默认允许列表外，宿主代码按 input.pattern 把 Grep 渲染为 Searching for，并与 Glob 的 Finding 区分，随仓技能也写明用 Grep 按关键词搜内容，已说到 keyword 判定句的关键条件。有可确认成员，按 R7 不应整项写 unknown；这是按间接材料的推断，站点文档确无 Grep 说明。",
+      "evidence": "container/agent-runner/src/providers/claude-config.ts#L54-L71；setup/lib/claude-assist.ts#L478-L492；.claude/skills/learn/SKILL.md#L36"
     },
     "F17": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "messages"
@@ -87,25 +114,76 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "send_file 的 outbox 附件在投递完成即被 clearOutbox 逐个删除，按 F17 scope 明文“向外投递的附件投递完成就删的，不计入”，不记 external_reference；会话邮箱按消息行持久化记 messages，与两人一致。",
-      "evidence": "src/delivery.ts#L704-L737; src/session-manager.ts#L560-L587"
+      "rationale": "邮箱库与 JSONL 均为消息记录，记 messages；乙的 external_reference 依据是续接编号指向 SDK transcript，那是会话元数据式的指针，transcript 本身另作一份记录判，不是把内容外置的引用（F17 scope_rule：会话元数据写 value_note）。甲对 compact_boundary 的 event_log 疑似有具体迹象，可接受。",
+      "evidence": "src/mailbox/sqlite/schema.ts#L1-L84；container/agent-runner/src/providers/claude-history.ts#L163-L187"
+    },
+    "F19": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "文档说容器被杀“只丢一次在途的提供方调用”、恢复的会话已含先前上下文，已完成工具调用的结果随 transcript 回到上下文、不需重做，满足 tool_results；乙只把它放疑似偏保守。",
+      "evidence": "container/agent-runner/src/providers/claude.ts#L270-L284；docs-llms-full.txt《Container lifecycle》（kill loses nothing but an in-flight provider call）"
     },
     "F20": {
       "choice": "gpt",
-      "status": "unknown",
-      "value": null,
-      "unknown_reason": "closed_source",
-      "settled_by": "third_reader",
+      "status": "known",
+      "value": [
+        "idempotency_key"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "分歧在于宿主按持久 delivered 表过滤出站行算不算 idempotency_key。drainSession 每一轮都读 delivered 集合，只投还没投过的行，这是队列正常排空时请求与已有结果的配对，F20 写明这种配对本身不算。失败重试（L458）重发的是没有 delivered 记录的那一行，这张表在重试时并不拦截什么；超时停放的行和防重入守卫只记在内存里。因此这条路径不够条件，无论“消息提交”排除句怎样读都不计。NanoClaw 一侧没有接 fork、检查点或回退入口，也没有补偿步骤（grep 不到 checkpoint、forkSession、rewind；/clear 只重置 continuation）。嵌入的 Claude Code 内核恢复时对已记录调用怎样处理，快照里没有代码也没有文档，按 R6 记 unknown（closed_source）。",
-      "evidence": "src/delivery.ts#L313-L375; src/delivery.ts#L450-L460; container/agent-runner/src/poll-loop.ts /clear 处理"
+      "rationale": "宿主投递 messages_out（含 send_message 与交宿主处理的 system 动作）在重试/重新扫邮箱路径上，按持久的 delivered 表用出站 ID 跳过已执行行，符合 idempotency_key（只覆盖一类动作按 R2 计入）；甲把它当消息投递去重排除，但这里去重的是代理动作的执行，不是用户输入提交。",
+      "evidence": "src/delivery.ts#L314-L377；src/mailbox/sqlite/session-db.ts#L236-L267"
+    },
+    "F24": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "intent",
+        "actual_operation",
+        "result"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F24 scope_rule：只覆盖部分动作的按覆盖到的计入。文档列出 messages_out 的 in_reply_to 指向触发它的 messages_in、请求有 request_id，投递状态持久，代理出站动作的意图、操作与结果可按编号对上；甲以 Claude JSONL 不可见整体写 unknown，忽略了已可确认的部分。",
+      "evidence": "container/agent-runner/src/mcp-tools/core.ts#L82-L103；container/agent-runner/src/cli/ncl.ts#L41-L79；src/cli/delivery-action.ts#L15-L55"
+    },
+    "F27": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "除独立上下文与共享工作区外，定时任务代理向聊天发出的消息由 task-delivery 镜像成目标会话 messages_in 的 trigger=0 行，作为后续模型调用的上下文，是框架提供的跨代理收件箱通道，符合 messages。",
+      "evidence": "src/modules/cross-session-context/fan.ts#L229-L244；src/modules/cross-session-context/fan.ts#L379-L419"
     },
     "F28": {
       "choice": "gpt",
@@ -119,40 +197,131 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "SDK_DEEP_DIVE 明确写流式输入下后台子代理继续运行、完成后 task_notification 通知主代理继续处理子代理结果，且当前 runner 确实用 AsyncIterable 流并翻译 task_notification，按 R6 以“推断：”记 async_wait（known/low）成立；乙称分不清子代理还是后台命令与该文档表述不符，记 unknown(not_found) 不成立。",
-      "evidence": "docs/SDK_DEEP_DIVE.md#L374-L413; container/agent-runner/src/providers/claude.ts#L262-L276, #L422-L424"
+      "rationale": "随仓 SDK 说明写明流式查询下父代理先交付回复、后台子代理完成后再处理其结果，runner 也接收 task_notification；按 R6 可据此推断 async_wait（后台参数为模型自选，R3 第一档），取消细节未涉及留在子维度 null。甲整体写 unknown 过于保守。",
+      "evidence": "container/agent-runner/src/providers/claude.ts#L422-L424；docs/SDK_DEEP_DIVE.md#L394-L415"
+    },
+    "F29": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在 registerTools 算不算 plugin_api。Slack 技能是把模块拷进源码树，再向核心桶文件 mcp-tools/index.ts 追加 import 并重新构建，属于改核心源码（R2），不是免改核心的进程内插件接口。站点文档说工具只有两条路（装工具技能接 MCP 服务、自带 MCP 服务），文档列出的 extendTool 只扩充已有工具，registerTools 只见于源码注释和随仓技能。",
+      "evidence": "container/agent-runner/src/mcp-tools/index.ts#L1-L13；container/agent-runner/src/mcp-tools/server.ts#L1-L40；.claude/skills/slack-agent-flow/SKILL.md#L122-L135,L188-L198；docs-llms-full.txt#L3885-L3892,L6953"
     },
     "F30": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "project_rules",
-        "skill_directory",
-        "role_template"
+        "skill_directory"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "模板是可按名选用（ncl groups create --template <ref>）或派给子代理（create_agent 带 ref）的可复用角色预设，用户不写代码、不另装包即可在本地 templates/ 新增，命中 role_template 的“主要由可执行插件组合构成的预设，带可单独复用的角色提示时才记”；盖章后 persona 落入 instructions.prepend.md 每会话装载归 project_rules（默认常驻指令亦独立支撑该项），两条装载路径并存，甲把模板角色并入 project_rules 少记一项。",
-      "evidence": "docs-llms-full.txt「Templates」What a template carries / Templates create new agents only; ncl 参考 groups create 行; src/cli/guard.ts#L49-L51"
+      "rationale": "workflow_definition 要求以文件保存、按名调用并由框架推进多个步骤；带脚本的定时任务存在任务表、按时触发，脚本只决定是否唤醒并给一次代理运行附数据，只有一个代理步骤，不是框架推进的多步定义（与 F01 判断一致）。",
+      "evidence": "container/agent-runner/src/scheduling/task-script.ts#L193-L242；docs-llms-full.txt《ncl CLI · tasks --script》"
+    },
+    "F31": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "input",
+        "end",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在 context_compaction。F31 要求挂处理器的入口本身对所选发行版有官方文档；站点文档只把 PreCompact 当内置行为提了一句，没有把 Claude 设置文件的钩子配置写成用户入口，该入口只见于源码。读者一引的 R2“默认配置里已经写好的钩子才算”管的是 in_use_by_default，不管取值收不收；文档公开的入口只有渠道模块钩子和 onExchangeComplete，对应 input、session_start、end。",
+      "evidence": "docs-llms-full.txt#L3026,L6943-L6953,L430-L435；src/migrate-claude-memory-settings.ts#L7-L34"
     },
     "F32": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "service_api"
       ],
       "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在 pnpm run chat 算不算 cli_subprocess。该项要求宿主把本核心当子进程启动；chat.ts 只是连接 data/cli.sock 的一次性客户端，守护进程不在就以退出码 2 失败，核心在常驻服务和容器里跑。码本对包装层一律按背后的边界记（library 条），一种协议只记一项，故只记有线协议文档的 service_api。",
+      "evidence": "scripts/chat.ts#L1-L15,L39-L58,L73-L103；docs-llms-full.txt#L1655-L1669（CLI channel · Using it / How it works）"
+    },
+    "F36": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "pnpm run chat 是 cli.sock 的单次客户端（脚本自述经套接字发送、以服务运行为前置），不把核心当子进程启动，按客户端背后边界归 service_api，不记 cli_subprocess；cli.sock 的行 JSON 协议有文档、任意持套接字程序可发任务，service_api 成立。ncl 线协议无文档不另记。",
-      "evidence": "docs-llms-full.txt「CLI channel」Using it / How it works; scripts/chat.ts#L1-L15"
+      "rationale": "ask_user_question 要靠卡片或渠道回传作答，CLI 渠道只抽文本、无回传路径，甲自己也承认只会超时，所选入口里没有可达的人来决定，不记 blocking_approval；带脚本的定时序列连续失败 8 次后持久暂停、在运行日志里要求人修好后 ncl tasks resume，符合 resumable_todo（模型可用 ncl tasks 自建，R3 第一档）。",
+      "evidence": "src/modules/scheduling/recurrence.ts#L68-L91；src/channels/cli.ts#L309-L316；src/modules/interactive/project.md#L5-L10"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "ncl tasks --script 的脚本只是唤醒前的门控：输出 wakeAgent 决定是否起一次代理运行，之后只有一个代理节点；按 F01 scope_rule“只有触发和单个代理节点的流程按代理节点内部循环记”，且定时运行是调度器另起的任务（F33），不算显式工作流。",
+        "evidence": "container/agent-runner/src/scheduling/task-script.ts#L193-L242；docs-llms-full.txt《ncl CLI · tasks --script》"
+      }
+    },
+    "F21": {
+      "default_outside_write": {
+        "choice": "gpt",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "bypassPermissions 下容器内工作区外的可写路径（会话目录 /workspace、~/.claude 状态卷、/tmp）都能直接写，宿主未挂载目录不可达只是部分路径被拒；规则要求取最宽的一条，记 allow。",
+        "evidence": "src/container-runner.ts#L1203-L1237；container/agent-runner/src/providers/claude.ts#L296-L310"
+      }
+    },
+    "F23": {
+      "prompt_only": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "核对清单含“默认会被调用的内置子代理或角色”；Task 默认可用，而内嵌 Claude Code 的内置角色及其工具约束在材料里查不到，按规则“材料不足以确定有哪些内置角色”写 null。甲承认这项不可见却记 absent。",
+        "evidence": "container/agent-runner/src/providers/claude-config.ts#L54-L71；docs/SDK_DEEP_DIVE.md#L276-L288"
+      }
     }
   }
 }

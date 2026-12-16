@@ -1,42 +1,26 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C06__open-webui__docker-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "recode-1",
-    "gpt": "recode-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F11": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "single_fixed"
-      ],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
-      },
-      "rationale": "两位读者事实一致（update_automation 带 model_id，存入任务定义，execute_automation 到点用它跑完整聊天循环），差在读法：自动化运行算不算主循环自动派生的子任务。按 R4 与 F11 question_rule，value 只看一个任务过程中的主循环和它自动派生的子代理；自动化由调度器到点直接起、新建独立聊天（新 chat_id），结果不回到发起它的循环，正是 F26 event_scheduling 所说“定时器直接创建、中间不经主代理决定”的另一项任务，不是本任务的子代理或子任务；create_automation 本身固定用当前型号。主循环用所选型号，辅助调用经 get_task_model_id 退回同一型号，故记 single_fixed，模型可给自动化改型号写进 value_note。",
-      "evidence": "backend/open_webui/tools/builtin.py#L4259-L4360, #L4363-L4465; backend/open_webui/utils/automations.py#L69-L112, #L334-L400; backend/open_webui/utils/tools.py#L910-L918"
-    },
-    "F20": {
+    "F12": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "session_branch",
-        "idempotency_key"
+        "output_limit",
+        "call_count"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -44,8 +28,57 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "默认 ask_user 暂停路径（不需开 Tool Permissions）经 pause_for_tool_approval 把整批调用按 call_id 连同已存结果写进消息，续跑时 resume_tool_calls 用 pending_tool_calls 按调用编号与已存 function_call_output 配对、跳过已有结果的调用——正是 idempotency_key 判定句里'重入路径上的配对查重（含恢复时现建的表）'。甲称配对只在可选审批路径用到与代码不符，故幂等标识成立。",
-      "evidence": "backend/open_webui/utils/middleware.py#L5933-L5950, #L3448-L3475, #L3316-L3344; backend/open_webui/utils/tool_approval.py#L23-L31; backend/open_webui/main.py#L1961-L1976"
+      "rationale": "output_limit 判定句写明“截断后由框架给出、用户点选的‘继续’按钮也算专门的续写处理（R3 第一档）”，且服务端/提供方施加上限时有专门续写仍照记；文档把 Continue Response 定义为续写被截断回复的功能，权限默认 True。output_limit 计入后按 hard_stop 规则默认写进 hard_stop，乙的子维度与之一致；call_count 双方一致。",
+      "evidence": "src/lib/components/chat/Messages/ResponseMessage.svelte#L1439-L1451; src/lib/components/chat/Chat.svelte#L4938-L4961"
+    },
+    "F14": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "truncation",
+        "segment_selection"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "segment_selection 判定为“按相关性从较大的材料中自动挑出片段放进主对话请求”，只排除模型或用户自己指定行号、范围的读取；默认注册的 query_knowledge_files/query_chat_files 由框架按向量相关性选块回填，Native 默认不预载附件全文，符合该判定（与 F15 并记不违反 R8 的跨字段清单）。truncation 双方一致。属边界判断。",
+      "evidence": "backend/open_webui/tools/builtin.py#L3501-L3544"
+    },
+    "F26": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user",
+        "event_scheduling"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "user 收“和命令等效的按钮”，前提是 F25 把这次运行算作代理；Automations 的 Run Now 由用户直接触发一次独立运行，结果留在该自动化自己的运行记录（执行历史）中，符合 F25“留在这项任务自己的运行记录里”的交回口径，故 user 与 event_scheduling 并记。乙的比较模式理由不必要，Run Now 已足以支撑。",
+      "evidence": "backend/open_webui/routers/automations.py#L343-L362"
+    },
+    "F27": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "independent_context",
+        "shared_state"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在比较模式的多模型分支算不算 F26 记入的代理路径、步骤清单是否真被各分支互读。快照显示框架按 message_ids 为每个模型各开一个带独立 task_id 的任务，但共用同一 chat_id；create_tasks/update_task 按 chat_id 读写同一份 Chat.tasks，update_task 先读整表再把整表交回调用模型，合 shared_state“都能读写、能看到彼此改动”，不落入“彼此不读取”的排除；读者二“未核实”的说法被代码否定。自动化每次另建聊天，仍记 independent_context。保留意见：比较分支属 F26 的 user 路径是沿用乙的 F26 口径，F25/F26 条文不在本次材料内，无法独立核对。",
+      "evidence": "backend/open_webui/main.py#L1258-L1268; backend/open_webui/main.py#L1845-L1905; backend/open_webui/tools/builtin.py#L4146-L4243; backend/open_webui/models/chats.py#L3072-L3092; backend/open_webui/utils/tools.py#L907-L908; backend/open_webui/utils/automations.py#L392-L435"
     },
     "F28": {
       "choice": "gpt",
@@ -59,11 +92,11 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "F28 口径明写'用户直接发起、F26 已记入的路径按默认路径算'；Run now 用 asyncio.create_task 起后台运行后立即返回，完成时框架发 automation:result 通知、失败也入运行记录，调用方可经 get_automation_runs 查询结果，符合 async_wait'调用方先继续做别的，之后由框架通知完成或由调用方查询结果'。调度直接起的独立运行确实无调用方，不参与；无取消传播与共享看板。",
-      "evidence": "backend/open_webui/routers/automations.py#L343-L365; backend/open_webui/utils/automations.py#L505-L534"
+      "rationale": "F28 看 F26 记入的全部路径，用户直接发起的路径也按默认路径算；Run Now 立即返回、运行在后台进行，用户之后从运行历史查看结果（并有完成通知），符合 async_wait“调用方先继续做别的，之后由框架通知或由调用方查询结果”。定时路径无调用方不参与；无取消传播，两个取消子维度 null 双方一致。",
+      "evidence": "backend/open_webui/routers/automations.py#L343-L362; backend/open_webui/models/automations.py#L354-L376"
     },
     "F29": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "internal_code",
@@ -74,33 +107,14 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "请求体带 tools 键时服务端跳过自身工具解析、把调用方的工具定义原样交给模型，模型发出的调用以未执行的 tool_calls 交回调用方、结果由调用方经下一轮请求交回模型——即'嵌入方经嵌入接口（F32 任一种）为会话声明工具，框架把调用交回嵌入方执行再把结果交给模型'，按判定句'一律记本项'记 embedder_declared；该边界有官方文档（Server-Side Tool Calling 的三种请求形态表与'Do not send your own tools array'注）。",
-      "evidence": "backend/open_webui/utils/middleware.py#L2653-L2661, #L2788-L2810, #L3232-L3246; backend/open_webui/main.py#L1284-L1298; docs-llms-full.txt「User Tool Servers vs. Global Tool Servers」"
-    },
-    "F31": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "input",
-        "model_call",
-        "end",
-        "session_start",
-        "context_compaction"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "chat.updated 仅在 update_chat_by_id、update_chat_params 两个用户改聊天的 REST 接口后发布，属'save 判定句'里'消息更新这类顺带落盘的通知'，按所属阶段判、无对应任务阶段不记；任务过程中框架自己写会话记录（models/chats.py 的 upsert/update）不发任何事件，save 无'以写入为本义'的事件点。其余五个阶段两人一致且有 Filter inlet/request/stream/outlet 与 chat.created/finished/compacted 事件支持。",
-      "evidence": "backend/open_webui/events.py#L213-L215; backend/open_webui/routers/chats.py#L1510-L1531; docs-llms-full.txt「The Event Catalog」"
+      "rationale": "F29 按 R5 收发行版有文档的全部边界，含改设置才开放的。User Tool Servers 由浏览器为会话声明工具规格并在浏览器端执行、结果交回框架，属“官方自带前端经嵌入接口为会话声明的工具”，记 embedder_declared；它需开启 Direct Integrations，乙未把它放进 via_default_entry，处理正确。",
+      "evidence": "backend/open_webui/main.py#L1284-L1298; backend/open_webui/utils/middleware.py#L3229-L3256; 文档小节 User Tool Servers vs. Global Tool Servers"
     },
     "F32": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "service_api"
@@ -108,11 +122,99 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "唯一跑完整代理循环的 Path A 是自定义 REST 流程（建聊天→带 chat_id/id/stream 发起→轮询→读聊天记录），HTTP 响应体为空或仅受理回执，不是'按通用大模型接口格式收发'；返回 OpenAI 形状的模式（Path B、无 chat_id 的原样交回）又不跑完整代理循环，public_protocol 的模型兼容句两条件凑不齐，按'自家定义的 HTTP 协议记 service_api'记 service_api。",
-      "evidence": "docs-llms-full.txt「The one rule that decides your whole integration」「Anthropic Messages API」"
+      "rationale": "public_protocol 只收“模型接口兼容、每个请求在背后跑完整代理循环”的接口；文档写明兼容格式的 Path B 只跑一轮且无内置工具，完整循环要带自有字段 chat_id+id+stream、结果写入聊天记录、HTTP body 为空，即自家定义的 HTTP 协议，应记 service_api。via_default_entry 为空双方一致（API Key 默认关）。",
+      "evidence": "文档小节 Server-Side Tool Calling over the API / The one rule that decides your whole integration / Path A: full agentic loop"
+    },
+    "F36": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "跨配置统一口径（P4 收紧）：AutomationRun 仅记录状态、错误、chat_id 与时间戳，属运行元数据（归 F17），不具备交接单语义，去掉 structured_handoff，与 C01、C03、C05、C09 统一。",
+      "evidence": "按 F36 structured_handoff 跨配置收紧口径统一"
+    }
+  },
+  "facets": {
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "核对清单含“媒体理解”，某项固定用和主型号不同的型号记 per_role；:main 镜像默认 STT 引擎为空即本地 Whisper（base），聊天中上传的音频附件默认经它转录，这是与所选 Ollama 型号不同的固定型号。甲把媒体项判为“无”漏了这一项。",
+        "evidence": "backend/open_webui/routers/files.py#L154-L173; backend/open_webui/routers/audio/__init__.py#L1174-L1188; Dockerfile#L101-L103"
+      }
+    },
+    "F21": {
+      "default_command": {
+        "choice": "gpt",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "管理员账户默认注册 create_tool，保存时在服务端进程执行模型写出的 Python 模块，工具审批默认 full、无批准关口；这条路径能运行命令。按 F21“几条并列路径取最宽一条”，应记 allow，不是 unavailable。",
+        "evidence": "backend/open_webui/utils/plugin.py#L208-L248; backend/open_webui/tools/builtin.py#L3909-L3920; 文档小节 Tools & Functions (Plugins): 安全警告"
+      },
+      "default_network": {
+        "choice": "gpt",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "同上：create_tool 执行的模块可直接联网，配置记录写明容器自身对外网无限制，网页抓取过滤只管受管抓取入口，记 allow。",
+        "evidence": "backend/open_webui/utils/plugin.py#L208-L248; backend/open_webui/utils/plugin.py#L432-L453"
+      },
+      "default_outside_write": {
+        "choice": "gpt",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "同上：create_tool 执行的任意 Python 能写容器内可写文件，没有工作区和路径检查，默认无审批，记 allow。",
+        "evidence": "backend/open_webui/utils/plugin.py#L208-L248; backend/open_webui/tools/builtin.py#L3909-L3920"
+      }
+    },
+    "F31": {
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [
+          "input",
+          "model_call",
+          "save",
+          "end",
+          "session_start"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "chat.compacted 只在压缩发生时触发；文档写明 /compact 只在启用 Context Compaction 时提供，关闭时会以 compaction is disabled 跳过，默认设置下没有触发来源（R2），所以 context_compaction 不算所选入口直接开放。",
+        "evidence": "backend/open_webui/utils/context_compaction.py#L175-L180; src/lib/components/chat/Chat.svelte#L3813-L3817"
+      }
     }
   }
 }

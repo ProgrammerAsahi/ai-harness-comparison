@@ -1,35 +1,55 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C02__openclaw__gateway-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-2",
-    "gpt": "batch-2"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
-    "F11": {
+    "F03": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "model_selected_delegation"
+        "model_end_signal",
+        "verification_condition",
+        "budget",
+        "user_interrupt"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "分歧在事实：cyberFailover 默认 auto，但只在 agentMeta.providerRefusal 为 provider openai、category cyber 时触发；cyber 类拒绝诊断只由 ChatGPT 认证的 openai-chatgpt-responses 传输写入，钉住环境只有 OPENAI_API_KEY，openai 提供方走 api.openai.com 的 openai-responses 传输，该传输只给 misalignment 类拒绝打标，全仓库没有别的路径产生 cyber 类别。按 R2 末句（钉住的前提下没有触发来源）写“其他环境：”，不计 failover；未配 fallbacks，主链只剩 model_selected_delegation。",
-      "evidence": "src/agents/embedded-agent-runner/embedded-cyber-failover.ts#L18-L31,L58-L70; src/agents/embedded-agent-runner/run-entry.ts#L430-L460; packages/ai/src/providers/openai-responses-shared.ts#L308-L320; packages/ai/src/providers/openai-chatgpt-responses.ts#L660-L672,L733-L758; extensions/openai/openclaw.plugin.json#L61-L64; docs/concepts/model-failover.md#L120-L127「Automatic cyber-policy escalation」"
+      "rationale": "verification_condition 不能靠计划复查成立：它只拦一次、之后由模型决定，属于判定句排除的“只提醒一次”。但默认开放的 Swarm 可以在派生时由模型传结果结构（总则 R3 第一档）；结果缺结构或不合结构时框架会让子代理重试，重试仍不合格才放行。这正是码本 verification_condition 第二个例子的情形，所以取值四项都成立。未核快照，依据是甲所引 swarm.md 的小卡。",
+      "evidence": "src/agents/embedded-agent-runner/run/attempt-stream-prepare.ts#L296-L327"
+    },
+    "F10": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "native_structured",
+        "text_parsing",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "text_parsing 的判定句把“作为回退的文本包装”算在内。甲指出的提升路径在默认嵌入式流上，会把独立的文本调用标记转成可执行的工具调用；乙只看到影子调用文本被隐藏，没有处理这条提升分支。另外三项双方一致。未核快照。",
+      "evidence": "src/agents/embedded-agent-runner/run/attempt-tool-call-text-promotion.ts#L50-L83"
     },
     "F14": {
       "choice": "gpt",
@@ -45,41 +65,62 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "F14 判定标准写明同一流程里先截短、不够再把整条工具结果换成占位的两步分别计 truncation 和 tool_result_replacement。溢出恢复先逐条截短，第二遍 clearToolResultText 把整条工具结果文本换成省略标记或 spill 引用（tool-result-truncation.ts 两遍循环 clear=false/true），属工具结果替换，乙记入正确。",
-      "evidence": "src/agents/embedded-agent-runner/tool-result-truncation.ts#L310-L314,L1023-L1076,L1094-L1130,L1211-L1216,L665-L695; src/agents/embedded-agent-runner/run/attempt-prompt-build.ts#L495-L510"
+      "rationale": "码本明写：同一流程先截短，仍超限再把整条工具结果换成占位或文件引用，第二步另记 tool_result_replacement。甲所引总量超限替换（buildAggregateToolResultReplacements）就是这种两步流程。乙只核了可选的 cache-ttl 修剪，没有涉及这条默认路径。未核快照。",
+      "evidence": "src/agents/embedded-agent-runner/tool-result-truncation.ts#L1016-L1058; src/agents/embedded-agent-runner/run/overflow-context-recovery.ts#L402-L425"
+    },
+    "F16": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "auto_summary",
+        "structured_records",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "两位读者差在 cron main/systemEvent 提醒算 structured_records 还是被排除为调度。按 fields-0.11 F16 判定句，触发式提醒计的是触发时把记下的内容带进当时会话上下文的条目，排除的是按时间启动一次代理运行的定时作业；快照把两种 payload 分开：systemEvent 只入队主会话、本身不调模型，main 作业强制 systemEvent 并把正文入队后申请 cron 来源心跳，事件文本以 System: 行进入会话提示，正是提醒条款描述的路径，读者二把唤醒机制混同于启动代理运行的调度作业。创建门槛也满足：automations 工具默认注册，systemEvent 的 add 不要求 creator authority（仅 agentTurn/script 要求），无需身份或渠道配置，无路由时仅纯轮询跳过、cron 唤醒仍执行；standing intents 需已认证渠道属实，但只是另一条可选路径，不排除默认提醒路径。",
+      "evidence": "docs/automation/cron-jobs/payloads.md#L18-L22; docs/automation/cron-jobs/managing-jobs.md#L19-L27; src/cron/service/timer-execution.ts#L247-L293; src/agents/tools/cron-tool-creator-cap.ts#L247-L268; src/agents/tools/cron-tool.ts#L548-L572; src/auto-reply/reply/session-system-events.ts#L88-L143; src/infra/heartbeat-runner-execution.ts#L442-L453"
     },
     "F20": {
-      "choice": "neither",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "session_branch",
         "idempotency_key"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
-        "r2": "neither",
-        "r3": "neither"
+        "r2": "gpt"
       },
-      "rationale": "session_branch 无争议。idempotency_key 两位读者都认、编码者甲漏判：Code Mode 默认生效、Swarm 默认 enabled，agents.run 用按调用内容算出的 replay id 在持久注册表里按键和请求哈希查重，命中即返回原回执；agentSpawn 被列为可重放，主会话重启恢复会重跑带可重放检查点的回合，即一条会重发已记录调用的重入路径，只覆盖 Code Mode 脚本里的派生。workspace_snapshot 是读法分歧：技能工坊的版本归档与 Undo 只管 <state-dir>/agents/<id>/agent/workshop-skills 下框架自有的学到技能文件，不在钉住的工作区 ~/.openclaw/workspace；代理改工作区文件时没有快照与恢复入口，按字段问题（把工作区退回）不计，写 value_note。",
-      "evidence": "src/agents/code-mode-swarm.runtime.ts#L146-L183; src/agents/code-mode-bridge.ts#L127-L148; src/agents/code-mode-state.ts#L488-L512; src/agents/main-session-recovery/main-session-restart-recovery-resume-policy.ts#L203-L219; src/agents/main-session-recovery/main-session-recovery-checkpoint.ts#L17-L48; src/agents/subagents/swarm/swarm-config.ts#L5-L12; docs/tools/skill-workshop.md「Undo」#L53-L92「Where files live」#L214-L227"
+      "rationale": "idempotency_key 的判定句收这种情形：运行时推进的脚本重入时，按持久记录跳过已有结果的宿主调用；只覆盖一类调用的按 R2 计入。甲指出 Swarm 启动回放会在 SQLite 里存回放键和请求指纹，重放时直接返回原 collector、不再发起，符合这一条。乙只否定了 chat.send 去重（它本来也不计），没有核 Swarm 路径。未核快照。",
+      "evidence": "src/agents/code-mode-swarm.runtime.ts#L146-L189; src/agents/subagents/registry/subagent-registry-public-api.ts#L256-L284"
     },
-    "F23": {
-      "choice": "opus",
+    "F26": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "application_check",
-        "runtime_sandbox"
+        "user",
+        "main_agent",
+        "workflow",
+        "event_scheduling",
+        "framework_internal"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "runtime_sandbox 判定标准明写“官方文档或源码注释写明它不是安全边界的，仍按代码行为判”。默认 Node 执行器把脚本放进 node:vm 客体（createContext(Object.create(null))），客体无 fs/net/process/require，只能经登记的宿主桥与外界交互，文档所称非安全边界引在 value_note、confidence 不高于 medium；只覆盖 Code Mode 单元照总则 R2 计入。乙以“明示不是安全边界”排除与判定标准相悖，甲站得住。",
-      "evidence": "docs/tools/code-mode/executors.md#L11-L45; src/agents/code-mode-node.worker.ts#L4,L258; extensions/openai/openclaw.plugin.json#L100-L123; docs/tools/code-mode.md#L21-L22"
+      "rationale": "接受建议任务时，Control UI 上操作者的接受按钮直接触发网关 sessions.create，并记下 parentSessionKey；任务在后台运行，侧栏可以看进展。按 F25 的口径，这是框架跟踪、结果留在汇总界面的代理，而且是用户经等效按钮直接发起的创建，所以 user 成立。乙只核了 /subagents 和 /acp，漏掉了这条路径。未核快照。",
+      "evidence": "src/gateway/server-methods/task-suggestions.ts#L235-L256; docs/web/control-ui/chat.md (Suggested tasks)"
     },
     "F28": {
       "choice": "gpt",
@@ -87,6 +128,7 @@
       "value": [
         "synchronous_return",
         "async_wait",
+        "shared_board",
         "cancel_propagation"
       ],
       "unknown_reason": null,
@@ -95,41 +137,75 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "synchronous_return 判定看父代理在委派到拿结果之间能否再推理或调工具：Code Mode required cell（awaitResults: true）保持工具调用未完成、VM 停驻等收集结果就绪再续跑，期间不返回 waiting 句柄也不做模型轮询，属同步返回；该参数模型可自选，按总则 R3 第一档算默认。默认 sessions_spawn 非阻塞另记 async_wait，乙两者并记正确。",
-      "evidence": "docs/tools/code-mode/tool-surface.md「Required results」#L154-L178"
+      "rationale": "F28 要看 F26 记入的全部创建路径。Swarm 的 awaitResults 会让工具调用一直挂着、直到子结果完成，父代理在这段时间不能推理，记 synchronous_return。collector 由框架维护、结构固定，替各子代理写入结构化结果，父方用默认接口按编号汇总，符合 shared_board 的判别要点。async_wait 和 cancel_propagation 双方一致。shared_board 最依赖解释。未核快照。",
+      "evidence": "docs/tools/code-mode/tool-surface.md (Required results); src/agents/subagents/swarm/swarm-collector.ts#L73-L99; docs/tools/swarm.md (Collector wait results)"
     },
-    "F30": {
-      "choice": "opus",
+    "F36": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "project_rules",
-        "skill_directory",
-        "role_template"
+        "blocking_approval",
+        "message_notification",
+        "resumable_todo",
+        "structured_handoff"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "role_template 判定句“可建多个、按名选给某个会话或话题后自动载入的，算这一项”：agents add / Control UI New agent 可新增带 AGENTS.md/SOUL.md 角色说明的代理并按名选用，agents team create 预设协调者等角色合同，用户不写代码、不另装包即可新增或修改。prompt_template 要求技能目录之外另有独立命令文件装载路径；快照里 $name/斜杠只是技能按名调用（归 skill_directory），无独立命令模板目录，乙记 prompt_template 不成立，甲站得住。",
-      "evidence": "docs/concepts/multi-agent.md「What is one agent」「Agent helper」「Team preset」; docs/plugins/bundles.md#L80-L95,L291; docs/install/migrating-claude.md#L56-L58"
-    },
-    "F36": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "blocking_approval",
-        "resumable_todo"
-      ],
-      "unknown_reason": null,
-      "settled_by": "lead",
-      "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "suggest_task 卡是模型提出、操作者接受后才启动的任务提议，按 F36 scope_rule 启动前的批准不记本字段；它也不是工作完成情况的交接单，不记 structured_handoff。",
-      "evidence": ""
+      "rationale": "suggest_task 卡有固定字段（标题、任务提示、摘要），由工具 schema 校验，出现在面向操作者的 Control UI 里，人能按字段读取并决定是否接受，符合 structured_handoff。“不跨重启”只影响 resumable_todo，不影响这一项。其余三项双方一致。未核快照。",
+      "evidence": "src/agents/tools/task-suggestion-tools.ts#L73-L100; docs/web/control-ui/chat.md (Suggested tasks)"
+    }
+  },
+  "facets": {
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role",
+          "per_request_routing",
+          "failover"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "子维度规则：某项辅助调用“先用一个型号、失败再换另一个”记 failover。甲所引标题生成路径先用 utility 型号 gpt-5.6-luna，失败后最多再用主型号试一次，所以 failover 成立。乙也判了标题生成，但没有核失败回退。未核快照。",
+        "evidence": "src/auto-reply/reply/conversation-label-generator.ts#L226-L265"
+      }
+    },
+    "F31": {
+      "in_use_by_default": {
+        "choice": "neither",
+        "value": [
+          "input",
+          "model_call",
+          "end"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "neither",
+          "r2": "neither"
+        },
+        "rationale": "甲多计 session_start(未找到任何默认启用插件注册 session_start 处理器), 乙少计 model_call(OpenAI 扩展 wrapStreamFn 注册请求流包装器, 默认启用且本配置用 OpenAI 提供方, 编进扩展而非核心可独立停用)。input 有 memory-core before_prompt_build, end 有 browser session_end 和 session-memory。子维度记至少这些, 正确值为三项。",
+        "evidence": "extensions/openai/shared.ts#L53-L66; extensions/memory-core/index.ts#L369-L392; extensions/browser/plugin-registration.ts#L273-L288"
+      }
+    },
+    "F35": {
+      "interactive_queue": {
+        "choice": "gpt",
+        "value": "persistent",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "子维度规则：运行中提交的消息写了盘，且重启或重新打开后框架会自动交给模型处理的，记 persistent。甲所引 restart-recovery.md 和 Control UI 的 Outbox recovery 说明，后续消息存在 SQLite 和浏览器发件箱里，重连时自动重新接纳，用户不用重发。乙所说的服务端内存 Map 和重启中止，只是较弱的一层，挡不住这条恢复路径。双方说法冲突，未核快照。",
+        "evidence": "docs/gateway/restart-recovery.md (What survives a restart); docs/web/control-ui/chat.md (Outbox recovery)"
+      }
     }
   }
 }

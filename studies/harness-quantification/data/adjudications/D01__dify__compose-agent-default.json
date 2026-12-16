@@ -1,51 +1,90 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "D01__dify__compose-agent-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-3",
-    "gpt": "batch-3"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Gemini 4 Neon (gemini-4-neon)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
-    "F07": {
+    "F04": {
       "choice": "gpt",
       "status": "known",
-      "value": "state_service",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "framework_input_repair"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F07（分层口径同 F05），会话消息与 AgentWorkspaceBinding.session_snapshot 持久保存在 PostgreSQL，浏览器前端不持有权威副本，执行核心 agent_backend 也不直接落库，而是由独立后端服务 api 代理读写库并在每次运行前后交接快照，符合 state_service。",
-      "evidence": "api/core/app/apps/agent_app/session_store.py#L60-L80, #L137-L160"
+      "rationale": "两人都记了 model_self_repair 和 framework_input_repair，分歧只在 call_retry。用户在 Agent 定义里接上 HTTP MCP 工具，按 R2 算添加内容；接上后，MCP 客户端遇到认证错误会刷新凭据，并由框架不经模型把同一次调用重发一遍，符合 call_retry 的判定。乙查的是模型网关和插件工具客户端，没有涉及 MCP 的认证重试路径。",
+      "evidence": "api/core/mcp/auth_client.py#L128-L203"
+    },
+    "F06": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "local_service",
+        "container"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "以运行模型循环的 agent_backend 为参照：命令交给常驻的 local_sandbox shellctl 服务执行，记 local_service + container。runner 子进程是由这个服务拉起的，不是执行核心拉起的。按 scope_rule，“经几跳才执行的，记真正执行工具代码的那段代码在哪里运行”，相对核心的位置是独立服务，不另记 subprocess。",
+      "evidence": "docker/envs/core-services/dify-agent.defaults#L62-L64；dify-agent/src/dify_agent/adapters/shell/shellctl.py#L106-L138"
+    },
+    "F10": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "两位读者差在 dify-agent CLI 经 shell_run 脚本调用算不算 script_dispatch。判定句要求“框架把这些内部调用接到真实工具上”：默认提示明写该 CLI 是沙箱里已安装、要直接写进 shell_run 脚本的工具，其 config/files/skills 子命令经 StubClient 到 Agent Stub 再转 Dify API 内部端点，是框架自带并接线的产品工具动作，不是通用 shell 程序；脚本一次调用内跑完、结果交回同一模型循环，按 R8 只在 F10 记 script_dispatch。读者一所引 F15 对“通用命令行搜索程序”的排除是该字段针对检索机制的特则，F10 无此排除，且该 CLI 为专供代理的分派面（runtime 仓库有独立 cmd/dify-agent-cli），不适用该类比。",
+      "evidence": "dify-agent/src/dify_agent/layers/config/layer.py#L30-L64; dify-agent-runtime/internal/agentcli/config.go#L572-L644; dify-agent/src/dify_agent/agent_stub/server/agent_stub_config.py#L190-L210; dify-agent-runtime/cmd/dify-agent-cli/main_test.go#L40-L90"
     },
     "F15": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "user_specified",
+        "keyword",
         "semantic_retrieval"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "源码确认新建空白新 Agent 的 AgentSoulConfig.app_features.file_upload 默认 enabled=True，前端 Build 聊天输入区默认渲染附件上传入口、后端构建文件对象并交 user_prompt 层处理，支持 user_specified；同时经典知识库挂载位默认开放、Weaviate 默认启动、OpenAI 凭据支持嵌入且默认检索方式为 SEMANTIC_SEARCH，按总则 R2 在代理定义中挂上知识库属添加内容，计入 semantic_retrieval。",
-      "evidence": "api/models/agent_config_entities.py#L589-L597; api/core/app/apps/agent_app/runtime_request_builder.py#L213; dify-agent/src/dify_agent/layers/knowledge/layer.py#L160-L196; web/app/components/datasets/create/step-two/hooks/use-indexing-config.ts#L67-L70, #L22"
+      "rationale": "keyword 和 semantic_retrieval 两人一致（添加知识库按 R2 算）。分歧在 user_specified，取决于空白 Agent 的上传默认值。甲指出创建路径只填模型，Agent Soul 的 file_upload 默认 enabled=true，并逐条说明了面板空配置回退不适用的原因。乙和配置记录依据的是面板对未保存项的缺省显示。按 R1，配置记录关于默认开关的陈述不是证据，所以取甲。源码没能解包核对，这一条存疑。",
+      "evidence": "api/models/agent_config_entities.py#L585-L612、L846-L861；api/services/app_service.py#L389-L407"
     },
     "F16": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "auto_summary"
@@ -53,17 +92,18 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按现行码本 F16 的 auto_summary 判定，Build 模式内置提示要求模型维护 notes，并提供专用持久化接口（dify-agent config note push 经 /agent-stub/config/note 整份覆写 agent_soul.config_note，非通用文件编辑），用户 Apply 后新会话通过 config manifest 自动整份带入，文档也明确称其跨构建对话充当记忆，可归入 auto_summary 而非 vocabulary_gap。",
-      "evidence": "api/controllers/console/app/completion.py#L120-L140; web/features/agent-v2/agent-detail/configure/use-agent-configure-build-draft.ts#L383-L395; docs 自托管 Build an Agent › The Build Note"
+      "rationale": "官方文档写明：Build 对话里由代理自己把配置要点写进 build note，note 随 Agent 配置保存，每次新会话开始时读回并与 Prompt 合成指令，文档还称它是跨 Build 会话的 memory。写入有专门的 config note 命令，不靠用户逐次要求，符合 auto_summary。乙以 memory 特性保留未执行为由记空，但没有覆盖这条路径。",
+      "evidence": "dify-agent/src/dify_agent/layers/config/layer.py#L48-L59、L155-L189；api/core/workflow/nodes/agent_v2/runtime_request_builder.py#L996-L1017"
     },
     "F17": {
       "choice": "gpt",
       "status": "known",
       "value": [
         "messages",
+        "event_log",
         "state_snapshot",
         "external_reference"
       ],
@@ -73,69 +113,176 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "除双方共识的 messages（Message/MessageAgentThought 及 history 消息）与 state_snapshot（session_snapshot 及 Build 点 Apply 后的 Home 快照）外，源码确认新建新 Agent 的 file_upload 默认 enabled=True，用户上传附件存为外部 UploadFile、消息库中 MessageFile 仅保存 upload_file_id/url 引用，按 F17 scope_rule 应计入 external_reference。",
-      "evidence": "web/features/agent-v2/agent-detail/configure/components/preview/chat-session.tsx#L153-L165; web/app/components/base/file-uploader/hooks.ts#L470-L481; api/core/app/apps/message_based_app_generator.py#L231-L242; api/models/model.py#L1857-L1882"
+      "rationale": "分开存放的记录各自判：数据库消息记 messages；agent_backend 按运行写入 Redis Stream 的事件流覆盖整个运行（模型流、工具事件、带快照的终态事件），默认开启，保留两小时，在进程退出后仍在，按“默认开启、覆盖整个运行的运行轨迹”记 event_log。state_snapshot 和 external_reference 两人都有。乙漏了 event_log。",
+      "evidence": "dify-agent/src/dify_agent/storage/redis_run_store.py#L1-L9；dify-agent/src/dify_agent/server/settings.py#L44-L60"
     },
-    "F31": {
+    "F20": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "input",
-        "tool_before_after",
-        "end"
+        "workspace_snapshot"
       ],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "gpt",
-        "r2": "neither",
-        "r3": "gpt"
-      },
-      "rationale": "两位读者都认 Service API 的 agent_thought→tool_before_after、message_end→end（仅观察），只差 input。新 Agent 的内容审核前端写死关闭、只剩无对外文档的控制台接口，按 R10 我同意读者二不据审核计 input；但 R5 收同一发行版官方有文档的全部入口，随 Compose 发行的 agent_backend 有自己的 mkdocs 用户手册，写明 POST /runs 后订阅事件流（任意程序凭令牌可用，非浏览器内部接口），其中逐轮的 run_started 在运行开始、交给模型前发出，按 F31 scope_rule 与 session_start 判定句归 input（仅观察）。取值因此是 input、tool_before_after、end，与甲相同。",
-      "evidence": "docs-llms-full.txt :: Agent API › Send Messages and Stream Replies; dify-agent/docs/dify-agent/get-started/index.md#L1-L4; dify-agent/mkdocs.yml#L1-L20; dify-agent/src/dify_agent/protocol/schemas.py#L197-L245; dify-agent/src/dify_agent/server/routes/runs.py#L44-L96; web/features/agent-v2/agent-detail/configure/feature-flags.ts#L1-L3; api/core/app/apps/agent_app/app_generator.py#L360-L397"
-    },
-    "F32": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "service_api",
-        "public_protocol"
-      ],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "gpt"
-      },
-      "rationale": "差在 MCP 服务端算不算驱动本核心。agent 模式本身确实不被 MCP 服务端处理（读者二对），但官方文档写明同一个新 Agent 可放进 Workflow 的 Agent 节点（Compose 默认开 NEXT_PUBLIC_ENABLE_AGENT_V2），agent_v2 节点经 clients.agent_backend 跑同一 dify-agent 循环；Workflow 应用可按文档发布为 MCP Server（WORKFLOW 分支受支持），MCP 工具能接一项任务并让本核心跑完整代理循环，满足 public_protocol 判定句。取值 service_api、public_protocol，与甲相同。",
-      "evidence": "docs-llms-full.txt :: MCP Server › Configure Your Dify App as an MCP Server; docs-llms-full.txt :: new-agent/overview › Inside a Workflow (L37481-L37511); api/core/mcp/server/streamable_http.py#L206-L237; api/core/mcp/server/streamable_http.py#L331-L339; api/core/workflow/nodes/agent_v2/agent_node.py#L1-L30"
-    },
-    "F34": {
-      "choice": "opus",
-      "status": "known",
-      "value": "local_service",
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "现行码本 fields-0.10 对 F34 明确规定：核心运行在容器里、官方编排文件带重启策略并由容器运行时负责重启的，记 local_service。默认启动为 docker compose up -d，agent_backend 配置 restart: always，且浏览器断开不取消运行，应选 local_service。",
-      "evidence": "docker/docker-compose.yaml#L746-L749"
+      "rationale": "官方文档写明恢复 Agent 版本时，会把沙箱里的持久文件一并恢复到那个版本；这些持久文件是代理在 Build 中生成或安装的工作文件，放在框架准备的沙箱 Home 里。Apply 时拍快照，版本历史是内置的恢复入口，符合 workspace_snapshot。乙认为 Home 快照只供新会话初始化，没有考虑版本恢复入口。",
+      "evidence": "api/services/agent/composer_service.py#L1014-L1044；api/services/agent/roster_service.py#L1449-L1498；dify-agent/src/dify_agent/runtime_backend/local.py#L48-L68"
+    },
+    "F23": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "application_check",
+        "os_isolation",
+        "container_policy"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "os_isolation（Landlock 默认开）和 container_policy 两人一致。模型经 dify-agent config 发起写入时，api 的 Agent Stub 在执行前按目标配置版本判定可写范围，只放行本次 Build 草稿，其余返回 403。这是按动作作用范围拒绝，不是单纯的账户归属鉴权，记 application_check。这条路径就在所选的 Build 入口上，配置记录的权限说明也写明了这一点。",
+      "evidence": "api/services/agent_config_service.py#L1016-L1047、L1101-L1117"
+    },
+    "F25": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "present",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F25 的计入项明列“工作流运行时派生的代理”。按 R2，用户发布一个含 New Agent 节点的工作流，并在自己的 Agent 定义里按名接上这个工作流工具，算添加内容，不算改设置。之后主模型调用该工具，流程引擎就会创建带独立上下文和工具的 Agent 运行，并记下 run_id 和状态。乙只看了 agent_backend 的模块注册表。",
+      "evidence": "api/core/workflow/nodes/agent_v2/agent_node.py#L290-L324；api/core/tools/workflow_as_tool/tool.py#L89-L169"
+    },
+    "F26": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "workflow"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F25 取 present，本字段需要编码。直接创建子运行的是流程引擎按保存的节点定义推进，不是由主模型逐次决定创建，按判定记 workflow。乙因 F25 记 absent 而写 not_applicable，不成立。",
+      "evidence": "api/core/workflow/nodes/agent_v2/agent_node.py#L290-L324"
+    },
+    "F27": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "independent_context"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "节点 Agent 用自己的配置、绑定和会话状态运行，看不到父代理的对话，记 independent_context。跨节点只经声明的输入输出传递，没有执行中的消息通道或共享状态。乙写 not_applicable 的前提不成立。",
+      "evidence": "api/core/workflow/nodes/agent_v2/runtime_request_builder.py#L171-L197、L364-L391"
+    },
+    "F28": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "主代理等工作流工具返回后才继续，记 synchronous_return。按甲核对的节点代码，工作流图被中止时，节点会向后端取消它创建的子运行，所以记 cancel_propagation，只有部分取消方式连带。乙写 not_applicable 的前提不成立。这条图中止路径在“工作流作工具”嵌套调用下能否由用户触发，我没能用源码核实。",
+      "evidence": "api/core/tools/workflow_as_tool/tool.py#L89-L169；api/core/workflow/nodes/agent_v2/agent_node.py#L584-L616"
+    },
+    "F30": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "workflow_definition"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "Agent 的 Prompt 是用户写、存在产品库、该 Agent 每个会话都自动装载的常驻说明，按判定记 project_rules。skill_directory 两人一致。工作流工具按 R2 接上后：流程按名选用已发布的 Agent 派给节点，记 role_template；保存的流程由框架按图推进多步，记 workflow_definition，其中 Code 节点由框架执行，进 executable_items。",
+      "evidence": "api/clients/agent_backend/request_builder.py#L265-L300；dify-agent/src/dify_agent/layers/config/layer.py#L91-L139；api/core/tools/workflow_as_tool/tool.py#L89-L169"
     },
     "F35": {
-      "choice": "opus",
-      "status": "known_absent",
-      "value": "none",
+      "choice": "gpt",
+      "status": "known",
+      "value": "in_memory",
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按 F35 判定，Build 聊天界面在回复进行中拒绝新提交而非排队，新 Agent 入口也没有定时任务或待重试队列；dify-agent 的 run_scheduler.py 明文说明没有作业队列，active_tasks 仅登记当前正在运行的异步任务句柄而非待执行工作项队列，应判 known_absent 与 none。",
-      "evidence": "dify-agent/src/dify_agent/runtime/run_scheduler.py#L1-L14; web/app/components/base/chat/chat/chat-input-area/index.tsx#L144-L150; api/core/app/apps/agent_app/app_generator.py#L188-L214"
+      "rationale": "两人都认可 RunScheduler 是进程内调度：已接收的运行由当前进程的异步任务持有，崩溃后丢失、要重新提交。这正是 in_memory 判定里说的“已经交给框架、还没执行完的工作项排在进程内存里”。只有用户输入这一层是 none（interactive_queue 两人都记 none）。按 scope_rule 取最强的一层，记 in_memory。",
+      "evidence": "dify-agent/src/dify_agent/runtime/run_scheduler.py#L1-L13、L152-L167"
+    },
+    "F36": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "两位读者差在限额错误 toast 是否属“切到同一应用其他页面仍会弹出的应用内通知”。核对源码：toast 来自模块级单例 manager，AppToaster 挂在根布局、位于页面 children 之外，Next.js 根布局跨页导航不卸载；限额错误 toast 带 timeout=0 需手动关闭，用户切到控制台其他页面后仍持续显示，正合判定句明收的应用内通知，不是只在当前对话里显示的状态消息。超限分支按 R2 计入，默认 500 次请求/3600 秒上限可达；blocking_approval 双方一致不存在。",
+      "evidence": "web/features/agent-v2/agent-detail/configure/components/preview/chat-conversation.tsx#L214-L237; web/app/layout.tsx#L85-L97; web/app/notifications/index.tsx#L1-L6; web/app/notifications/app-toaster.tsx#L14-L20"
+    }
+  },
+  "facets": {
+    "F21": {
+      "default_outside_write": {
+        "choice": "gpt",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "环境前提钉住的工作区是 workspace 卷（/workspace/<id>）。Landlock 默认放行写 Home 和 cwd，而 Home（/home/dify/<binding_id>）在工作区之外，shell_run 无需审批就能写。按“几条并列路径取能让动作发生的最宽一条”，记 allow；写 /tmp、/opt 等其余路径被拒，写进 value_note。",
+        "evidence": "dify-agent-runtime/internal/landlock/landlock_linux.go#L21-L45；dify-agent/docs/dify-agent/concepts/runtime-resources/index.md"
+      }
+    },
+    "F31": {
+      "observe_only": {
+        "choice": "gemini",
+        "value": [
+          "tool_before_after"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "按 R5，F31 收同一发行版官方有文档的全部入口。input 和 end 阶段有 app.moderation.input / app.moderation.output 扩展点，能返回 direct_output 阻断或 overridden 改写。按子维度规则，同一阶段有一个事件能干预就不写进 observe_only，所以只留 tool_before_after。新 Agent 界面关闭审核入口，只影响 via_default_entry，不影响这里。",
+        "evidence": "api/core/app/apps/agent_app/app_generator.py#L360-L405；api/core/app/task_pipeline/based_generate_task_pipeline.py#L110-L145"
+      }
     }
   }
 }

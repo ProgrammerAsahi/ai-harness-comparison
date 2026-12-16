@@ -1,18 +1,18 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B09__amp__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "recode-1",
-    "gpt": "recode-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Qwen4-Max (qwen-4-max-tp)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
     "F04": {
@@ -28,66 +28,125 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "ThreadState 注释明写 'A failed inference turn with an automatic retry pending is reported as running'，即框架不经模型自动重发失败的推理回合，满足 call_retry 判定。甲漏记此项。model_self_repair 双方一致，不另议。",
-      "evidence": "docs-pages.txt#L19754-L19756（plugin-api ThreadState）；#L10723-L10733（customize/plugins tool.result）；#L20897-L20900（plugin-api 工具 execute 抛错）"
+      "rationale": "call_retry 判定为框架不经模型自动重发出错的模型调用；Plugin API 的 ThreadState 写明“失败的推理回合在等待自动重试时报为 running”，只有 Amp 不会自行重试的错误才报 error，按 R6 足以推断有框架自动重试。model_self_repair 双方一致。甲漏了 call_retry。",
+      "evidence": "docs-pages.txt#L19754-L19757"
     },
     "F05": {
-      "choice": "opus",
-      "status": "unknown",
-      "value": null,
-      "unknown_reason": "closed_source",
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
-      },
-      "rationale": "差在事实认定：SDK 页说默认 agent runs in the local Amp CLI process，但同一版本文档又说默认 local 是把当前客户端当 executor、serverOnly 可在 thread actor 上完全不挂 executor 地运行、本机 execute 计时含 thread connection 与 server work、当前线程区分 legacy TUI 与 Neo thread-actor；orb 页对同一 executor 说法明写 agent loop 在 Amp 服务器。即使不借 orb 页，后几处也不属其他形态，与 SDK 那句相冲突，模型循环究竟在本机进程还是服务端 thread actor 无实现可查，按 R6 类别字段记 unknown（closed_source）；乙的 in_process 只靠被这些说法动摇的一句，站不住。",
-      "evidence": "docs-pages.txt#L16203-L16208（sdk Remote Executors）；#L18892-L18896（plugin-api RunAgentOptions executor）；#L20959（plugin-api serverOnly）；#L12899-L12904（customize/mcp thread actor）；#L13926-L13929（cli/execute-mode Timings）；#L19598-L19600（plugin-api ThreadMessageID）；#L7544-L7549（orbs/self-hosted What Leaves Your Network）"
-    },
-    "F07": {
-      "choice": "opus",
-      "status": "known",
-      "value": "state_service",
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "Threads 页明写每个线程有 ampcode.com/threads/T-… URL，同一线程在网页、CLI、各 App 打开，'Where the agent runs is separate from where you look at it'；Cross-Client Access 默认启用，网页可向运行中的 CLI 线程发消息；Orbs 页写 'Amp stores this with the thread'。线程状态存在 Amp 服务端、独立于任何 particular 前端与执行位置，多端读写，满足 state_service 判定。文档没有关闭同步只存本机的选项，不按云端镜像处理。",
-      "evidence": "docs-pages.txt#L1006-L1015（threads 开头）；#L1129-L1147（threads Continue a Thread Anywhere）；#L15511-L15515（cli/remote-control）；#L21525-L21529（enterprise/minimal-data-retention）；#L12899-L12903（customize/mcp thread actor）"
-    },
-    "F17": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "event_log"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "MCP 页明写 'The thread records each answer below the code_exec call: the tool, whether it was approved or declined, the user ID of the person who answered, and the time. The agent does not see this record.' 审批决定作为独立记录挂在 code_exec 调用下、代理不可见，满足控制条目条件（1）独立分片挂在消息下和（2）审批类。有一类控制条目即够 event_log。压缩摘要在插件视图里作为 user message 呈现，存储格式不明，单凭它不够；但审批记录独立成立。添加远程 MCP 服务器属 R2 添加内容，机制算开放。",
-      "evidence": "docs-pages.txt#L12932-L12940（customize/mcp Controlling Remote Tools）；#L19715-L19724（plugin-api ThreadMessagesOptions.full）"
-    },
-    "F18": {
       "choice": "gpt",
-      "status": "unknown",
-      "value": null,
-      "unknown_reason": "closed_source",
+      "status": "known",
+      "value": "in_process",
+      "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "amp threads continue 可重新附着线程，streaming-json 页提到 'a turn that Amp resumes when you continue a thread'，但文档未交代中断时未完成的工具调用是不经模型接续（checkpoint_resume）还是由模型重新决定（rebuild_and_rerun）。'resumes' 一词两种读法都说得通，关键条件文档未涉及。按 F18 unknown_rule '只知道支持恢复、看不出恢复时读回的是对话还是执行状态时写 unknown'，记 unknown（closed_source）。甲按保守选 rebuild_and_rerun 不符合 unknown_rule 的要求。",
-      "evidence": "docs-pages.txt#L1129-L1136（threads Continue a Thread Anywhere）；#L14463-L14469（cli/streaming-json 后台子代理与排队段）"
+      "rationale": "R6 允许用明说驱动本程序的官方 SDK 文档作依据。SDK Remote Executors 写明“By default the agent runs in the local Amp CLI process”，默认 amp 又是在本机线程里开 TUI，所以可推断为 in_process（low）。execute-mode 计时里的 server work、serverOnly 注释里的 thread actor 只说明有服务端参与，没有点明模型循环在云端，够不上让 unknown 成立的反证。",
+      "evidence": "docs-pages.txt#L16203-L16205"
+    },
+    "F10": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在 tool_use 是否只是 CLI 对外兼容输出。除 Streaming JSON 外，Plugin API 写明 MCP 工具“不作为单个工具发给模型”、排除 tool_search/code_exec 后才直接发送，线程 assistant 消息带 tool_use 块（id/name/input）且 stopReason 为 tool_use。这已说到工具定义发给模型、模型以结构化调用条目发出调用，超出 F10 unknown_rule 所说的线索，按 R6 可记 native_structured；其余两项双方一致。",
+      "evidence": "docs-pages.txt#L18803-L18806；docs-pages.txt#L19620-L19628；docs-pages.txt#L19679-L19683；docs-pages.txt#L14202-L14203；docs-pages.txt#L14509-L14513"
+    },
+    "F16": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_maintained_files",
+        "retrieval_store"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在模型主动发起的线程搜索算不算 retrieval_store。码本排除的是“索引整份载入、主模型用文件工具自己挑”的情形；这里是对持久化旧线程按关键词、仓库、作者、日期检索，再由 Read Thread 子代理按当前任务提取相关信息，不整份载入，符合“辅助模型按当前任务挑出、只载入挑中的”。默认代理能力按 R3 第一档计入，AGENTS.md 一项双方一致。",
+      "evidence": "docs-pages.txt#L648-L668；docs-pages.txt#L479"
+    },
+    "F17": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "messages",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
+      },
+      "rationale": "读者二把 scope_rule 的“收只在超限等条件下才发生的默认行为”读成限定条件，原文是也收这类行为，并不排除非溢出的引用。artifact 工具每个可选模式都有，正文按修订另存、可由人或其他线程编辑，会话记录里留的是链接（含别的线程写的 artifact），符合 external_reference。这一项是边界判断：文档没有明说代理写入的正文不同时留在工具调用里。审批记录“挂在 code_exec 调用下、代理看不到”是指向审批条目的具体迹象，但未说明条目类型，放 unresolved 合适。",
+      "evidence": "docs-pages.txt#L1262-L1286；docs-pages.txt#L12932-L12934"
+    },
+    "F19": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "conversation",
+        "tool_results"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在后台 Task 能否支持 subagent_links 第（2）条。文档写明后台子代理在启动它的 Amp 进程退出后仍继续运行，即依赖所选入口之外的常驻进程，码本明文规定这种情形按 R1 写“其他环境：”、不计。该段出自 --stream-json-input 页，也没说已结束未交付的结果会在恢复后送回。第（1）条只描述会话内续派，未涉及重启后，取值为 conversation、tool_results。",
+      "evidence": "docs-pages.txt#L14457-L14465；docs-pages.txt#L488-L497"
+    },
+    "F22": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "tool_call"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在默认路径上有没有逐次审批。Tools 页的“默认不请求批准”说的是常规内置工具。但不加任何内容时，模型应请求改模型设置或 MCP 工具策略，Amp 会先弹只有本人能确认的对话框，这是对一次改设置调用的审批（R3）。另按 R2，添加一条远程 MCP 服务属添加内容，服务端声明 requiresUserInteraction 的工具被强制 Ask First，code_exec 内层调用逐次等线程所有者批准，无需改设置。两条都落在 tool_call，known_absent 不成立。",
+      "evidence": "docs-pages.txt#L319-L321；docs-pages.txt#L12924-L12946"
+    },
+    "F23": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "application_check"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
+      },
+      "rationale": "与 F22 同源。读者二引的“规则引擎默认无规则算关闭”不适用：强制 Ask First 来自服务端声明，不是用户规则，且不能设为 Allow；Amp 每次调用时检查策略并暂停，子代理不能调用这类工具。改模型或策略设置前的确认框也是 Harness 代码在动作前暂停。两者都是 application_check；prompt_only 双方同为 null。",
+      "evidence": "docs-pages.txt#L12924-L12942；docs-pages.txt#L319-L321"
     },
     "F24": {
-      "choice": "neither",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "intent",
@@ -97,83 +156,68 @@
         "identity"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
-        "r1": "neither",
-        "r2": "neither"
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "intent：线程持久保存提示、回复和每次工具调用，助手消息里同一步的文字、thinking 块和带 id 的 tool_use 块存在同一条消息里，属于“模型同一步写下的理由、持久化的思考”，乙漏记。approval：MCP 页明写批准和拒绝都记在对应 code_exec 调用下，带工具、决定、答复者 user ID 和时间，能对上具体调用；触发来源是添加带 requiresUserInteraction 的远程 MCP 服务器（R2 添加内容），甲放进 unresolved 不对。actual_operation、result、identity 双方一致。",
-      "evidence": "docs-pages.txt#L1006-L1010（threads 开头）；#L19615-L19690（plugin-api ThreadToolUseBlock/ThreadToolResultBlock/ThreadAssistantMessage）；#L12924-L12940（customize/mcp Controlling Remote Tools）"
+      "rationale": "分歧随 F22：逐次审批路径按 R2 算默认开放后，approval 的“默认无逐次决定则不计”不再适用。文档写明线程在 code_exec 调用下记录每次答复的工具、批准或拒绝、答复人用户 ID 和时间，两类决定都落盘并挂在具体调用下，满足 approval；用户 ID 来自登录账户，满足 identity，不必留在 unresolved。",
+      "evidence": "docs-pages.txt#L12932-L12934；docs-pages.txt#L14202-L14203"
     },
-    "F27": {
-      "choice": "opus",
+    "F26": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "independent_context",
-        "messages",
-        "shared_files"
+        "user",
+        "main_agent"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "两位读者只在 shared_files 上分歧，是对闭源门槛句的读法不同。文档点明了目录：Task 子代理的工作包括 searching code in your workspace，同时带文件编辑和终端工具；官方示例 use one subagent per file 让子代理直接改用户的文件；全文没有隔离副本或另建工作区的说法（They work in isolation 后接 so 解释的是上下文与通信隔离）。这已超出“只说能读写文件、没说在哪个目录”，按 shared_files 的闭源写法算说到同一工作区、默认不隔离（边界判断，low）。",
-      "evidence": "docs-pages.txt#L471-L497（models-and-subagents Subagents）；#L934-L942（tools Subagents）；#L621（prompting 示例）"
+      "rationale": "分歧在插件路径算不算默认开放。R2 明写把扩展包放进产品默认开放的扩展目录算添加内容，扩展包能带来的形式计入取值，不以预装为前提。BTW 示例存进 .amp/plugins/ 后，用户从命令面板运行 BTW: Ask，插件直接 createThread 开出带 parentThreadID 的子线程，不经主代理决定，符合 user；Task 归 main_agent 双方一致。",
+      "evidence": "docs-pages.txt#L11673-L11682；docs-pages.txt#L11717；docs-pages.txt#L488-L492"
     },
     "F28": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "synchronous_return",
-        "async_wait"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "streaming-json 页明写 Task 以 mode:async 启动后台子代理时 'An assistant message with stop_reason: end_turn can arrive while they are still running'，即异步模式下父代理可先结束回合。反面推知默认（不带 async）调用时父代理不能先结束回合、须等子代理结果返回，满足 synchronous_return '父代理不能再推理、也不能再发起新的工具调用'。models-and-subagents 页写 'The main agent receives their final summary' 佐证结果作为工具结果返回。async_wait 由 mode:async 参数直接确认（R3 第一档）。乙仅凭'报告最终摘要'否定同步返回，忽略了 async 对照提供的关键条件。",
-      "evidence": "docs-pages.txt#L14455-L14466（cli/streaming-json background subagents）；#L14293-L14300（subagent_finished schema）；#L473-L476、#L489-L491（models-and-subagents Subagents）"
-    },
-    "F31": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "input",
-        "model_call",
-        "tool_before_after",
-        "end",
-        "session_start"
+        "async_wait",
+        "cancel_propagation"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "opus"
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "两位读者差在 F31 scope_rule 类型化事件流一句的读法。--stream-json 是按类型逐条推送的通知流（init、user、assistant、result、subagent_finished），文档说每条 message 作为单独对象发出；assistant 是一次完整模型回复，带 stop_reason 与 usage，每次模型调用结束发一条，标出模型调用阶段的结束，不属 scope_rule 排除的回复文字或推理增量块。按该句记 model_call（仅观察、需 -x --stream-json，不进 via_default_entry）；其余四项双方一致。",
-      "evidence": "docs-pages.txt#L14180-L14181、#L14186-L14200（cli/streaming-json Basic Usage 与示例）；#L14211-L14265（Message Schema assistant）；#L20562-L20583（plugin-api PluginEventMap）"
+      "rationale": "分歧在取消传播是否只看内置 Task。F28 scope 看 F26 记入的全部创建路径，只在部分路径成立的也记、路径写 value_note。插件子代理路径按 R2 已记入，Plugin API 写明在执行中的插件工具里调用 Agent.run 时，中止该工具即取消子代理回合，工具的 signal 在用户按 Stop 时触发，属框架自动连带。内置 Task 的取消行为文档未涉及，两个子维度仍为 null。",
+      "evidence": "docs-pages.txt#L18985-L18992；docs-pages.txt#L20786-L20792；docs-pages.txt#L14457-L14465"
     },
-    "F35": {
-      "choice": "opus",
+    "F30": {
+      "choice": "gemini",
       "status": "known",
-      "value": "persistent",
+      "value": [
+        "project_rules",
+        "skill_directory"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "streaming-json 页明写 'Background subagents keep running when the Amp process that started them exits'，继续线程时 init 列出仍在运行者，完成后框架发 user 消息开启新回合——用户只需重新打开会话（continue 命令），不用再发消息，框架自动接着执行。同页 'a turn that Amp resumes when you continue a thread' 佐证主代理回合也被自动恢复。满足 persistent 判定第二句。乙认为流式输入描述不足以判交互 TUI，但 amp threads continue 和后台子代理是线程级机制，不限于流式模式；配置记录本身也引用该段。",
-      "evidence": "docs-pages.txt#L14463-L14469（cli/streaming-json）；#L1129-L1136（threads Continue a Thread Anywhere）"
+      "rationale": "role_template 要求用户不写代码、不另装包就能新增角色。自定义模式要写插件，声明式代理的 agent.ts 和 instructions.md 只在类型参考里出现，文档没交代 CLI 从哪里发现代理目录，按 R6 只算线索。乙的 prompt_template 和 workflow_definition 依据的是插件 registerCommand 和 /goal 示例，它们是插件代码，不是可复用文本或工作流定义文件的原生装载机制，应记在 F29、F31。",
+      "evidence": "docs-pages.txt#L11377-L11431"
     },
     "F36": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "blocking_approval",
@@ -182,11 +226,66 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "model-selector 页明写 'Before it changes which model runs, Amp shows the current and new values in a dialog that only you can confirm'——模型经默认工具 manage_amp 提出改设置，框架在对话框里等用户确认后才执行，属权限审批（R3 第一档、F36 scope_rule '批准放行的是改设置动作记 blocking_approval, block_kind permission'）。这是内置默认机制，不需添加 MCP 或改设置。乙说'文档未确认默认本机配置已有这些触发来源'忽略了 model-selector 确认对话框。message_notification 双方一致（notifications.enabled 默认 true）。",
-      "evidence": "docs-pages.txt#L319-L321（model-selector Workspace Settings）；#L1509（projects manage_amp 归档确认）；#L12924-L12940、#L12968-L12975（customize/mcp Controlling Remote Tools、Questions From Remote Servers）；#L14681-L14686（cli/settings amp.notifications.enabled）"
+      "rationale": "强制 Ask First 的远程 MCP 工具会让 code_exec 停下等批准（permission）；远程服务的 elicitation 会让 code_exec 停下等用户回答（question）；两者都在添加内容（R2）后开放。另外，模型改设置前会弹确认框，按 R3 批准的是一次改设置的工具动作，记 blocking_approval。message_notification 双方一致。",
+      "evidence": "docs-pages.txt#L319-L321,L14681-L14687"
+    }
+  },
+  "facets": {
+    "F13": {
+      "layers": {
+        "choice": "gpt",
+        "value": [
+          "sequential_messages"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "layers 规则要求包括 value 那一层。按子维度总则，确认一项写一项，“一项都确认不了才写 null”。value 那一层 sequential_messages 已经推断确认，应写 [sequential_messages]，其余层未确认写进 value_note，乙正是这么做的。",
+        "evidence": "docs-pages.txt#L19836"
+      }
+    },
+    "F21": {
+      "default_network": {
+        "choice": "gemini",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "依据同上：命令运行不经批准，唯一的控制手段是自定义插件，文档建议隔离环境说明本机没有内置的网络限制。沙箱只在讲 orb 时提到，与本机客户端对照。推断为 allow（low）。",
+        "evidence": "docs-pages.txt#L921"
+      },
+      "default_outside_write": {
+        "choice": "gemini",
+        "value": "allow",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "工具页两处正面写明默认运行工具和 shell 命令前不请求批准，并说控制工具使用要靠自定义插件、对不可信来源用隔离开发环境，也就是本机 CLI 没有内置的写入范围限制。按最宽路径（shell 命令写工作区外）推断为 allow（low）。",
+        "evidence": "docs-pages.txt#L921,L988-L992"
+      }
+    },
+    "F31": {
+      "in_use_by_default": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gpt"
+        },
+        "rationale": "分歧在配置记录是否“写明默认安装没有预置内容”。记录只说文档未列预装插件，并注明个人或 workspace 已发布插件会被新线程自动加载、账户实际有无未核实；快照里也没有正面说明默认不带任何处理器。按 R6 和子维度总则，闭源文档未涉及这一层、一项都确认不了时写 null，不写 []。",
+        "evidence": "docs-pages.txt#L10501-L10507；docs-pages.txt#L10600；docs-pages.txt#L526-L538"
+      }
     }
   }
 }

@@ -1,42 +1,45 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A18__muse-code__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-5",
-    "gpt": "batch-5"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F04": {
-      "choice": "opus",
+    "F03": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "call_retry",
-        "model_self_repair",
-        "escalate_to_human"
+        "model_end_signal",
+        "verification_condition",
+        "budget",
+        "user_interrupt"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "F04 目标续跑条款明写“框架按自己的规则（例如连续多轮没有进展）判定受阻、暂停任务等用户决定的，记 escalate_to_human；用户要下一条恢复命令才继续的也算”；0.2.1 明写目标因连续多轮无进展而暂停、1.4.15 明写代理可自建目标（R3 第一档），/goal resume 带原历史继续，escalate_to_human 成立，甲的取值站得住。",
-      "evidence": "changelog.txt#L150; changelog.txt#L2522; changelog.txt#L312; changelog.txt#L2410; changelog.txt#L2279; docs-pages.txt#L16097-L16110"
+      "rationale": "verification_condition 要求框架在模型宣称完成后按评审结论拒绝结束。changelog 把默认开启的 verify reminder 称为 blocking verify reminder，它有独立的 checker 模型（1.4.0/1.4.2），会把宣称完成却没跑验证的代理推回去继续工作（1.4.8 的 'pushes the agent past'、1.4.15 的 'sent to verify again'），超出只提醒一次的程度；extending 页又写明 Verification observer 默认开启。乙放进 unresolved 过于保守。",
+      "evidence": "changelog.txt#L1553-L1563; docs-pages.txt#L15879-L15888 (Background observer agents); changelog.txt#L1142, L1699"
     },
-    "F10": {
+    "F04": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "protocol_translation"
+        "call_retry",
+        "model_self_repair",
+        "framework_input_repair"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -44,46 +47,47 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "F10 的 unknown_rule 要求“文档写明走模型接口的函数或工具调用字段才记 native_structured”；changelog 1.4.14 的“tool-call signals disagree on the tool name or call id”只是工具名/调用编号线索，R6 明定这类线索不算归类依据，甲也自认无一句直接说明请求格式，故不能进 value；protocol_translation（MCP 默认开放扩展点加一条服务配置即用）双方一致。",
-      "evidence": "changelog.txt#L722; changelog.txt#L1473; changelog.txt#L1729; docs-pages.txt#L15944-L15962; docs-pages.txt#L3353-L3400"
+      "rationale": "framework_input_repair 判定句包括：把不合法的参数换成默认值后照常执行工具。1.4.15 写明 shell 参数取值不在 bash/zsh/sh 之列时改用默认 shell 运行，命中这一条。甲漏记。",
+      "evidence": "changelog.txt#L238 (shell argument any other value runs the default shell); changelog.txt#L2037 (search output_mode alias)"
     },
-    "F11": {
-      "choice": "opus",
+    "F06": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "single_fixed"
+        "subprocess"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "F11 只问主执行链（主循环与自动派生子代理）；agents 页明写默认子代理随 lead 型号、lead 不自行换型号，经 Workflow 点名换型号受构建与 rollout 门控，按 R10 作本地默认关、只写“服务端可改”，不挡 single_fixed；乙据 Workflow 可用性未知判整字段 unknown 不成立。",
-      "evidence": "docs-pages.txt#L12856-L12870; docs-pages.txt#L12944-L12960; docs-pages.txt#L12590; docs-pages.txt#L16712-L16721; changelog.txt#L1060"
+      "rationale": "F06 scope_rule 规定：闭源文档列出了某类工具、对其怎样执行完全没提的，把 main_process 写进 unresolved。权限页只点了 write_file/edit_file 的名字和工作区限制，没说由程序自身执行；shell 经 bubblewrap 运行，按 subprocess 推断。",
+      "evidence": "docs-pages.txt#L16233-L16234, L16302 (permissions: file tools listed, execution process unspecified)"
     },
     "F12": {
-      "choice": "gpt",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "output_limit",
         "call_count"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "分歧在 output_limit 是否属“服务端下发、客户端只照填”的排除情形。按发布说明，客户端在目录条目缺输出上限时自己改用标准输出上限（1.4.15），并按窗口剩余空间收紧每次请求的输出上限（1.4.17），上限值由客户端计算填写，不是只照填；这属于单次输出上限，不是 scope 排除的“超窗拒发或报错”。缺上限的分支按 R2 计入，型号目录未钉住，confidence 不高于 medium；按 R6 推断，hard_stop 照 facet 规则写入。",
-      "evidence": "changelog.txt#L54, #L415, #L1143, #L443, #L2414；docs-pages.txt#L13459, #L13554（模型目录由 catalog service 下发）"
+      "rationale": "客户端有自己的输出上限机制：模型目录缺上限时取标准输出上限，并按上下文窗口剩余空间裁剪请求的输出上限。按 R2/R10，机制在客户端、只看不到数值或门槛的照记，不写进 unresolved。乙列为疑似的 time 只出自内置 web3d 技能评审轮次的 time guard，不是任务或会话的总时长上限，不构成默认路径的迹象。",
+      "evidence": "changelog.txt#L415 (standard output limit fallback), L54 (trims requested output), L1143, L443, L2414"
     },
-    "F15": {
+    "F14": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "user_specified"
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -91,8 +95,8 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "keyword 的关键条件是“按字面文本或正则匹配材料内容”；快照只写 search 是文件工具、有 output_mode 并返回匹配行（1.4.0、1.1.1），R6 明定工具名与接口返回格式只是线索、不足以归类，故 keyword 不进 value；user_specified（图片粘贴/拖入）双方一致，乙的取值站得住。",
-      "evidence": "changelog.txt#L2037; changelog.txt#L2405; changelog.txt#L1035; docs-pages.txt#L16167-L16169"
+      "rationale": "tool_result_replacement 覆盖“已在上下文里的旧工具结果在后续轮次被清除”。changelog 多处写到默认会话里清除前面回合的旧工具输出，并通过存储的 clear record 在投影时逐条应用，甲漏了这一项。",
+      "evidence": "changelog.txt#L1280 (older tool output cleared from context), L1099 (clear old tool results), L368 (tool-result clear entry)"
     },
     "F17": {
       "choice": "gpt",
@@ -107,29 +111,44 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "state_snapshot 收“执行状态的持久副本且恢复流程会读取”；检查点保存待批审批（1.4.15）、已答问题与批准选择（1.4.15）、排队子代理输入（1.4.0），恢复只读最新检查点加后缀（1.4.0），1.1.1 另有失效即回退检查点的 saved runtime snapshot，属执行状态副本而非“压缩时附带的提示快照”，event_log 双方一致，乙的取值站得住。",
-      "evidence": "changelog.txt#L2368-L2371; changelog.txt#L1606; changelog.txt#L1985; changelog.txt#L445; docs-pages.txt#L16175-L16186"
+      "rationale": "state_snapshot 的条件是执行状态的持久副本，而且恢复时会读取它。changelog 写明 resume 会检查已保存的 runtime snapshot，压缩检查点里存着待审批项和子代理状态并在恢复时带回，两个条件都满足。",
+      "evidence": "changelog.txt#L2368 (saved runtime snapshot invalid → resume fallback), L445-L447 (checkpoint approvals/subagents), L222 (resumed snapshot monitor output)"
     },
-    "F19": {
+    "F20": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "conversation",
-        "task_plan",
-        "tool_results",
-        "subagent_links"
+        "session_branch"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "gpt"
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "task_plan 判定明写“恢复时自动带回的目标，不论当初由模型的工具还是用户的命令设立，都计入”；0.2.1 明写 Session goals are restored with working controls after a kill and resume，1.4.16 有“resumed session that has a goal”，目标属恢复自动带回的持续目标；todo 清单未涉及不影响 goal 计入，乙的取值站得住。",
-      "evidence": "changelog.txt#L2520-L2521; changelog.txt#L1968; changelog.txt#L1998; changelog.txt#L1274"
+      "rationale": "分歧在 resume 是否构成“在重跑已记录调用的路径上靠标识跳过”。快照只写 resume 把日志作为历史重放、已有 terminal 的副作用视为已完成，在途调用报为 unknown 交模型核实（按 F20 属修补历史，不是查重）；idempotency_key 只用于 jq 事后核对，未写框架执行前据此跳过。关键条件未坐实但迹象具体，按 R7 放 unresolved，同意读者一。",
+      "evidence": "docs-pages.txt#L8440, L8705-L8721, L8745-L8767; changelog.txt#L1079"
+    },
+    "F26": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "main_agent",
+        "user"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "回查快照核实：/side（/btw）是由运行时管理的独立分支子会话（Runtime-owned child runs），有独立上下文与多轮工具调用能力，记录来源会话 sideFrom/sideOf，页脚状态行跟踪运行，并设专用快捷键 Ctrl+/ 在主线程与侧聊间切换回看。按 F25 scope_rule 对“交回”的定义（结果留在框架列为发起会话附属的对话里、用户可用专门方式看到，不要求进入主模型上下文），/side 构成框架派出的代理且属用户直接发起（F26 user 不按 R3 第二档排除）。按 R6 闭源推断记入 user，与 B02/B07/B10 侧聊口径统一。",
+      "evidence": "docs-pages.txt#L12207,L12221,L12226,L12309,L16068-L16078; changelog.txt#L78,L388,L1158,L1620,L1862"
     },
     "F30": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "project_rules",
@@ -138,33 +157,33 @@
         "prompt_template"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gpt"
       },
-      "rationale": "前三项双方一致，分歧在 prompt_template：一方认为命令文件的展开方式没写、证据不够，另一方认为机制已清楚。发布说明把插件的 commands 与 skills、hooks 分列（1.4.x），命令文件（.md）按确切名字运行，运行时只有一个调用回合（that command's invocation turn / a reviewed command's turn），没有框架按步骤推进的说法。插件管理默认开启，装插件按 R2 算添加内容。机制足以按判定归类，按 F30 unknown_rule 和词表应记 prompt_template，不放进 unresolved。",
-      "evidence": "changelog.txt#L1554, #L1354, #L1637, #L1861, #L2110, #L1141；docs-pages.txt#L15894-L15918（Skills 节只列插件为技能来源，不涉命令）"
+      "rationale": "按 R2，通过默认开放的插件扩展点装进 Claude 插件算添加内容。插件的 Markdown 命令文件按文件名调用，和技能分开、是独立的命令装载路径，按 prompt_template 记。插件命令里有没有由框架执行的嵌入代码，文档没涉及，executable_items 写 null 合理。",
+      "evidence": "changelog.txt#L1637 (Claude plugin command files, each command runs by its exact name), L1861 (plugin command and skill allowed-tools listed separately)"
     },
     "F32": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "cli_subprocess",
         "public_protocol"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
       },
-      "rationale": "F32 scope 明写“一种协议只记一项”；--listen 只是同一会话协议的另一连接方式（1.4.15 两处连接同一 session/start 语义），协议同一性去重后按判定顺序先命中 cli_subprocess（自家定义的标准输入输出协议），不再另记 service_api；public_protocol（muse acp）双方一致，甲的取值站得住。",
-      "evidence": "docs-pages.txt#L12817-L12835; docs-pages.txt#L13637; changelog.txt#L175; changelog.txt#L498"
+      "rationale": "分歧在 muse serve --listen 是否另记 service_api。F32 规定一种协议只记一项，且 cli_subprocess 先于 service_api 判。快照里 --listen 只在 changelog 零星出现，写明与 stdio 同一 session/start、同一通知顺序，是同一会话协议的另一种连接方式，没有独立的网络线协议文档。只记 cli_subprocess 加 public_protocol，同意读者一。",
+      "evidence": "docs-pages.txt#L12833-L12835, L13314, L13637; changelog.txt#L175, L498"
     },
     "F36": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "blocking_approval",
@@ -174,11 +193,121 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "resumable_todo 收“持久保存、重启后仍在、明确等人处理或决定是否恢复的目标”；目标由默认工具创建（1.4.15，R3 第一档），Esc/报告阻塞即暂停等 /goal resume（1.4.4、目标文档节），暂停状态也进压缩恢复检查点（1.4.6）且 kill 后恢复带回目标与可用控制（0.2.1），持久与等人决定两要件齐备，甲的取值站得住。",
-      "evidence": "docs-pages.txt#L16110; changelog.txt#L150; changelog.txt#L179; changelog.txt#L1445; changelog.txt#L1274; changelog.txt#L2520"
+      "rationale": "代理可以用默认路径自己创建目标（R3 第一档）。按 Esc 后，未完成的目标自动暂停并持久保存，等用户决定 /goal resume 还是 clear，符合 resumable_todo“持久、明确等人决定是否恢复”的判定。",
+      "evidence": "docs-pages.txt#L13318 (Esc pauses a goal → /goal resume), L15659 (session goals restored with working controls after kill and resume), L16105-L16110 (goal pause/resume); changelog.txt#L2520-L2521"
+    }
+  },
+  "facets": {
+    "F13": {
+      "layers": {
+        "choice": "gpt",
+        "value": [
+          "sequential_messages"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按子维度总则，已确认的层写上，没确认的写“子维度未确认：”，一项都确认不了才整层写 null。sequential_messages 已经确认（就是 value 那一层），甲整层写 null 不对。L368 显示发送或恢复时会有一次应用 clear record 的投影，可能还有一层 typed_event_rebuild，但没确认是每个用户回合都走，乙在 value_note 留了未确认说明。",
+        "evidence": "docs-pages.txt#L16080-L16093 (Control the context); changelog.txt#L1675 (message history when building provider request)"
+      }
+    },
+    "F16": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": [
+          "auto_summary"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "分歧在是否有对着 auto_summary 关键条件（专门记忆工具或固定时点触发）的迹象。快照里 memory reminder 在 muse-spark-1.2、强度低于 max 时默认开并按模型步跑子会话，另有“memory tools”“memory writes”、写记忆前展示拟保存内容、“guidance for saving your first memories”等条目，指向专用写入路径而不只是“相关状态存在”。是否自动提炼写入未确认，按 R7 放 unresolved，同意读者一。",
+        "evidence": "changelog.txt#L1879-L1880, L2329, L2384, L2432, L234, L1410; docs-pages.txt#L15814-L15838"
+      }
+    },
+    "F21": {
+      "default_outside_write": {
+        "choice": "gpt",
+        "value": "review",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "沙箱内的直接写入会在 OS 层失败。但 changelog 写明命令可以请求在沙箱外运行，会弹出审批提示，失败提示里也给出 one-time unsandboxed run 的选项。所以存在审批通道，按“取最宽的一条路径”记 review，不记 deny。",
+        "evidence": "docs-pages.txt#L13304 (command asks to run outside the sandbox → approval prompt), L2004 (require_escalated human-approved); docs-pages.txt#L16283-L16288 (sandbox blocks outside write)"
+      }
+    },
+    "F26": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": [
+          "framework_internal"
+        ],
+        "settled_by": "lead",
+        "picks": {},
+        "rationale": "主字段改判补入 user 后保留原裁决确认的 framework_internal 疑似项，维持与 Gemini 编码一致的 R7 标注。",
+        "evidence": "docs-pages.txt#L12221; changelog.txt#L1158"
+      }
+    },
+    "F28": {
+      "unresolved": {
+        "choice": "gpt",
+        "value": [
+          "cancel_propagation"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "1.2.1 写到关闭一个代理时会把它的整棵子树一起关闭，对应 cancel_propagation“父代理被取消时框架连带关闭子代理”的条件；当前文档只说 Esc 和 /stop 不连带，没覆盖父运行被取消的情形。这是具体迹象，放进 unresolved 合理。",
+        "evidence": "changelog.txt#L2282 (closing an agent's whole subtree no longer wakes the agents being closed); docs-pages.txt#L16035, L16140 (Esc//stop do not cancel direct subagents)"
+      }
+    },
+    "F31": {
+      "in_use_by_default": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "文档和配置记录都写明没有列出任何默认 hooks。捆绑的 reminder 按 1.4.0 的说法 run invisibly like every other builtin，按 R2 属于核心内建的处理器，不算默认在用。写 [] 有依据。",
+        "evidence": "docs-pages.txt#L15920-L15942 (Hooks: three sources, no default handlers listed)"
+      },
+      "observe_only": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "子维度总则：逐项判过、个别项拿不准的写进 coder_note，不要因此整层写 null。文档总述 hooks 可以执行检查、阻断动作，唯独把 SessionEnd 标为 observational；end 阶段另有可干预的 Stop，其余阶段没有被标为只观察。甲逐阶段判过，写 [] 并在 coder_note 说明，符合规则。",
+        "evidence": "docs-pages.txt#L15922, L15938 (hooks can block; SessionEnd observational only); changelog.txt#L888 (Stop/PreToolUse block), L2402 (PostLLMCall additionalContext), L15541"
+      }
+    },
+    "F35": {
+      "interactive_queue": {
+        "choice": "gemini",
+        "value": "in_memory",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "判定句规定：重启后要用户再发一条消息才处理的，记 in_memory。1.4.15 写明崩溃重开后，排队的后续消息要等你的下一条消息、不会自己开始回复；崩溃前排队的消息也是在你下一条消息之前才运行。两处都指向 in_memory。",
+        "evidence": "changelog.txt#L346, L456 (queued follow-ups wait for your next message after crash), L496 (queued messages run before your next message)"
+      }
     }
   }
 }

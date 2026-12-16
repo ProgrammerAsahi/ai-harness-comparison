@@ -1,22 +1,36 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B07__trae__desktop-agent-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-5",
-    "gpt": "batch-5"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro-long)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
+    "F02": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "structured_task_list",
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在 To-Do 表算不算默认生效。所选入口自己的快速开始把 Todo 写成 Task Summary 的现成行为（复杂任务由 AI 列出待办、实时跟踪各子任务进度），内置 Agent 工作流也列 organizing to-dos；设置页整张表都用“When enabled”句式，未写默认关，不构成反证，配置记录对默认开关的陈述按 R1 不是证据。按 F02 判定顺序先命中 structured_task_list，R6 推断、confidence low。",
+      "evidence": "docs-pages.txt#L7886-L7895; docs-pages.txt#L5059-L5060; docs-pages.txt#L10291-L10298; docs-pages.txt#L5356"
+    },
     "F03": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "model_end_signal",
@@ -26,61 +40,32 @@
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "两位读者是对 4000002 的事实认定不同：它写的是 reasoning count 超限、要 reduce the rounds of reasoning，按次数/轮数计、停下等用户 Continue，与 987 按长度截断单次输出不是同一机制，不属 budget 判定句排除的“只截断单次输出”；Max mode 单任务 200 轮与 Tool Call Rounds 内置默认值只作旁证（核心有按任务的轮数上限）。按 R6 推断 budget 成立（low），与 F12 的 call_count 硬截止对应。",
-      "evidence": "docs-pages.txt#L12012（4000002）; #L11983（987 对照）; #L4667（Tool Call Rounds 单任务轮数、留空用内置默认）; #L4712（Max 单任务最多 200 轮）"
+      "rationale": "分歧只在 budget 是已确认还是疑似，随 F12 的 call_count 走。F12 判 call_count 进 hard_stop（4000002 推理轮数到上限后停下等用户 Continue），按 F03 scope_rule 这里应含 budget；model_end_signal 与 Stop 中断双方一致。",
+      "evidence": "docs-pages.txt#L12012; docs-pages.txt#L4712; docs-pages.txt#L4667; docs-pages.txt#L4475; docs-pages.txt#L5033"
     },
     "F04": {
-      "choice": "opus",
+      "choice": "neither",
       "status": "known",
       "value": [
         "call_retry",
-        "model_self_repair",
         "escalate_to_human"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "分歧只在 model_self_repair。其判定句写明“工具报错作为结果回传”就算，闭源按总则 R6“文档写明报错交回代理”即够：PostToolUse 参考写工具执行后默认“continue processing the result of this tool call”，MCP 排障页写历史 tool responses 持续占模型上下文，onRestrict fail_immediately 明写“Immediately return an error to the model”，构成报错交回模型的文档链。call_retry、escalate_to_human 双方一致且分别有 v3.5.67 重试说明与沙箱失败询问支持，甲的三项取值站得住。",
-      "evidence": "changelog.txt#L346-L356; docs-pages.txt#L5168 (Built-in tools: Terminal); #L6521; #L10230"
-    },
-    "F09": {
-      "choice": "neither",
-      "status": "known",
-      "value": "protocol_gateway",
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "neither",
-        "r2": "opus",
-        "r3": "neither"
-      },
-      "rationale": "分歧在读法：钉住 Free 档只有 Auto mode，Auto 不用自定义模型，自定义模型两种 API 格式要换档才用得上（R3 第三档；F09 按能力判的例外只放宽凭据），不计入，乙的 adapter_layer 不成立；默认路径用内置模型，内置表跨 Seed/GPT/Grok/Gemini/Kimi 多家，按 token 计入 TRAE 账户额度、按档位排队、服务错误归 TRAE's own service，符合 protocol_gateway 判定句的闭源条件（多家型号、调用都经厂商服务），按 R6 记厂商云端网关（low），甲的 unknown 不必。",
-      "evidence": "docs-pages.txt#L4520-L4535（内置多家型号、按 1M token 计价）; #L4757-L4766（Auto 只选内置、不用自定义模型）; #L11076-L11077（Free 仅 Auto、排队档位）; #L11973（-1 TRAE's own service）; #L12002（4023 后端模型表）"
-    },
-    "F10": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "protocol_translation"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "lead",
       "picks": {
         "r1": "gpt",
-        "r2": "gpt"
+        "r2": "neither",
+        "r3": "neither"
       },
-      "rationale": "分歧只在 native_structured。F10 unknown_rule 明写“错误码、参数模式、工具清单只算线索，要文档写明走模型接口的函数或工具调用字段才记 native_structured”；甲举证的 4027 参数模式不兼容、hook 的 tool_input/llm_tool_name、4000003 无效 JSON 全属被排除的线索类别，快照里没有任何一句写明调用走模型接口的函数/工具调用字段。protocol_translation 双方一致（MCP 工具包装与 tools/call 转换），乙只记 protocol_translation 站得住。",
-      "evidence": "docs-pages.txt#L12003 (4027); #L9050-L9064; grep 'function call|tool calling' 无相关命中"
+      "rationale": "修正原裁决理由编号笔误（主取值不变）：同意读者二。call_retry：v3.5.67 明写客户端对 -1、3003 自动重发并撤回未执行工具卡，是同一桌面形态的旧发布说明；后续 changelog 无改写，错误码页只给用户侧处置建议，按 R6 可推断延续。model_self_repair 只见于 Custom 的 onRestrict=fail_immediately 和 Max 模式用例描述，属可选路径，按 R7 不计也不进疑似。escalate_to_human（沙箱内失败后询问是否沙箱外重试）双方一致。",
+      "evidence": "changelog.txt#L346-L356; docs-pages.txt#L11973-L11992; docs-pages.txt#L10223-L10239; docs-pages.txt#L10528; docs-pages.txt#L4732; docs-pages.txt#L10350"
     },
     "F12": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "output_limit",
@@ -89,28 +74,43 @@
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "output_limit 双方一致；分歧在 call_count 的事实认定。4000002 明写按 reasoning count/rounds 计数超限即停、等用户 Continue，命中“按模型调用次数、对话轮数或代理步数设上限”，且到达后停下等确认属 hard_stop；它不是单次输出截断（那是 987）。错误码表是通用的，默认路径适用；Max 与 Tool Call Rounds 只作旁证。按 R6 推断（low）记 [output_limit, call_count]。",
-      "evidence": "docs-pages.txt#L11983（987）; #L12012（4000002）; #L4667; #L4710-L4714"
+      "rationale": "分歧在 call_count 是已确认还是疑似。4000002 写明 reasoning count 超限、建议减少 rounds of reasoning，并停下等用户输入 Continue，说到了“按轮数设上限且到限停下”的关键条件。Max 模式“单任务最多 200 轮工具调用”和 Tool Call Rounds“留空用 TRAE 内置默认值”佐证默认存在单任务轮数上限。按 R6 可归类为 call_count 并进 hard_stop，数值未公开写 value_note，confidence 应为 low。output_limit（987 截断加 Continue 按钮）双方一致。",
+      "evidence": "docs-pages.txt#L12012; docs-pages.txt#L4712; docs-pages.txt#L4667; docs-pages.txt#L11983"
     },
     "F13": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": "sequential_messages",
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "甲 known/sequential_messages 对乙 unknown(closed_source)。F13 unknown_rule 专条允许推断：“文档说对话历史逐轮累积进请求、只在接近窗口时压缩的，可以记 sequential_messages（confidence low，value_note 写推断）”。context-compaction 页写“as queries are continuously sent, the context of a chat gradually accumulates”，且仅在“context used exceeds the allowed context window”时才自动压缩一次，正落在这条上。乙按“未说明请求构造”判未知，忽略了该专条，甲站得住。",
-      "evidence": "docs-pages.txt#L4974-L4999 (Context compaction)"
+      "rationale": "F13 unknown_rule 明写：文档说对话历史逐轮累积、只在超出窗口时压缩的，可推断 sequential_messages（low）。上下文压缩页正是这样写的，甲写 unknown 过严。",
+      "evidence": "docs-pages.txt#L4979-L4998"
+    },
+    "F14": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "truncation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "truncation 由 v3.6.7 的终端输出自动截短确认。压缩页只说移除冗余、保留与任务相关的关键内容，没说调用模型改写成摘要，没说到 summarization 判定的关键条件（R6），不能推断为已确认成员。",
+      "evidence": "changelog.txt#L122-L142；docs-pages.txt#L4976-L4998"
     },
     "F17": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "messages",
@@ -119,31 +119,53 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "分歧只在 state_snapshot。其判定句要“某一时刻工作区文件或执行状态的持久副本，而且恢复或回退流程会读取它”：故障排查页明写本机存有“snapshot data used to revert to the state before a specific chat took place”（Reset data/清库才丢失，L11870-L11874 目录跨重启存在），chat 页 Revert 写回退会回滚这些消息产生的文件改动，worktree 页（仅 Agent 窗口）写合并后分隔线以上聊天内容“cannot be reverted”，佐证 Agent 窗口自带回退入口、回退读该快照。按总则 R6 外部表现足以归类，messages+state_snapshot 的甲站得住；乙只列疑似不必要。",
-      "evidence": "docs-pages.txt#L11816-L11819; #L11866-L11876; #L4471-L4476"
+      "rationale": "聊天历史只说保存了对话，记 messages。故障排查页写明聊天 snapshot 数据持久存放在 ModularData/ai-agent/snapshot，重启后仍在，用于把代码回退到某轮聊天之前；Agent 窗口专属的 worktree 页提到聊天流里的回退界线，说明 Agent 窗口的任务聊天有回退。回退流程读取这份持久副本，记 state_snapshot。",
+      "evidence": "docs-pages.txt#L11816-L11819、L11866-L11876"
     },
-    "F18": {
-      "choice": "opus",
+    "F20": {
+      "choice": "gemini",
       "status": "known",
-      "value": "rebuild_and_rerun",
+      "value": [
+        "workspace_snapshot"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "甲 known/rebuild_and_rerun 对乙 unknown。rebuild_and_rerun 判定句的关键条件是“把保存的对话记录读回、重建上下文，再从下一条用户输入接着跑”：My Artifacts 页写 Open in task“inherits the context from the original task”、可继续让 AI 修改，而 Start a new chat“does not inherit the context from the original conversation”，对照出恢复走的是任务对话历史；任务=持久聊天（聊天历史存本机数据库、两窗口同步、任务列表可打开继续）。文档没有任何步骤级检查点/执行状态恢复机制（checkpoint_resume 的关键条件无据），F18 unknown_rule 的“看不出读回对话还是执行状态”不成立，甲的推断站得住。",
-      "evidence": "docs-pages.txt#L8293-L8294; #L7860-L7868; #L11816; #L12016"
+      "rationale": "Chat 页的 Revert 把指定消息之后的文件改动连同消息一起回退，属于有内置入口的工作区快照。Agent 窗口专属的 worktree 页写明合并分界线以上的聊天内容不能回退，可见 Agent 窗口任务的聊天流有这一回退入口，按 R7 的口径判 known，不写 unknown。Fork 没有写明适用窗口，乙放进 unresolved 合理。",
+      "evidence": "docs-pages.txt#L4465-L4476、L11868-L11874"
     },
-    "F20": {
+    "F21": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "tool_category",
+        "command_rule",
+        "file_path",
+        "network_target"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gemini"
+      },
+      "rationale": "分歧在 macOS 上 network_target 能否确认。Custom 权限模式参考页把 network.default（allow/deny）列为出站请求默认策略，是文档交代的配置项，对应判定句里的“联网总开关”，该页没有平台限制。平台限制只标在 resourceAuthorization.network（Windows/Linux）和 sandbox.json network（Windows）上，这两项按 R1 写“其他环境：”即可。沙箱页“不涉及网络”说的是内置文件访问策略，不否定该配置项。甲以未写平台为由降为疑似过严。",
+      "evidence": "docs-pages.txt#L10571-L10579; docs-pages.txt#L10527; docs-pages.txt#L10647-L10652; docs-pages.txt#L10137-L10142; docs-pages.txt#L9967-L9970; docs-pages.txt#L10375"
+    },
+    "F26": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "session_branch",
-        "workspace_snapshot"
+        "user",
+        "main_agent",
+        "event_scheduling"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -151,25 +173,21 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "分歧只在 session_branch。其判定句“从过去某一点分出一条新路线，原路线仍然保存、可以切回；在当前位置复制出独立会话、两边都能继续的，也算”，chat 页 Fork a chat 正对判定句（从任一 AI 回复新建独立聊天、继承此前全部历史、原聊天不变，且原聊天留列表可切回）。适用性按总则 R6 借用条款：Agent 窗口页明写“Chat history ... automatically synchronized between the Agent and IDE windows”，同页 Revert 小节用“task/Stop”措辞、worktree 页（仅 Agent 窗口）佐证同一聊天流有回退图标，无任何两边不同的说明。乙把 session_branch、workspace_snapshot 都记入取值站得住；甲只列疑似低估了借用条款。",
-      "evidence": "docs-pages.txt#L4465-L4476; #L8199"
+      "rationale": "/Side Chat 在 Agent 窗口可用，用户命令直接建立与当前任务关联的子聊天。子聊天继承主聊天的代理（可多步调工具），执行状态独立，结果留在附属标签页里，符合 F25 中由用户命令开出、结果交回附属标签页的情形，记 user。v3.6.11 的“non-delegated”只是说不由主代理委派，不排除 user。",
+      "evidence": "docs-pages.txt#L4479-L4512、L5107-L5111、L7961-L8026"
     },
-    "F27": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "independent_context",
-        "shared_files"
-      ],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
+    "F28": {
+      "choice": "gemini",
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "independent_context 一致，分歧在闭源专条的读法。默认子代理 Search 明写为 Agent 检查“the project structure, relevant code, configuration files”，unit-test-writer 示例写明读项目源码与既有测试、在项目里 create/edit test files，都点名了项目目录；文档讲的隔离只有上下文隔离，worktree 是任务级执行位置而非子代理隔离，未见子代理另设工作目录。属于“写明在项目目录读写、默认不隔离”，记 shared_files（low）。",
-      "evidence": "docs-pages.txt#L5107-L5110（Search 检查项目文件、separate contexts）; #L5237-L5256（独立上下文窗口）; #L5279（Context isolation 指上下文）; #L5437-L5461（unit-test-writer）"
+      "rationale": "Search 子代理委派只写了“把结果交回 Agent”，没写等待语义，同步返回只能算疑似。侧聊结果按 v3.6.11 不投递父会话、只留在标签页，比照 F28 scope_rule 对结果不交回父代理的对话的写法，不算 async_wait。没有一项能确认，按 R7 记 unknown（closed_source）。",
+      "evidence": "docs-pages.txt#L5109-L5110、L5238-L5255、L4481-L4501"
     },
     "F34": {
       "choice": "gpt",
@@ -181,8 +199,52 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "甲 known/foreground_process 对乙 unknown(closed_source)。F34 absent_rule 明写“查不清时按 unknown_rule 处理，不要用 foreground_process 代替”，continues_after_ui_exit 也要求“文档写明是前台进程”才可推断。快照只有防休眠句（“the computer will not enter sleep mode when TRAE Desktop is running, ensuring that task execution will not be interrupted”，防休眠语境）与 976（休眠致进程/网络中断）这类间接线索，没有一句写核心进程随应用整体退出而结束，也没有守护进程/系统服务维持的记载，属文档未涉及。乙记 unknown(closed_source) 站得住。",
-      "evidence": "docs-pages.txt#L397-L399; #L1015; #L476-L481"
+      "rationale": "文档只说 TRAE 是桌面应用、可以 Cmd+Q 完全退出，没说执行核心随应用退出而结束，也没说完全退出后正在跑的任务怎样。F34 absent_rule 明令查不清时不得用 foreground_process 代替，按 R6 记 unknown（closed_source）。",
+      "evidence": "docs-pages.txt#L207-L276、L12617-L12640"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gpt",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gemini",
+          "r3": "gpt"
+        },
+        "rationale": "分歧在 @Chat 能否记 user_stepwise。文档只说 Chat 快速应答技术提问、不能控制浏览器，没写它不调工具、每步交还控制权。Agent 窗口快速开始的输入框设置只列上下文、权限模式、插件、模型，没有代理选择，@Chat 在所选入口可用也未确认。按子维度总则确认一项才写一项；/Side Chat 继承 Agent、/plan 与 /spec 属 SOLO、Automation 属任务发起，[] 成立。",
+        "evidence": "docs-pages.txt#L5035-L5041; docs-pages.txt#L7874-L7884; docs-pages.txt#L9428; docs-pages.txt#L4488-L4496"
+      }
+    },
+    "F04": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r2": "gemini",
+          "r3": "gemini"
+        },
+        "rationale": "主字段改判连带调整：call_retry 已进取值，excludes_value 要求疑似不与取值重复；model_self_repair 只出现在 Custom 与 Max 可选路径，按 R7 不算迹象，疑似为空。",
+        "evidence": "changelog.txt#L354; docs-pages.txt#L10528; docs-pages.txt#L4732"
+      }
+    },
+    "F27": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": [
+          "shared_files"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "按 R7 收疑似成员：权限页写明 Manual Approval 下代理默认读写当前项目目录（.trae/.vscode/.git 除外）。本地任务的子代理和侧聊不另设隔离目录，worktree 隔离要显式选择，这是一处具体迹象。但文档没点名子代理在同一工作区读写，不能确认，shared_files 放进 unresolved。",
+        "evidence": "docs-pages.txt#L10358-L10375、L5348-L5361"
+      }
     }
   }
 }

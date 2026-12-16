@@ -1,50 +1,83 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A17__step-code__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-1",
-    "gpt": "batch-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F02": {
-      "choice": "opus",
+    "F13": {
+      "choice": "gemini",
       "status": "known",
-      "value": "structured_task_list",
+      "value": "sequential_messages",
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "按 F02 判定顺序先看可执行流程约束：task_* 默认注册且框架只保存、展示待办表并不按表推进或拦动作，命中的只是 structured_task_list；iterate() 的 Planner/Developer/QA 固定阶段属运行时推进的工作流原语，码本明文规定模型现写或事先写好的工作流定义都不算计划条目、不因此记 executable_flow_constraint。计划模式仅用户 /plan/--plan 进入（总则 R3 第二档），不入取值。乙的取值站得住。",
-      "evidence": "packages/coding-agent/src/features/workflow/runtime.ts#L836-L911; packages/coding-agent/src/step/system-prompt.ts#L195-L213; packages/coding-agent/src/step/system-prompt.ts#L319; packages/coding-agent/src/features/step-capabilities.ts#L22-L49"
+      "rationale": "两位读者分歧在默认开启的 CLM 是“以经校验工作视图为请求主体”（读者一/甲）还是“对消息列表前缀的一刀切替换”（读者二/乙）。核对快照：每轮从内存 context.messages 出发，transformContext 调 map()；无检查点时原样返回（identity），有检查点时只把 sourceCount 之前的前缀换成检查点自带的消息、其后尾部原样拼接。检查点内容仍是消息，受保护块与工具调用/结果对须原样保留，只能改写选定的旧文本块，原始历史并非“只作底稿或少量附带”。按 F13 scope_rule（每轮直接取运行中维护的列表；按控制条目/旁挂压缩状态一刀切替换前缀属修整）记 sequential_messages；读者一所引行号属实，但只说明 CLM 默认开启和前缀替换，不足以满足 explicit_state_projection 的判定句。",
+      "evidence": "packages/agent-core/src/agent-loop.ts#L346-L360; packages/coding-agent/src/core/agent-session.ts#L1131-L1163; packages/coding-agent/src/core/compaction/live-context/manager.ts#L299-L356; packages/coding-agent/src/core/compaction/live-context/manager.ts#L434-L447; packages/coding-agent/src/core/compaction/live-context/document.ts#L209-L235; packages/coding-agent/src/core/settings-manager.ts#L941-L945"
     },
-    "F04": {
-      "choice": "opus",
+    "F14": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "call_retry",
-        "model_self_repair",
-        "escalate_to_human",
-        "framework_input_repair"
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "目标续跑经默认注册的 create_goal 启动，按总则 R3 第一档算默认（工具说明写“只在用户要求时用”不改变档次）；回合以错误结束（重试后失败）时框架按自身规则把目标置为 blocked/usage_limited 并停止续发，留下可恢复的任务状态，用户须 /goal resume 才继续（普通消息明确不恢复），正合 escalate_to_human 判定句“框架按自己的规则……回合以错误结束判定受阻……用户要下一条恢复命令才继续的也算”。乙多记的 escalate_to_human 成立，集合无多记，选乙。",
-      "evidence": "packages/coding-agent/src/features/step-schedule.ts#L782-L797; packages/coding-agent/src/features/step-schedule.ts#L1057-L1064; packages/coding-agent/src/features/step-schedule.ts#L1181-L1195; apps/cli/src/bootstrap/extensions.ts#L43-L72; docs/goal-lifecycle.md（User controls）"
+      "rationale": "truncation 与 summarization 双方一致；甲另指出默认 CLM 读视图在 afterToolCall 把整读工作上下文镜像或超限回显的工具结果整条换成受限索引，符合 tool_result_replacement“工具结果在进入上下文时没有先截短、整条换成占位或引用”的判定，CLM 默认开启故按 R2 计入；乙未涉及这条路径。未核快照，依据甲证据卡 agent-session.ts#L713-L730、read-view.ts#L25-L91。",
+      "evidence": "packages/coding-agent/src/core/compaction/live-context/read-view.ts#L25-L91"
+    },
+    "F17": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "event_log",
+        "state_snapshot",
+        "external_reference"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "event_log、external_reference 双方一致；甲另指出 persistTasks 写入完整待办/活动计划/编号分配器、目标扩展保存目标状态，session_start 恢复时读回，属于“执行状态的持久副本且恢复流程会读取它”，按 state_snapshot 计；这是整份状态副本而非 scope_rule 排除的子对象变更日志。未核快照，依据甲证据卡 step-tasks.ts#L178-L187、#L477-L520、step-schedule.ts#L1103-L1123。",
+      "evidence": "packages/coding-agent/src/features/step-tasks.ts#L178-L187; packages/coding-agent/src/features/step-schedule.ts#L1103-L1123"
+    },
+    "F20": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "session_branch",
+        "idempotency_key"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "session_branch 双方一致；idempotency_key 判定明写“由运行时推进的脚本或工作流在重入时按持久日志跳过已完成步骤或已有结果的宿主调用的，也算”，workflow 工具默认注册（同意为软闸，R3 第一档），其 journal 按 callHash 从磁盘读合格历史并跳过已完成的代理调用，应计入，乙漏记。另注：甲的 unresolved=[compensation] 只凭 StepPage 清单职责说明，未对上“框架登记反向步骤、回退或失败时自动或经确认执行”这一关键条件，模型调用回滚工具属“模型临时决定”，按 R7 不足以作迹象，宜在合并时删去该子维度。未核快照。",
+      "evidence": "packages/coding-agent/src/features/workflow/runtime.ts#L371-L413; packages/coding-agent/src/features/workflow/journal.ts#L124-L169"
     },
     "F21": {
       "choice": "gpt",
@@ -59,27 +92,72 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "F21 范围规则明文收录“用户在……预存的工作流文件里写、只约束某一个工具的路径或命令规则，按总则 R2 计入对应维度”：saved workflow（项目 .stepcode/workflows/saved 或全局 workflows/saved，用户可预存）脚本里的 agent 选项 readOnly/writable 挂载由 checkWorkflowPathAccess 按路径放行/拒绝子代理读写，属可写的声明式路径规则，计入 file_path（仅限该工具链）；模型内联脚本自报范围不计。乙只否了计划模式的固定计划文件（写死名单），未覆盖工作流文件里的路径声明，集合漏项。命令规则仅内置写死名单，双方排除正确。甲的集合正确。",
-      "evidence": "packages/coding-agent/src/features/workflow/step-workflow.ts#L74-L111; packages/coding-agent/src/features/workflow/tool-profile.ts#L78-L128; docs/plan-loop-cron-workflow-hoh.md（Workflow 脚本 API、saved/ 用户维护的脚本）"
+      "rationale": "F21 scope_rule：“用户在配置、定义文件或预存的工作流文件里写、只约束某一个工具的路径或命令规则，按总则 R2 计入对应维度，value_note 写明‘仅限该工具’”。甲指出项目/用户目录中的具名工作流脚本可为子代理声明读写目录并由 ACL 扩展执行，且已与模型在调用参数里临时声明的范围区分，故计 file_path；四个默认效果双方一致。未核快照，依据甲证据卡 step-workflow.ts#L100-L118、#L177-L185、acl-extension.ts#L13-L41。",
+      "evidence": "packages/coding-agent/src/features/workflow/acl-extension.ts#L13-L41; packages/coding-agent/src/features/workflow/step-workflow.ts#L100-L118"
     },
-    "F33": {
-      "choice": "gpt",
+    "F28": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "user_interaction",
-        "api",
-        "schedule",
-        "external_event"
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "gpt"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "事实双方一致（官方示例 file-trigger 在 session_start 设 fs.watch，逐条 sendMessage(triggerTurn) 注入，空闲时立即开一轮），分歧在读法：读者一把它比作“自写操作系统定时脚本”，但那句针对框架外脚本调命令行；本例是装进默认开放、自动发现的扩展目录的一个脚本，按 R2 属添加内容、扩展包能带来的形式计入取值，且 F33 取值按 R5 收全部有文档入口。外部事件判定明写“框架之外的文件变化……由会话里设立的订阅收下……不论订阅由谁设立”，事件逐条送进会话而非后台命令结束一次交回，故 external_event 应记入取值。",
-      "evidence": "packages/coding-agent/examples/extensions/file-trigger.ts#L14-L40; packages/coding-agent/docs/extensions.md#L109-L120（Extension Locations）, #L1455-L1472（sendMessage triggerTurn）, #L3064; packages/coding-agent/src/core/package-manager.ts#L2356-L2366; packages/coding-agent/src/core/extensions/loader.ts#L49-L76"
+      "rationale": "分歧只在 shared_board：读者一把后台 lane 的结果记录加 agent_send status 视为共享看板，读者二视为 async_wait 的结果查询载体。核对快照：lane.result / lane.details 就是该次委派 host.run 的返回值，由父侧生命周期在 promise 完成时写入；laneReportView 只是把这份返回值（输出、失败原因、用量、子会话路径）排版，供结束通知和 status 共用，工具说明也称 status 返回的是状态、用量与上次输出的尾部。子代理并不往一张框架维护的任务表写进度或交接，这是单次委派的父侧结果缓冲。按 R8 同一执行路径只记一项，归 async_wait（“由调用方查询、等待结果”），不满足 shared_board 判别要点；其余三项双方一致。",
+      "evidence": "packages/coding-agent/src/features/subagent/lane-lifecycle.ts#L425-L463; packages/coding-agent/src/features/subagent/lane-lifecycle.ts#L624-L645; packages/coding-agent/src/features/subagent/lane-events.ts#L305-L313; packages/coding-agent/src/features/subagent/lane-events.ts#L417-L478; packages/coding-agent/src/features/step-subagent.ts#L963-L995"
+    },
+    "F36": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "resumable_todo"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "blocking_approval、resumable_todo 双方一致。甲记 structured_handoff 的 WorkflowRunResult 是 workflow 工具返回给主模型循环的工具结果，终端只是渲染这次工具调用；工作此时并未交还给人，模型循环继续推进，属判定排除的“供（父）代理读取的固定格式返回”和普通结果展示，不记。未核快照。",
+      "evidence": "packages/coding-agent/src/features/workflow/runtime.ts#L1220-L1230; packages/coding-agent/src/features/workflow/rendering.ts#L127-L209"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "lead",
+        "picks": {
+          "r1": "neither",
+          "r2": "neither"
+        },
+        "rationale": "跨配置统一口径（P8）：--no-tools 只是修改工具表而非独立的控制模式切换，改为 []，与上游 A09（pi）及 B08 对齐。",
+        "evidence": "按 F01.secondary_modes 跨配置统一口径（与 A09/B08 对齐）"
+      }
+    },
+    "F31": {
+      "observe_only": {
+        "choice": "gpt",
+        "value": [
+          "end"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "session_start 阶段下，resources_discover 能在会话开始时返回资源路径注入会话，session_before_switch 在新建或恢复会话前能返回取消；按 observe_only 规则“同一阶段有一个事件能干预，就不写进来”，session_start 不算仅观察，只有 end 留在 observe_only。乙只看了 session_start 这一个事件的签名，还把 session_before_switch 归成了切换事件。未核快照，依据甲证据卡 extensions.md#L372-L401、#L416-L432。",
+        "evidence": "packages/coding-agent/src/core/extensions/types.ts#L1398-L1399; packages/coding-agent/docs/extensions.md · Resource Events/resources_discover"
+      }
     }
   }
 }

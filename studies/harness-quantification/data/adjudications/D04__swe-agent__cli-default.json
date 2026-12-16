@@ -1,35 +1,69 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "D04__swe-agent__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-3",
-    "gpt": "batch-3"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
+    "F03": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "model_end_signal",
+        "budget",
+        "user_interrupt"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "两位读者差在 verification_condition 是否成立。按 F03 判定句明文排除『只提醒一次、由模型自己决定继续还是结束的』：review_on_submit_m 首次 submit 只打印一条静态复核提示、再次 submit 即放行，不跑测试也不按条件拒绝结束；handle_submission 读 /root/model.patch 是取提交产物（空补丁也置 done=True，L897-L903），FileNotFoundError 分支（L888）只是产物缺失的出错处理，不是事先设定的结束验证条件。budget、user_interrupt、model_end_signal 双方一致且经 forward_with_handling 核实。故取甲。",
+      "evidence": "sweagent/agent/agents.py#L870-L906; tools/review_on_submit_m/bin/submit#L22-L46"
+    },
+    "F06": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "container"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "执行核心（DefaultAgent）在宿主进程，工具经 SWEEnv.communicate 交给 SWE-ReX 在 Docker 容器里的运行时和 bash 会话执行；容器内的 shell 由 SWE-ReX 起，不是执行核心另起子进程。核心不在容器里，按 container 判定句只记 container，不另记 subprocess。",
+      "evidence": "sweagent/environment/swe_env.py#L197-L232"
+    },
     "F08": {
-      "choice": "opus",
+      "choice": "neither",
       "status": "known",
       "value": [
         "logical_id",
         "container"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "neither",
+        "r3": "neither"
       },
-      "rationale": "working_directory 要求框架给每个会话分配专用目录作为隔开手段；快照里仓库固定拷入 /<仓库名>（各会话路径相同，仅随容器独有），目录本身不隔开会话，隔离全归 container，故甲的 logical_id+container 成立，乙多记 working_directory。",
-      "evidence": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/repo.py#L163-L187; sweagent/environment/swe_env.py#L176-L188"
+      "rationale": "两位读者都否 process（每次 sweagent run 是用户另起的 CLI 进程，框架无会话管理器为新会话派进程，属『用户自己另开一个终端也不算』），差在 working_directory。仓库被上传/克隆到各容器内固定路径 /<repo_name>（按仓库名而非会话命名，repo.py L112/L173），隔离完全来自每次运行新起的 Docker 容器（swe_env.py _init_deployment）；_copy_repo 遇同名目录还会复用（L122），目录本身不是框架按会话分配的隔离资源，按 working_directory 判定句与总则 R8 不应在 container 之外重复计。logical_id 按 problem_statement.id 组织输出（run_single.py L68-L80/L194）。故 neither，取 [logical_id, container]，与读者一一致。",
+      "evidence": "sweagent/run/run_single.py#L68-L80; sweagent/environment/repo.py#L109-L120; sweagent/environment/swe_env.py#L116-L126"
     },
     "F10": {
       "choice": "gpt",
@@ -39,29 +73,147 @@
         "script_dispatch"
       ],
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "两位读者对事实无分歧（默认工具包可执行文件由框架装进同一 bash 会话的 PATH，原生调用也只是拼成命令行在该会话里执行），分歧在 script_dispatch“框架把内部调用接到真实工具上”的读法。按代码，框架为原生调用和 bash 脚本内调用准备的是同一条执行路径：同一会话、同一可执行文件、同一 registry 状态，脚本输出里的提交标记也照样被框架识别并读取补丁；比照判定句“走同一个执行器就算调用了其他工具”，且 bash 默认注册、模型无需用户操作即可写循环／条件脚本调用 str_replace_editor、submit，属 R3 第一档、在一次调用内跑完交回同一循环（R8），故 native_structured 加 script_dispatch 成立。",
-      "evidence": "sweagent/tools/tools.py#L292-L312；sweagent/tools/tools.py#L372-L376；sweagent/agent/agents.py#L936-L1004；sweagent/agent/agents.py#L870-L895；sweagent/tools/commands.py#L209-L223；tools/review_on_submit_m/bin/submit；config/default.yaml#L41-L66"
+      "rationale": "默认走 function_calling 原生调用（native_structured）。另外，工具包的 bin/ 可执行文件（str_replace_editor、submit）由框架装进模型 bash 工具所在容器 shell 的 PATH，模型写的 bash 脚本可以按条件或循环调用同一套已注册工具，在一次调用内跑完后交回原循环，符合 script_dispatch 判定和总则 R8。",
+      "evidence": "sweagent/tools/tools.py#L292-L312; sweagent/tools/commands.py#L208-L223"
     },
-    "F30": {
-      "choice": "opus",
+    "F15": {
+      "choice": "gemini",
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "problem_statement（文本、文件路径或议题 URL）本身就是任务指令，即会话的首条任务消息，不是在对话里额外引用进来的外部材料；默认工具只有 bash、str_replace_editor、submit，没有框架自带的检索工具，grep 一类通用命令行搜索不计，长文件给大纲归 F14。",
+      "evidence": "config/default.yaml#L8-L16; sweagent/agent/problem_statement.py#L101-L151"
+    },
+    "F17": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "role_template"
+        "event_log"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "配置 yaml 打包系统/实例提示模板、示范轨迹与工具和模型范围，经 --config 按名选用后由框架装进会话（docs/config/config.md 的 Configuration 小节），符合 role_template「可按名选用、可附带工具和模型范围的角色定义」；乙的 known_absent 不成立，absent_rule 要求全无装载机制，而配置模板装载就是一种。",
-      "evidence": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/docs/config/config.md#L1-L29; sweagent/agent/agents.py#L60-L125"
+      "rationale": "event_log 判定句明写“默认开启、覆盖整个运行的审计账本和运行轨迹也算”；.traj 默认每步写入覆盖整个运行的 trajectory（action/observation/state/query 等逐步条目），并和 history 放在同一文件里，按 R8 只记 event_log。",
+      "evidence": "sweagent/agent/agents.py#L762-L788"
+    },
+    "F20": {
+      "choice": "gpt",
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "按 R10 以实现为准：乙指出 _file_history 的 getter 每次从注册表重新反序列化出新映射，str_replace/insert/create 只对返回的临时映射 append、没有经 setter 写回，undo_edit 读不到历史，所以没有可用的恢复入口，不计 workspace_snapshot。甲的证据卡引了同样的行号，但没有回应写回问题。其余三项双方都判无。",
+      "evidence": "tools/edit_anthropic/bin/str_replace_editor#L356-L362; tools/edit_anthropic/bin/str_replace_editor#L576-L577; tools/edit_anthropic/bin/str_replace_editor#L634-L641"
+    },
+    "F30": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "project_rules"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "project_rules 判定句收“用户写的、每个会话自动装载的常驻说明，写在设置项里”的情形，并按 R2 算添加内容；默认入口每次启动都自动读的配置里，agent.templates.system_template 由用户写正文，每个会话都渲染成系统消息，符合该句。没有技能、角色、工作流或按名调用的模板，executable_items 为 []。",
+      "evidence": "config/default.yaml#L6-L7; sweagent/agent/agents.py#L603-L615"
+    },
+    "F31": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "AbstractAgentHook 经 DefaultAgent.add_hook 在 API 参考里公开。除双方都认的 session_start、model_call、tool_before_after、end 外，_append_history 在初始任务消息入历史、交给模型之前会通知钩子（消息添加事件），对应 input 事件点；甲漏了这一项。",
+      "evidence": "sweagent/agent/hooks/abstract.py#L37-L49; sweagent/agent/agents.py#L556-L559"
+    },
+    "F36": {
+      "choice": "gemini",
+      "status": "known_absent",
+      "value": [],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "默认入口全自动运行：没有阻塞审批或提问，没有离开对话流的通知，也没有持久待办。.traj 的 info（exit_status、submission、model_stats）是运行记录和评测产物，归 F17；不是框架为交还给人而定义的、含目标、完成情况、遗留问题的交接对象，属于“普通的结果文本和改动摘要展示”，而且 inspector 是另一个子命令。",
+      "evidence": "sweagent/agent/agents.py#L1255-L1258; sweagent/run/inspector_cli.py#L104-L113"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "两位读者差在 shell 的人工阶段算不算 user_stepwise。shell/sh 是原生子命令、用内置 default_shell.yaml（R3 第二档），但其模型阶段仍是 model_loop（主取值，excludes_value 排除）；Ctrl+C 切入的 HumanModel 只是 input() 取人工命令、无模型调用（docs/config/models.md L139 明说人工输入替代 LM 输出），属『用户直接执行单条命令、不经模型』，按 F01 scope_rule 不算控制方式、也不进 secondary_modes，且不符合 user_stepwise『每完成一个模型回复就交还控制权』（人工阶段没有模型回复）。RetryAgent 需改代理设置属 R3 第三档；其余子命令为回放/离线，run-api 的 server 模块不在快照。故取甲 []。",
+        "evidence": "sweagent/agent/extra/shell_agent.py#L80-L98; sweagent/agent/models.py#L344-L403; docs/config/models.md#L139"
+      }
+    },
+    "F23": {
+      "prompt_only": {
+        "choice": "gemini",
+        "value": "absent",
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "两位读者差在 instance_template 的『只改非测试文件』算不算产品交代的限制。prompt_only 只收作为模式/设置/内置角色交代、且只靠提示落实的限制；该句（L19-L20）与复核提示（L55-L56）是任务说明里的一般性指引（『DON'T have to』『please revert』），不是具名限制模式、设置或角色，按一般建议处理。核对清单各项（默认模式、不改设置可切换的内置模式、默认调用的子代理/角色、文档列出的限制设置）中交代的限制都有代码检查（should_block_action L353-L368、超时、费用上限、apply_patch_locally/open_pr），无一项只靠提示。submit 无条件收改动、过滤器不拦测试写入属实，但那只说明任务指引无代码检查，不构成产品交代的限制模式。故取甲 absent。",
+        "evidence": "config/default.yaml#L19-L20; config/default.yaml#L55-L56; sweagent/tools/tools.py#L353-L368"
+      }
+    },
+    "F29": {
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [
+          "internal_code",
+          "user_script"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按 R2，往默认开放的扩展点里加一条自带定义的内容（带 config.yaml 和 bin/ 脚本的工具包）算添加内容，不算改设置；sweagent run 不带 --config 时自动加载的配置里，bundles 列表就是这样的扩展点，追加一个自写工具包不需要加参数或换子命令，所以 user_script 也是所选入口直接开放的。",
+        "evidence": "config/default.yaml#L41-L44; sweagent/tools/tools.py#L167-L195; sweagent/tools/bundle.py#L17-L57"
+      }
     }
   }
 }

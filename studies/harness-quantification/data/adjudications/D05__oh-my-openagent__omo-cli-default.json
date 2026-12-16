@@ -1,18 +1,18 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "D05__oh-my-openagent__omo-cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-5",
-    "gpt": "batch-5"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Gemini 4 Neon (gemini-4-neon)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
     "F02": {
@@ -20,14 +20,13 @@
       "status": "known",
       "value": "executable_flow_constraint",
       "unknown_reason": null,
-      "settled_by": "third_reader",
+      "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "gpt"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "两位读者对事实认定一致（ulw-loop SDK 默认预备、技能默认进 available_skills），分歧在 completeGoals/续跑/checkpoint 算不算“框架按计划条目推进”。代码里 startNextUlwLoop 由框架在目标表里先续 in_progress、否则取首个合资格 pending 条目并置为当前目标，agent_settled 时有未完成目标就注入续跑，checkpoint 不满足本条及全计划验收就拒绝完成，这就是按计划条目逐条推进；目标表是任务中由 createGoals 产出的计划，不是 R8 排除的脚本或工作流定义。模型不经用户命令就能读随包技能并在默认 eval 里调用 SDK，按 R3 第一档（技能说明“用户要时用”不排除），按 F02 判定顺序优先于 todo 的 structured_task_list。",
-      "evidence": "packages/omo-codex/plugin/components/ulw-loop/src/plan-crud.ts#L45-L47,L152-L192; packages/omo-codex/plugin/components/ulw-loop/src/sdk/factory.ts#L196; packages/omo-codex/plugin/components/ulw-loop/src/checkpoint.ts#L155-L180; packages/omo-senpi/src/components/ulw-loop/index.ts#L21-L24,L152-L186; packages/omo-senpi/src/extension/compose.ts#L100-L116; packages/omo-senpi/src/components/bundled-skills/index.ts#L24-L61; packages/omo-senpi/skills/ulw-loop/SKILL.md#L1-L30"
+      "rationale": "按 F02 判定顺序先看 executable_flow_constraint。ulw-loop 组件无条件默认注册，随包技能经 resources_discover 进入 available_skills，模型不经用户命令就能用默认 eval 调 SDK 建计划；框架会按计划挑下一条、拒绝缺证据的检查点，计划未完成时还会自动续发，属于按计划条目推进或拦截，按 R3 第一档算默认。甲把这条路径当成只能由用户用命令进入，但配置记录写明关键词或技能都能触发，不需要斜杠命令。",
+      "evidence": "packages/omo-codex/plugin/components/ulw-loop/src/plan-crud.ts#L152-L183; packages/omo-codex/plugin/components/ulw-loop/src/checkpoint.ts#L171-L219; packages/omo-senpi/src/extension/compose.ts#L93-L115"
     },
     "F03": {
       "choice": "gpt",
@@ -44,103 +43,25 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 R3 第一档与 F03 verification_condition 判定，ulw-loop 组件默认无条件注册、SDK 环境变量激活即设且技能在 <available_skills> 中，模型无需用户命令即可经 eval 启动；回合结束时 agent_settled 检查未完成目标并续跑，标记完成需经 checkpoint 与 quality-gate 校验结构化验收字段及磁盘报告/证据文件存在性，不满足即拒，应计 verification_condition。",
-      "evidence": "packages/omo-codex/plugin/components/ulw-loop/src/checkpoint.ts#L155-L215; packages/omo-codex/plugin/components/ulw-loop/src/evidence.ts#L196-L205; packages/omo-senpi/src/components/ulw-loop/index.ts#L306-L321"
+      "rationale": "F03 范围包括自动派生的子任务。反思、事实抽取、Kibitzer 能多步用工具，按 R4 算子代理，它们默认的 15 分钟、90/300 秒时限和事实抽取的 8 次请求上限都会强制停下，记 budget，与 F12 hard_stop 一致。另外，模型能自行进入的 ULW 计划要求准则通过、验证批次关闭、质量门通过才能完成，不满足就续跑，属于框架拦住结束，记 verification_condition。甲只记了主循环的两项。",
+      "evidence": "packages/omo-codex/plugin/components/ulw-loop/src/checkpoint.ts#L171-L219; packages/omo-senpi/src/components/memory/facts-oversized-budget.ts#L5-L11; packages/omo-senpi/src/components/ulw-loop/index.ts#L14; packages/omo-senpi/scripts/qa/fused-equivalence-golden/linux-x64/E21.json#L331-L374"
     },
-    "F04": {
-      "choice": "opus",
+    "F12": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "call_retry",
-        "model_self_repair",
-        "framework_input_repair"
+        "output_limit",
+        "call_count",
+        "time"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F04 与 R6 判定：model_self_repair 双方一致；call_retry 有引擎 agent_end.willRetry、AgentSettledEvent 不含自动重试定义及引擎默认约 62s 指数退避同模型重试说明佐证；framework_input_repair 确有 task 工具的 prepareArguments 在校验前截断超长 task_summary 并丢弃与 prompt 互斥的填充 tasks 使调用免于校验失败。乙所引 facts parked 仅静默写账本，不暂停任务也不主动请用户决定，不符 escalate_to_human。",
-      "evidence": "packages/omo-senpi/src/components/ulw-execute-continuation/agent-end-eligibility.ts#L6-L53; packages/omo-senpi/src/components/memory/AGENTS.md#L42; packages/senpi-task/src/task-summary.ts#L1-L14; packages/omo-codex/plugin/components/ulw-loop/src/checkpoint.ts#L91-L114"
-    },
-    "F09": {
-      "choice": "opus",
-      "status": "known",
-      "value": "adapter_layer",
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F09 unknown_rule 与 R6 判定，omo 原生进程内嵌 senpi/pi-ai，官方文档与导入器明载核心内置 openai-completions、anthropic-messages、openai-responses 三种不同线协议，用户添加 models.json 配置或 /login 即可直连切换，可推断为 adapter_layer。",
-      "evidence": "docs-pages.txt L377（Setup migration：Custom providers）; packages/omo-native/bin/lib/setup-opencode-providers.js#L19-L25"
-    },
-    "F10": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "native_structured",
-        "protocol_translation",
-        "script_dispatch"
-      ],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
       "picks": {
         "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r2": "gpt"
       },
-      "rationale": "分歧只在 native_structured：读者一认为引擎在快照外、只有参数模式等线索。快照里有用真实 senpi CLI 对假模型服务录下的请求体金样：POST /v1/chat/completions 带 tools（type: function）和 tool_choice，后续请求的历史里有 assistant 的 tool_calls 条目和 role: tool 的结果，这正是走模型接口原生工具调用字段的直接证据，超过 unknown_rule 所说的线索门槛；金样走的是 OpenAI 兼容接口，钉住的 Anthropic 路径同为原生调用属推断，置信度宜低。protocol_translation、script_dispatch 双方一致。",
-      "evidence": "packages/omo-senpi/scripts/qa/fused-equivalence-e2e.mjs#L2-L23; packages/omo-senpi/scripts/qa/fused-equivalence-golden/darwin-arm64/E21.json#L7-L52,L930-L996"
-    },
-    "F13": {
-      "choice": "opus",
-      "status": "known",
-      "value": "sequential_messages",
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
-      },
-      "rationale": "分歧在材料是否足以归类。除 context-tail.ts 对钉住引擎投影的描述（压缩条目只定位起点，属一刀切）外，快照里的测试夹具直接实例化引擎核心 Agent、跑完后从 session.state.messages 取消息，说明运行中维护的是一份消息列表；每次模型调用前 context 事件交给扩展的是 messages 数组；录下的请求体也是逐轮累积的消息历史。按 F13 scope_rule，投影只在载入或压缩后重建列表、其余每轮直接取列表的仍记 sequential_messages；编辑类条目的处理看不到，但不影响每轮取运行中列表这一点，置信度 low。",
-      "evidence": "packages/omo-senpi/src/extension/hand-browser-placement.test-fixture.ts#L125-L140; packages/omo-senpi/src/components/thread/remote/context-tail.ts#L5-L17; packages/omo-senpi/src/components/thread/remote/ports.ts#L243-L251; packages/omo-senpi/src/components/ultrawork/index.ts#L159-L185; packages/omo-senpi/scripts/qa/fused-equivalence-golden/darwin-arm64/E21.json#L930-L990"
-    },
-    "F14": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "truncation",
-        "summarization"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F14 与 R6 判定：truncation 双方一致；summarization 有充分依据，钉住引擎默认开启自动压缩（facts-oversized-child 需显式 setAutoCompactionEnabled(false) 关闭）、按用量自适应阈值触发必需自动压缩，压缩产出摘要条目并从 firstKeptEntryId 起保留原文，配置文档亦载明 compaction 模型覆盖与 on_compaction 触发。",
-      "evidence": "packages/omo-senpi/src/components/ulw-execute-continuation/agent-end-eligibility.ts#L22-L26; packages/omo-senpi/src/components/memory/AGENTS.md#L92; packages/omo-senpi/src/components/memory/prompt.ts#L266-L285"
-    },
-    "F15": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "user_specified",
-        "keyword",
-        "structural_index"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F15 user_specified 判定，官方 OmO Native 指南明写钉住引擎自带 @path（带模糊补全与 Tab 接受）用于在输入里附加文件，结合双方一致的 keyword（grep）与 structural_index（ast-grep MCP），应含 user_specified。",
-      "evidence": "docs/guide/migrating-from-opencode.md#L119-L134"
+      "rationale": "按 R7，集合只确认部分成员时记 known，不写 unknown。自动派生的事实抽取子代理（R4）默认有 4096 输出 Token 和 8 次请求的硬上限，反思/Dream/事实抽取默认 15 分钟，Kibitzer 默认 90/300 秒，到限都会中止，构成 output_limit、call_count、time 三个 hard_stop。Senpi 引擎主回合的上限未确认，按 R10 写进 value_note 即可，不需要把整个字段记成 unknown。",
+      "evidence": "packages/omo-senpi/src/components/memory/facts-oversized-budget.ts#L5-L11; packages/omo-senpi/src/components/memory/facts-oversized-child.ts#L46-L83; packages/omo-senpi/src/components/memory/facts-run-storage.ts#L17-L23; packages/omo-senpi/src/components/memory/worker/runner-execution.ts#L54-L68"
     },
     "F17": {
       "choice": "gpt",
@@ -148,7 +69,8 @@
       "value": [
         "messages",
         "event_log",
-        "state_snapshot"
+        "state_snapshot",
+        "external_reference"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -156,65 +78,17 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F17 scope_rule“分开存放的几份记录各自判”，除含控制条目的会话树/DAG WAL（event_log）及检查点/任务记录（state_snapshot）外，默认启用的 memory 组件还在 session_start 与 agent_settled 时将过滤控制条目后的纯消息投影增量落盘为独立的 runtime/transcripts/<session>/transcript.jsonl，应另记 messages。",
-      "evidence": "packages/omo-senpi/src/components/memory/journal-wiring.ts#L127-L173"
+      "rationale": "按 R8，一个机制指同一条写入路径。memory 默认写的 transcript.jsonl 是另一条只有消息、没有控制条目的路径，记 messages；Senpi 会话文件带 compaction 条目，记 event_log；默认 workflow 工具为 DAG 写的 WAL 检查点会被恢复流程读取，记 state_snapshot；节点结果另存文件、运行记录只留引用，记 external_reference。甲只记了会话文件这一条路径。",
+      "evidence": "packages/memory-core/src/journal/store.ts#L40-L52; packages/omo-senpi/src/components/memory/prompt.ts#L266-L285; packages/senpi-task/src/dag/journal.ts#L85-L125; packages/senpi-task/src/dag/results.ts#L55-L90; packages/senpi-task/src/dag/scheduler-projection.ts#L45-L89"
     },
-    "F18": {
-      "choice": "opus",
-      "status": "known",
-      "value": "rebuild_and_rerun",
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F18 unknown_rule 与 R6，官方 Native 文档明载引擎提供 omo -c、omo -r、/sessions、/resume 且恢复会话从历史重建转录；源码调用引擎 SessionManager.open 重建会话时不重放原提示并回到 IDLE，尾部停在中止或未答时引擎不自行接续，可推断为 rebuild_and_rerun。",
-      "evidence": "docs/guide/migrating-from-opencode.md#L119-L125; packages/senpi-task/src/runners/in-process/child-handle.ts#L381-L386; packages/senpi-task/src/manager/manager-respawn.ts#L251-L256"
-    },
-    "F19": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "conversation",
-        "task_plan",
-        "tool_results",
-        "subagent_links"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F19 判定：tool_results 与 subagent_links 双方一致；conversation 随默认恢复入口从会话历史投影重建回到上下文；task_plan 按现行码本“恢复时自动带回的目标不论由工具还是命令设立都计入、不按 R3 第二档排除”，ulw-loop 与 ulw-execute-continuation 在恢复原会话后均自动读取持久化计划并驱动续跑。",
-      "evidence": "packages/omo-senpi/AGENTS.md#L42-L43; packages/omo-senpi/src/components/ulw-loop/index.ts#L152-L187"
-    },
-    "F20": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "session_branch",
-        "idempotency_key"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 F20 与 R6 判定：idempotency_key 双方一致；session_branch 有官方 Native 文档直接记载钉住引擎提供 /fork 分叉当前会话与 /tree 显示分支树（且保留 /sessions、/resume 切换），源码亦多处按分支树与分支摘要投影，应计 session_branch。",
-      "evidence": "docs/guide/migrating-from-opencode.md#L125; packages/omo-senpi/src/components/thread/remote/context-tail.ts#L8-L10"
-    },
-    "F26": {
+    "F28": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "user",
-        "main_agent",
-        "workflow",
-        "event_scheduling",
-        "framework_internal"
+        "synchronous_return",
+        "async_wait",
+        "shared_board",
+        "cancel_propagation"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -222,8 +96,154 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按现行码本 F26 判定（“定时器到点直接起的代理运行记事件调度，不记 framework_internal”），默认启用的 memory.dream 通过 setTimeout 空闲 30 分钟定时器到点直接触发 launch，派生独立 detached senpi -p --tools bash,edit 代理进程，不经主代理决定，除双方一致四项外应计 event_scheduling。",
-      "evidence": "packages/omo-senpi/src/components/memory/dream-trigger.ts#L1-L11,L144-L177"
+      "rationale": "按 shared_board 判别要点：DAG 运行记录由框架维护、结构固定，框架替各节点代理把最终输出和结果工件写进同一份记录，协调者能用默认 workflow 工具取快照汇总。写入的是结果，不只是运行状态，符合 shared_board。甲只核对了团队工具，没有核对 DAG 这条路径。",
+      "evidence": "packages/omo-senpi/src/components/task/dag-tool.ts#L43-L53; packages/senpi-task/src/dag/scheduler-projection.ts#L45-L89"
+    },
+    "F30": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "project_rules",
+        "skill_directory",
+        "role_template",
+        "workflow_definition",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "workflow_definition：随包的 dag-library 按名字从约定目录加载 JSON 图，交给工作流运行时按依赖逐步派发，符合“以文件保存、按名调用、框架推进”。prompt_template：bare-skill-command 的宿主命令表把用户提示模板和技能分开，说明另有独立的命令装载路径，按判定句计入。甲只把后者放进 unresolved，也没有看到 dag-library。",
+      "evidence": "packages/omo-senpi/plugin/runtime/dag/library.js; packages/omo-senpi/skills/dag-library/SKILL.md#The shape; packages/omo-senpi/src/components/skill-commands/bare-skill-command.ts#L37-L57; docs/reference/features.md#Custom Commands"
+    },
+    "F31": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "end",
+        "context_compaction",
+        "session_start"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "按 R5，计入同一发行版官方有文档的入口。docs/reference/omo-json.md 写明可以在 settings.json 的 packages 里添加自定义扩展包，plugin/README.md 也给出了本地扩展包的安装方法，所以入口不只存在于源码里。OmO 本体就是能单独停用的随包扩展，挂的处理器覆盖 input、context、tool、end、compact、session_start 等阶段，按 R2 算默认在用。乙记 known 成立；甲以闭源为由记 unknown，不成立。",
+      "evidence": "packages/omo-senpi/plugin/README.md#Install; docs/reference/omo-json.md#memory (Native harness); packages/omo-senpi/src/extension/types.ts#L82-L141; packages/omo-senpi/src/components/ulw-loop/index.ts#L96-L185"
+    },
+    "F32": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F32 scope_rule 规定：只经官方 SDK 对接、没有线协议文档的本机服务，按 library 记。omo-thread.md 的“For scripts in JavaScript”一节给出了同一安装随附的 Thread SDK，可以连 TUI 的本机端点发任务，而 rpc 线协议没有公开文档，正属于这一例外。甲只记了 cli_subprocess。",
+      "evidence": "docs/reference/omo-thread.md#For scripts in JavaScript; packages/omo-senpi/src/components/thread/AGENTS.md#live-surface.ts; packages/omo-senpi/plugin/runtime/thread-sdk/sdk.js"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gpt",
+        "value": [
+          "explicit_workflow",
+          "event_scheduling"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "workpool 默认注册，exposure 为 search，模型按名就能懒激活（R3 第一档）。激活后由分派器按队列和工作代理的空闲事件推进同一批工作，模型调用只是被调度的单元，符合 event_scheduling；按嵌套层计入 secondary_modes。explicit_workflow 双方一致。",
+        "evidence": "packages/senpi-task/src/workpool/dispatcher.ts#L219-L249; packages/omo-senpi/src/components/task/index.ts#L307-L345"
+      }
+    },
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按 R4，Kibitzer、反思、事实抽取都能多步调用工具，算自动派生的子代理，已经计入主取值 per_role，不是辅助调用。真正的辅助调用（标题、压缩、引擎内置联网工具）的型号都未确认，按子维度总则，一项都确认不了时写 null。",
+        "evidence": "packages/omo-senpi/src/components/memory/facts-in-process-launch.ts#L103-L143; docs/reference/configuration.md#Reflection; docs/reference/configuration.md#Recall (recollections)"
+      }
+    },
+    "F13": {
+      "layers": {
+        "choice": "gpt",
+        "value": [
+          "sequential_messages"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按 layers 规则，必含 value 那一层，只有一层时只写那一项。sequential_messages 已经确认，是否还有一层折叠未知，按子维度总则写进 value_note，不应因此整层写 null。",
+        "evidence": "packages/omo-senpi/src/components/thread/remote/context-tail.ts#L5-L16; packages/omo-senpi/src/components/memory/prompt.ts#L266-L285"
+      }
+    },
+    "F23": {
+      "prompt_only": {
+        "choice": "gpt",
+        "value": "present",
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "内置的 omo-native-gate-reviewer 默认可派，它的提示把写入限制在报告工件里，但工具表仍给了通用的 write 和 bash，这条限制只靠提示落实，应记 present。甲认为三件套“未声明只读”，漏看了这条提示里的写入范围限制。",
+        "evidence": "packages/senpi-task/src/agents/builtin/gate-reviewer.ts#L8-L50"
+      }
+    },
+    "F33": {
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [
+          "user_interaction",
+          "api"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按 R5，所选入口自动拉起、外部程序不另配凭据就能按文档连上的本机服务算直接开放。omo-thread.md 说明，SDK 可以直接经默认 TUI 自己的端点让空闲会话开始新一轮，所以 api 进 via_default_entry，与 F32 via_default_entry 记 library 一致。",
+        "evidence": "docs/reference/omo-thread.md#For scripts in JavaScript; packages/omo-senpi/src/components/thread/AGENTS.md#live-surface.ts"
+      }
+    },
+    "F36": {
+      "unresolved": {
+        "choice": "gpt",
+        "value": [
+          "resumable_todo"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gpt"
+        },
+        "rationale": "两位读者差在 R7 迹象门槛：读者二要求确认默认入口把暂停运行呈现为待人处理事项，但那正是引擎 TUI 在快照外、无法确认的部分，也是该项只能进 unresolved 而非 value 的原因。核对快照：user_stop 运行持久保存且被自动恢复明确排除（recovery.ts L214），模型侧 resume 被拒并写明“Only the user's Resume on the parent session may restart this run”（dag-tool.ts L216-L220），重启后桥接保持用户的 Stop、只有用户的 Resume 才释放（run-pause-bridge.ts L41-L57），且该机制默认接线（engine.ts L315）、workflow 工具默认注册属 R3 第一档——迹象对着 resumable_todo 判定句的关键条件“持久保存＋明确等人决定是否恢复”，不是只说明相关状态存在，按 R7 与 F36 unknown_rule 应记疑似成员。读者一另引的 ULW needs_user_decision 证据属关键词/技能激活的第二档可选路径，按 R7 不算迹象，但 DAG 一处已足够支撑乙的 unresolved。",
+        "evidence": "packages/senpi-task/src/dag/recovery.ts#L205-L225; packages/omo-senpi/src/components/task/dag-tool.ts#L216-L220; packages/omo-senpi/src/components/task/run-pause-bridge.ts#L41-L57; packages/omo-senpi/src/components/task/engine.ts#L315"
+      }
     }
   }
 }

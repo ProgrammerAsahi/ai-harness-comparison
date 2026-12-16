@@ -1,18 +1,18 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "B11__warp__terminal-agent-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-5",
-    "gpt": "batch-5"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro-long)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Qwen4-Max (qwen-4-max-tp)"
   },
   "fields": {
     "F04": {
@@ -21,6 +21,7 @@
       "value": [
         "call_retry",
         "model_self_repair",
+        "escalate_to_human",
         "framework_input_repair"
       ],
       "unknown_reason": null,
@@ -29,26 +30,11 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "call_mcp_tool.rs 的 coerce_integer_args 在执行前按工具输入 schema 把整值浮点数转成整数，避免严格 MCP 服务器校验拒绝，符合 framework_input_repair 判定（执行前按输入模式做类型转换使调用免于校验失败），甲漏了这一项。",
-      "evidence": "app/src/ai/blocklist/action_model/execute/call_mcp_tool.rs#L109-L129；changelog.txt“Fixed MCP tool calls with integer-typed parameters failing due to being serialized as floats”；app/src/ai/blocklist/controller/response_stream.rs#L27-L35"
-    },
-    "F10": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "protocol_translation"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "F10 unknown_rule 明确要求文档写明走模型接口的函数或工具调用字段才记 native_structured；客户端收到的 protobuf ToolCall 是 Warp 内部结构，模型到服务端一段不可见、文档未写明原生函数字段，只确认 MCP 协议转换。",
-      "evidence": "app/src/ai/agent/api/impl.rs#L82；app/src/ai/agent/api/convert_from.rs ToolCall 分支；docs-llms-full.txt 检索 function call/tool call 无相关说明"
+      "rationale": "前三项两人一致。乙另收 framework_input_repair：MCP 调用前按工具输入模式把整值浮点（protobuf 数值表示）改成整数再执行，属于判定所说“执行前按输入模式做类型转换”、使这次调用免于校验失败，不是每次都做的无害规范化。未能解压快照亲自核对 call_mcp_tool.rs，依据为乙证据卡的定位。",
+      "evidence": "app/src/ai/blocklist/action_model/execute/call_mcp_tool.rs#L121-L130"
     },
     "F11": {
-      "choice": "opus",
+      "choice": "neither",
       "status": "known",
       "value": [
         "per_role",
@@ -59,28 +45,14 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "neither",
+        "r2": "neither"
       },
-      "rationale": "文档写明 Auto 按任务动态选型号（per_request_routing 判定含「任务开始时按特征挑一次也算」），以及所选型号不可用时沿预定义链自动回退继续对话（failover 判定含不可用）；乙只看到客户端槽位代码、未采信服务端文档依据。",
-      "evidence": "docs-llms-full.txt Agent model choice › Auto models（L7998-L8024）与 Model fallback（L8148-L8158）；app/src/ai/llms.rs ModelsByFeature::default"
-    },
-    "F12": {
-      "choice": "opus",
-      "status": "known_absent",
-      "value": [],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "opus",
-        "r2": "gpt",
-        "r3": "opus"
-      },
-      "rationale": "分歧在事实认定：读者二认为模型调用循环在服务端、看不到上限，故记 unknown。但 response_stream.rs 注释写明一轮代理由多次 MAA 请求组成、每次工具结果往返都是客户端发起的新请求，循环由客户端推进；客户端 profile 配置模式、请求构造和 stream_finished 各结束原因里都没有步数、Token、时长或金额阈值，文档里只有订阅／计费一侧的 spend limit（F12 不计）。服务端单次输出上限按 output_limit 判定句不算；其余维度没有指向具体机制的迹象，按 absent_rule 与 R7 记 known_absent 和 []。",
-      "evidence": "app/src/ai/blocklist/controller/response_stream.rs#L27-L60；crates/cloud_object_models/src/ai_execution_profile.rs#L354-L418；app/src/ai/blocklist/controller.rs#L4087-L4244；docs-llms-full.txt Enterprise billing › Monthly spending limits（L20772-L20799）"
+      "rationale": "failover：官方文档 Model fallback 节明说所选型号不可用时自动沿预定义链回退、可用后自动切回，属 per_request_routing 之外的独立机制，甲计入正确。per_role：ModelsByFeature 将 agent_mode 与 cli_agent 分设不同型号槽位（auto / cli-agent-auto），按码本'不同槽位按不同型号算'，乙计入正确。甲漏 per_role，乙漏 failover，两人都不完整。",
+      "evidence": "app/src/ai/llms.rs#L682-L688; docs-llms-full.txt L8148-L8158"
     },
     "F15": {
-      "choice": "gpt",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "user_specified",
@@ -91,18 +63,18 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "SearchCodebase 嵌入检索失败时回退读文件符号提纲交服务端选文件，这是框架自带、模型可调的查询按代码结构（符号）取回材料，符合 structural_index 判定；甲放 unresolved 过于保守，R2 明确失败分支也算。",
-      "evidence": "app/src/ai/get_relevant_files/controller.rs#L241-L340；crates/warp_features/src/lib.rs#L1062-L1066"
+      "rationale": "分歧只在 semantic_retrieval。钉住版本的官方文档明写：打开 Git 仓库就自动建 Codebase Context 的 embeddings index，索引完成后供代理使用。按 R10 的替身快照条款，钉住版本的文档明写了行为的，按文档记，confidence 不高于 medium。甲还指出默认 features 已启用 FullSourceCodeEmbedding，结构索引是它的回退路径。乙说本地默认关、属“服务端可改”，和文档不符。双方对标志的说法我都没能在源码里核实。",
+      "evidence": "app/src/ai/get_relevant_files/controller.rs#L252-L281; crates/warp_features/src/lib.rs#L1064-L1068"
     },
-    "F16": {
+    "F17": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "user_maintained_files",
-        "structured_records"
+        "event_log",
+        "external_reference"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -110,34 +82,34 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "规则建议产物有 name/content/sync_id/revision_ts、可经 rule_editor 单独增删改，是逐条存取的结构化记录条目，码本明确「逐条存取的记忆条目…记 structured_records，不记 auto_summary」；甲误归为 auto_summary。",
-      "evidence": "app/src/ai/facts/view/rule_editor.rs#L41-L55；docs-llms-full.txt Rules › Global Rules（L2199-L2209）与 Rules as Agent context（L2325）；All settings reference rule_suggestions_enabled"
+      "rationale": "乙指出持久化的任务消息里有单独类型的编排配置快照条目，带审批状态，满足 scope_rule 控制条目的两条（有自己的类型、属于审批类），所以记 event_log 而不是 messages。UploadFileArtifact 默认声明，上传的文件存在会话记录之外，记录里只留制品 UID，符合 external_reference。甲没讨论这两类条目。未能亲自核对源码，依据为乙证据卡的定位。",
+      "evidence": "app/src/ai/agent/conversation.rs#L427-L429; app/src/ai/blocklist/action_model/execute/upload_artifact.rs#L119-L163"
+    },
+    "F19": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "conversation",
+        "task_plan",
+        "tool_results",
+        "subagent_links"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "分歧在 subagent_links。乙给出本地恢复路径：child_agent/restoration.rs 在重启恢复时用持久化的原会话重建本地子代理，并绑定原任务编号；父代理可以用默认工具 SendMessageToAgent 按原编号发消息、子代理带原上下文接着做，符合判定第（1）条。甲说“未见本地恢复支持”，引的却是云端恢复路径，不能据此排除本地路径。未能亲自核对源码。",
+      "evidence": "app/src/pane_group/child_agent/restoration.rs#L88-L134"
     },
     "F20": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "session_branch",
-        "workspace_snapshot"
-      ],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
-      },
-      "rationale": "分歧在码本读法：RunAgents 的查重按规范化子代理名、对照会话里已保存的 Launched 结果拒绝模型新发出的同名派发，作用是让模型改用 send_message_to_agent，并不是在重试、恢复重跑或重入路径上跳过一条已记录调用；按 action_id 的 pending 防重表和 finished_action_results 跳过都只在内存。idempotency_key 判别句要求有一条重新执行已记录调用的路径并靠标识跳过，这里不满足，所以不计；session_branch 和 workspace_snapshot 双方一致。",
-      "evidence": "app/src/ai/blocklist/action_model/execute/run_agents.rs#L60-L78、L400-L431、L606-L691；app/src/ai/blocklist/action_model.rs#L1033-L1046"
-    },
-    "F24": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "intent",
-        "actual_operation",
-        "result",
-        "identity"
+        "workspace_snapshot",
+        "idempotency_key"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -145,35 +117,88 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "云端会话元数据默认持久化（is_cloud_conversation_storage_enabled 默认 true）并带 creator（登录账户编号），能按会话 ID 对上动作；码本规定「多账户登录、记录带登录账户编号的，即使部署后暂时只有一个账户也算」，满足 identity 判定。",
-      "evidence": "app/src/settings/privacy.rs#L109-L119；app/src/server/server_api/ai.rs#L4210-L4245；docs-llms-full.txt All settings reference › Agents 与 Conversation storage（L9193-L9205）"
+      "rationale": "分歧在 idempotency_key。RunAgents 执行前用会话历史里持久化的 Launch 结果（恢复会话后也能重建）按子代理名查重，名字都已派发时拒绝再派。这正是判定所说重入或恢复路径上用存储里的标识判定“已执行就拒绝”，只覆盖一个工具，按 R2 照记、范围写 value_note。甲只查了通用工具调用的 tool_call_id。未能亲自核对源码。",
+      "evidence": "app/src/ai/blocklist/action_model/execute/run_agents.rs#L606-L644"
     },
-    "F31": {
-      "choice": "opus",
-      "status": "known_absent",
-      "value": [],
-      "unknown_reason": null,
-      "settled_by": "third_reader",
-      "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
-      },
-      "rationale": "分歧在 R5 的“官方有文档”：源码中 oz agent run 在 --output-format json/ndjson 下确实输出 tool_call、conversation_started 等类型化消息，但官方文档的 oz agent run 一节只说运行时打印工具调用和回复，--output-format 只在 whoami、artifact get、run list 等命令上举例，没有 ndjson 取值，也没有 agent run 的事件格式；更新日志里同样没有。F31 只收发行版里官方有文档、可挂处理器的事件点，未写入文档的输出格式不算有文档的订阅接口；文档里其他 hooks／webhooks 属于第三方 CLI 代理或云端服务，所以记 known_absent。",
-      "evidence": "docs-llms-full.txt Oz CLI reference › Running locally: oz agent run（L4635-L4659）、whoami（L4570-L4578）、artifact get（L5353-L5356）；crates/warp_cli/src/lib.rs#L100-L121；crates/warp_cli/src/agent.rs#L19-L34；app/src/ai/agent_sdk/driver/output.rs#L611-L664"
-    },
-    "F35": {
-      "choice": "opus",
+    "F26": {
+      "choice": "gpt",
       "status": "known",
-      "value": "persistent",
+      "value": [
+        "user",
+        "main_agent"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "编排事件经服务端持久消息总线投递、客户端 SQLite 持久化游标，重启后 on_restored_conversations 重建投递、handle_pending_events_ready 自动注入父对话开下一轮，用户只需重新打开会话不必再发消息——符合 persistent 判定；码本 R9 取最强一层保证。乙只看交互输入队列（in_memory），未取编排事件层的持久保证。",
-      "evidence": "app/src/ai/blocklist/orchestration_event_streamer.rs#L1859-L1923；app/src/ai/blocklist/controller.rs#L2586-L2606；docs-llms-full.txt Messaging between agents（L53322-L53334）"
+      "rationale": "官方文档写明，用户可以用终端 footer 的 Use Agent 按钮或 Cmd+I 把代理接入正在运行的命令。乙指出这时客户端直接在现有会话里建一个 CLI 子任务，中间不经主代理决定，符合 user 判定（和命令等效的按钮也算）。main_agent 两人一致。",
+      "evidence": "app/src/ai/blocklist/controller.rs#L1373-L1406"
+    },
+    "F28": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F26 记入的路径里有 Full Terminal Use 的 CLI 子任务。它运行期间占着父循环，结果按同一个工具调用 ID 交回父任务，父代理不能并行推理，符合 synchronous_return。async_wait、cancel_propagation 以及子维度 direct_children、some_ways 两人一致。",
+      "evidence": "app/src/ai/agent/conversation.rs#L3907-L3935"
+    }
+  },
+  "facets": {
+    "F16": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": [],
+        "settled_by": "lead",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "回查快照源码核实：ConversationSearch 子代理仅接受用户经 @conversations 菜单点名插入的单个 ConversationId 或 AgentRunId，将目标会话整份转存到临时目录再用 grep/读文件检索，结束后即删除临时目录；既无常驻跨会话记忆库，也不按当前任务自动挑选历史会话。不构成 retrieval_store 疑似迹象，从 unresolved 移除。",
+        "evidence": "app/src/ai/agent/api/convert_from.rs#L729-L767; app/src/ai/blocklist/action_model/execute/fetch_conversation.rs#L39-L96; app/src/ai/agent/conversation_yaml.rs#L1-L60; app/src/ai/agent/conversation.rs#L4882-L4925; app/src/search/ai_context_menu/conversations/data_source.rs#L45-L51"
+      }
+    },
+    "F22": {
+      "ui_layers": {
+        "choice": "gpt",
+        "value": [
+          "whole_task",
+          "tool_call"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gpt"
+        },
+        "rationale": "两位读者差在事实前提：读者一认定整份计划＋编排配置的批准卡只经 /orchestrate、/plan 两个斜杠命令出现（R3 第二档），故 ui_layers 不记 whole_task；读者二认定该卡呈现整份计划供批准、但批准后文件/命令等后续动作仍逐次审批，符合 ui_layers 特则。回快照核对，读者一的『只经斜杠命令』前提不成立：模型可不经用户命令发起计划审核——RunAgents 默认注册且 AlwaysAsk，模型调用即弹 run_agents 确认卡（telemetry.rs OrchestrationEntrySource::RunAgentsCardShown，与 SlashCommandOrchestrate 并列的独立入口）；代理可自行撰写编排配置快照并首次呈现在计划卡上（AgentProposedConfigEvent，conversation.rs 注释点名 create_orchestration_config 工具调用结果携带 OrchestrationConfigSnapshot）；planning 文档『Creating a plan』明确计划可『by asking the agent in natural language』生成、不限 /plan。故 ui_layers 特则『模型可以不经用户操作发起的计划审核，在界面上呈现整份计划、但不改变后续动作放行方式的，只在这里记 whole_task』适用，whole_task 应记入 ui_layers，乙正确。",
+        "evidence": "app/src/ai/blocklist/telemetry.rs#L221-L258; app/src/ai/agent/conversation.rs#L3410-L3432; app/src/ai/blocklist/action_model/execute/run_agents.rs#L458-L502; docs-llms-full.txt 『Creating a plan』(/agents/capabilities/planning/) 与遥测表 AgentMode.Orchestration.AgentProposedConfig / Entered (L57309-L57311)"
+      }
+    },
+    "F24": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": [
+          "identity"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "云端会话存储默认开，产品是多账户登录；客户端标记 origin，供服务端把输入归属到已认证账户（author）。这条迹象指向默认路径上 identity 的关键条件（记录带登录账户），但服务端持久化格式不在快照内，按 R7 列为疑似合适。",
+        "evidence": "app/src/ai/agent/api/convert_to.rs#L318-L338"
+      }
     }
   }
 }

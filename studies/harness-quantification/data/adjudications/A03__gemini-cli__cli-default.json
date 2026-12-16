@@ -1,23 +1,77 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A03__gemini-cli__cli-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "recode-1",
-    "gpt": "recode-1"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5"
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
+    "F04": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "call_retry",
+        "model_self_repair",
+        "escalate_to_human",
+        "framework_input_repair"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F04 scope_rule 明写：循环检测由框架直接发起确认、暂停等用户决定的，记 escalate_to_human。甲的证据卡（useGeminiStream submitQuery 循环确认，用户选保留或关闭检测后带原提示编号续跑；配额回退用 Promise 等用户选择）显示这条默认路径存在；乙只考虑了沙箱分支和 API 错误直接结束，没有处理循环确认。其余三项双方一致。",
+      "evidence": "packages/cli/src/ui/hooks/useGeminiStream.ts#L1956-L1985; packages/cli/src/ui/hooks/useQuotaAndFallback.ts#L218-L254"
+    },
+    "F12": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "output_limit",
+        "call_count",
+        "time"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "output_limit 判定：对截断有专门的续写、重试处理就算，不要求框架设默认上限。甲的证据卡（geminiChat processStreamResponse 把空输出 MAX_TOKENS 转成 InvalidStreamError，streamWithRetries 有限次重试）正是这种专门重试；乙因“未设默认 maxOutputTokens、截断只提示”而排除，漏了这条重试分支。按 hard_stop 规则 output_limit 同时进 hard_stop，甲的子维度一致。",
+      "evidence": "packages/core/src/core/geminiChat.ts#L1749-L1756; packages/core/src/core/geminiChat.ts#L740-L767"
+    },
+    "F14": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization",
+        "tool_result_replacement"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "tool_result_replacement 判定：已在上下文里的工具结果在后续轮次被整条换成占位、引用的，记本项；truncation 判定也写明“只针对工具结果、把整条结果换成占位的，记 tool_result_replacement”。ToolOutputMaskingService 每轮把旧 functionResponse 整条换成带文件路径的 <tool_output_masked> 占位，只针对工具结果，且发生在进入上下文时已有的截短（truncation）之后，属第二步，应另计；甲因占位里带预览片段而按先后顺序归 truncation，与这条判定不符。",
+      "evidence": "packages/core/src/context/toolOutputMaskingService.ts#L22-L380 (formatMaskedSnippet)"
+    },
     "F17": {
       "choice": "gpt",
       "status": "known",
       "value": [
+        "messages",
         "event_log",
         "state_snapshot",
         "external_reference"
@@ -28,40 +82,78 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F17 state_snapshot 判定「某一时刻工作区文件或执行状态的持久副本，而且恢复或回退流程会读取它」：编辑工具在 write-file.ts 的 resultDisplay 中持久化 originalContent（改前原文），rewindFileOps.ts 的 revertFileChanges 从记录里读取该原文恢复文件，与码本示例「每次改文件前把原文存一份，回退命令按它把文件改回去」完全吻合。scope_rule 排除的派生缓存、会话元数据、压缩提示快照均不适用；general.checkpointing 默认 false 排除的是 Git 影子仓库快照，不影响编辑工具自身保存的原文副本是否满足 state_snapshot 判定。",
-      "evidence": "packages/core/src/tools/write-file.ts#L547-L557; packages/core/src/core/geminiChat.ts#L1839-L1872; packages/core/src/services/chatRecordingService.ts#L1168-L1230; packages/cli/src/ui/utils/rewindFileOps.ts#L183-L257"
+      "rationale": "F17 scope_rule：分开存放的几份记录各自判。主会话 JSONL 含 $rewindTo/$patch 控制条目，记 event_log；另有独立的 logs.json（logger.ts，仅存用户消息和元数据，无控制条目，默认由 useGeminiStream 写入），按 messages 判。甲两项都记，乙只看了主会话。其余三项双方一致。",
+      "evidence": "packages/core/src/core/logger.ts#L15-L27 (LogEntry); packages/core/src/services/chatRecordingTypes.ts#L106-L150 (RewindRecord/MessagePatchRecord)"
     },
     "F20": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "session_branch",
         "workspace_snapshot"
       ],
       "unknown_reason": null,
-      "settled_by": "readers_agree",
+      "settled_by": "third_reader",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "按 F20 session_branch 判定「在当前位置复制出独立会话、两边都能继续的，也算」：/resume save <tag> 在当前位置保存带标签的会话检查点，之后 /resume resume <tag> 载入继续；原自动保存的会话仍在 /resume 列表里可打开继续，两边都能独立续接。scope_rule 明确「回退本来由用户发起：用官方命令、按键或界面按钮发起的，算默认机制，不按总则 R3 降为可选」，此命令属默认可用。/rewind 裁掉后续消息属不计情形，与 checkpoint 机制是两条不同路径。",
-      "evidence": "packages/cli/src/ui/commands/chatCommand.ts#L91-L235; packages/cli/src/ui/commands/resumeCommand.ts#L15-L31; packages/cli/src/ui/hooks/slashCommandProcessor.ts#L552-L558; packages/core/src/core/geminiChat.ts#L1386-L1405"
+      "rationale": "分歧在 /resume save|resume <tag> 算不算 session_branch：读者二（甲）以载入走 load_history、替换当前历史为由判成裁尾；读者一（乙）认为是在当前位置复制出可继续的独立副本。核对快照：saveCheckpoint 把完整原始历史（非摘要）写成项目级 checkpoint-<tag>.json，不绑定会话，载入后文件不被消耗，可在同项目的新会话里载入继续，原会话记录不受影响；官方文档也称其为 named branch points。这符合 session_branch 判定中“在当前位置复制出独立会话、两边都能继续”，且用官方命令发起的回退按 F20 scope_rule 算默认机制。甲所指的情形确实存在：在同一会话内载入时 setHistory 会给本会话记录写 $patch 移除旧消息，但这只是一种用法，不否定另存副本与原路线并存；/rewind 的裁尾乙已排除。workspace_snapshot 双方一致。",
+      "evidence": "packages/cli/src/ui/commands/chatCommand.ts#L91-L232; packages/core/src/core/logger.ts#L285-L343; packages/cli/src/ui/hooks/slashCommandProcessor.ts#L552-L559; packages/core/src/core/geminiChat.ts#L1386-L1405; packages/core/src/services/chatRecordingService.ts#L1533-L1589; docs/cli/session-management.md#L84-L92; docs/reference/commands.md#L75-L95"
     },
-    "F36": {
-      "choice": "opus",
+    "F24": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "blocking_approval",
-        "message_notification"
+        "intent",
+        "actual_operation",
+        "approval",
+        "result"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按 F36 message_notification 判定「终端状态序列只在表示需要人注意（完成、等待输入、出错、被阻塞）时记」：dynamicWindowTitle 默认 true，等待审批时经 OSC 0 写入终端标题「✋ Action Required」（被阻塞），符合计入条件；「只显示进度或标题的不记」排除的是纯进度（Working）和描述性标题，Action Required 是明确的注意力信号而非纯标题展示。enableNotifications 默认 false 只排除 OSC 9/Bell 系统通知，不影响终端标题序列。",
-      "evidence": "packages/cli/src/utils/windowTitle.ts#L32-L78; packages/cli/src/config/settingsSchema.ts#L547-L553, #L579-L587; packages/cli/src/ui/AppContainer.tsx#L2455-L2474"
+      "rationale": "approval 判定：批准和拒绝两类决定都持久化、能对上具体调用即算，记录只覆盖部分动作按覆盖到的计入（F24 scope_rule、R2）。exit_plan_mode 的批准与带反馈拒绝产生不同的明确结果文本，由通用记录器按同一调用编号落盘；默认路径上模型可经 enter_plan_mode 进入计划模式，属 R3 第一档。普通工具调用没有批准字段，覆盖范围写 value_note。乙只看了通用 ToolCallRecord，没有计入这一覆盖范围。信心中等。",
+      "evidence": "packages/core/src/tools/exit-plan-mode.ts#L214-L252; packages/core/src/core/geminiChat.ts#L1842-L1871"
+    },
+    "F32": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "cli_subprocess",
+        "library",
+        "public_protocol"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "library 判定：官方文档明确给出入口类或函数名的，算公开发布，即使没有单独打包或完整用法指南。packages/sdk/README 给出 npm 包名、Installation、入口类与调用示例，session.ts 在调用方进程内运行工具循环，不是启动 CLI 子进程。甲自己也认定 README 面向外部使用，写 unresolved 的条件（文档提到了但没说是否供外部使用）不成立。SDK 是另装的独立包，needs_official_package 记 library；A2A 属公共协议，已含在 public_protocol 里。",
+      "evidence": "packages/sdk/package.json; packages/sdk/README.md#L1-L36; packages/sdk/src/agent.ts#L1-L80"
+    }
+  },
+  "facets": {
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role",
+          "failover"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "子维度规则：辅助调用先用一个型号、失败再换另一个的记 failover。甲的证据卡（baseLlmClient retryWithBackoff 在交互模式接 onPersistent429 回退处理；fallback/handler.ts 在专用型号失败且无候选时回到可用主型号重试）显示辅助调用本身有回退；乙的核对清单没有查辅助调用的失败处理。per_role 部分双方一致。",
+        "evidence": "packages/core/src/core/baseLlmClient.ts#L372-L383; packages/core/src/fallback/handler.ts#L59-L97"
+      }
     }
   }
 }

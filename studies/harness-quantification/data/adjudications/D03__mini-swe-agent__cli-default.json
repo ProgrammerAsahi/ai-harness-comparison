@@ -1,0 +1,91 @@
+{
+  "schema_version": "adjudication-0.2",
+  "synthetic": false,
+  "round": "adjudication-2",
+  "config_id": "D03__mini-swe-agent__cli-default",
+  "codebook_version": "fields-0.11",
+  "codings": {
+    "gpt": "recode-2",
+    "gemini": "recode-2"
+  },
+  "adjudicated_at": "2026-12-16",
+  "readers": {
+    "r1": "Claude Sonnet 5.5 (sonnet-5-5)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
+  },
+  "fields": {
+    "F31": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "input",
+        "model_call",
+        "tool_before_after",
+        "save"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "neither",
+        "r3": "gpt"
+      },
+      "rationale": "读者一取甲的四项，读者二去掉 model_call，理由是代理层 query 属主循环步骤。按 R5 构件库一句和 F31 scope_rule，同一提交的官方构件库开放的回调按取值记入：DefaultAgent.query 的文档串写明“Override to add hooks”，并经 API 参考（mkdocstrings）和 control_flow.md 进入官方文档，是点名的模型调用覆盖点；scope_rule 排除的只是提供方发请求的主方法 Model.query。读者二既收同属主循环步骤的 format_observation_messages，又排除 query 覆盖点，口径不一致。cookbook 示范执行前抛 FormatError 拦截动作，run 里有专门处理分支；format_message 的返回值作首条用户消息；serialize 的返回值合并后写盘。乙的 known_absent 不满足 absent_rule。",
+      "evidence": "src/minisweagent/agents/default.py#L88-L190；src/minisweagent/__init__.py#L43-L80；docs/reference/agents/default.md#L7-L19；docs/advanced/cookbook.md#L225-L254；docs/advanced/control_flow.md#L50-L91；docs/advanced/v2_migration.md#L174-L217"
+    },
+    "F36": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "blocking_approval 两位读者一致，分歧只在轨迹 JSON 算不算 structured_handoff。该文件是整次运行的会话记录（全部消息、配置、费用统计），exit_status 和 submission 只是从末条消息抄来的状态字段，CLI 只打印保存路径，没有面向人的交接单。默认 mini.yaml 只让模型单独执行 echo 魔术串，submission 取其后的输出行，通常为空，谈不上完成情况、遗留问题、产出位置这类交接内容。按词表判定和 R8（只留下数据的不计）不收；命令确认、超限问新上限、退出确认三处阻塞已核实。",
+      "evidence": "src/minisweagent/agents/default.py#L159-L190；src/minisweagent/run/mini.py#L22-L23,L102-L104；src/minisweagent/environments/local.py#L45-L56；src/minisweagent/config/mini.yaml#L18-L19；docs/usage/output_files.md#L5-L47；src/minisweagent/agents/interactive.py#L72-L94,L124-L182"
+    }
+  },
+  "facets": {
+    "F31": {
+      "in_use_by_default": {
+        "choice": "gpt",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r2": "gpt",
+          "r3": "gpt"
+        },
+        "rationale": "只有读者二给了意见，取甲的 []。默认起作用的是编进核心的 InteractiveAgent 覆盖和 LitellmModel 的默认方法，不能单独停用或替换，按 R2 处理器界线不算默认在用；乙的 null 是 known_absent 下的写法，主字段判 known 后不适用。",
+        "evidence": "src/minisweagent/agents/interactive.py#L58-L139；src/minisweagent/models/litellm_model.py#L137-L164"
+      },
+      "observe_only": {
+        "choice": "gpt",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r2": "gpt",
+          "r3": "gpt"
+        },
+        "rationale": "只有读者二给了意见，取甲的 []。四项都能改写或阻断：format_message 和 serialize 的返回值被框架采用，query 覆盖点可改消息或回复，执行前抛 FormatError 由 run 的专门分支当作拦截处理（靠抛错）。没有仅观察的阶段。",
+        "evidence": "src/minisweagent/agents/default.py#L92-L116,L130-L157,L159-L180"
+      },
+      "via_default_entry": {
+        "choice": "gpt",
+        "value": [],
+        "settled_by": "third_reader",
+        "picks": {
+          "r2": "gpt",
+          "r3": "gpt"
+        },
+        "rationale": "只有读者二给了意见，取甲的 []。R5 明说构件库回调不进 via_default_entry；mini 要挂自定义类须加 --agent-class、--model-class 等启动参数，或另写运行脚本，不属直接开放。",
+        "evidence": "src/minisweagent/run/mini.py#L54-L101"
+      }
+    }
+  }
+}

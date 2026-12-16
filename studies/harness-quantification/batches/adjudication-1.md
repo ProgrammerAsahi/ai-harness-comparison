@@ -4,10 +4,12 @@
 
 ```bash
 python3 studies/harness-quantification/adjudicate.py check
-python3 studies/harness-quantification/trial_distance.py
+python3 studies/harness-quantification/trial_distance.py --adjudication adjudication-1
 ```
 
-第一条校验 `data/adjudications/` 里的裁决记录，确认它们对得上现行编码和码本；第二条在三种编码口径之外，多算一种“裁决后”口径（见 [`cross-batch.md`](cross-batch.md)）。
+> **归档说明（2026-12-16）**：现行 `data/adjudications/` 已更新为基于 `recode-2`（`fields-0.11`）的第二轮裁决 [`adjudication-2.md`](adjudication-2.md)；本轮 51 份历史裁决记录已归档至 `batches/adjudication-1/adjudications/`，可继续通过上面两条命令校验与复现本页数字。
+
+第一条校验现行与归档的裁决记录，确认它们对得上对应轮次的编码和码本；第二条在三种历史编码口径之外，多算一种本轮“裁决后”口径（见 [`cross-batch.md`](cross-batch.md)）。
 
 **裁决后的编码仍不是结果。** 裁决只回答“按现行码本，这一处两位编码者谁读得对”，不改两人本来就一致的字段，也不补两人都漏看的事实。各配置的编码仍分别按 `fields-0.5` 到 `fields-0.10` 填写，十四个配置只有官方文档。距离不是对任何工具的评分，也不进入方法报告正文；报告第 7、8 节仍只用合成示例。
 

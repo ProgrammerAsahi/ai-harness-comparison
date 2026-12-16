@@ -1,19 +1,63 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C05__cherry-studio__desktop-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-4",
-    "gpt": "batch-4"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)"
   },
   "fields": {
+    "F01": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "user_stepwise",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "按 R1：环境前提钉住默认模型 CherryAI qwen 且播种 capabilities=[]（双方都认可工具门槛不通过、tools 为 undefined），框架回复一次即交还控制权，不把工具结果交回模型，符合 user_stepwise；createAgent 的多步循环要换用 function calling 模型才出现，属“其他环境：”。甲按架构记 model_loop，与钉住路径不符。",
+      "evidence": "src/main/ai/runtime/aiSdk/params/buildAgentParams.ts#L173-L177；src/main/ai/runtime/aiSdk/Agent.ts#L166-L180；docs/website/content/getting-started/quick-start.md#L47-L65"
+    },
+    "F04": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "escalate_to_human"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F04 的 escalate_to_human 明确把“框架为这次失败给出的专门入口（错误处的重试按钮）”算作留下待答的选择；乙指出限流/网络/流/服务端错误有专用重试动作，点选后用原模型、原历史原位重跑（prepareAssistantRetry），不必重述任务。甲只查了自动重试与修复，漏了这条，known_absent 不成立；自动重试默认关、工具修复无工具可触发，双方一致不计。",
+      "evidence": "src/renderer/utils/errorToast.ts#L14-L34；src/renderer/hooks/useConversationErrorToasts.ts#L112-L149；src/main/ai/streamManager/context/PersistentChatContextProvider.ts#L526-L586"
+    },
+    "F14": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "truncation",
+        "summarization"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "R2 明说能否触发取决于环境前提没钉住的参数（例子正是窗口大小）的照样计入、confidence 不高于 medium。环境前提只钉了型号和 capabilities=[]，没钉 contextWindow；乙指出打包版会自动更新模型目录、可为同一 qwen 补上窗口值，自动摘要默认开，因此 summarization 计入（乙已标 medium）。truncation 双方一致。",
+      "evidence": "src/main/ai/streamManager/context/PersistentChatContextProvider.ts#L950-L986；src/main/data/services/ModelService.ts#L786-L799；src/shared/data/preference/preferenceSchemas.ts#L800-L805"
+    },
     "F21": {
       "choice": "gpt",
       "status": "known",
@@ -28,8 +72,8 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "现行码本 scope 规定：用户在配置里写、只约束某一个工具的路径规则计入对应维度（value_note 写“仅限该工具”）。filesystem MCP 的根目录由设置界面的 args/env 配置（resolveFilesystemBaseDir），validatePath 规范化后拒绝根目录之外的访问，是可配置的路径范围规则，file_path 应记；乙的取值（tool_category、file_path、network_target）成立，甲漏记 file_path（其 value_note 只排除了内置 fs_read，未处理 filesystem MCP 根目录）。",
-      "evidence": "src/main/ai/mcp/servers/filesystem/config.ts#L1-L8; src/main/ai/mcp/servers/filesystem/types.ts#L45-L59; src/shared/data/presets/mcpServers.ts#L110-L120; src/renderer/i18n/locales/en-us.json#L2395"
+      "rationale": "F21 问所选版本可配置的规则维度。内置文件系统 MCP 服务器经界面说明的首个参数/WORKSPACE_ROOT 设定允许目录，validatePath 拒绝越界路径；按 F21 范围规则，用户在配置里写、只约束某个工具的路径规则计入对应维度（仅限该工具），装服务器属 R2 的添加内容，故记 file_path。四个默认效果双方一致。",
+      "evidence": "src/main/ai/mcp/servers/filesystem/types.ts#L44-L58；src/renderer/i18n/locales/zh-cn.json#L2395（marketplace.mcp.configuration.filesystem）"
     },
     "F29": {
       "choice": "gpt",
@@ -46,33 +90,19 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "总则 R5 官方构件库条款：@cherrystudio/ai-core 与所选程序出自同一源码提交、官方单独发布（README 给 npm 安装），其开放的工具声明按对应取值记入 F29：definePlugin/transformParams 可向代理设置注入工具（plugin_api，pluginEngine 注释明示 providerToolPlugin 注入工具），createAgent 的 agentSettings.tools 由调用方声明工具交回执行（embedder_declared）。甲把 ai-core 仅当提供方抽象层不计，与 createAgent 构建 ToolLoopAgent、桌面助手（Agent.ts）经它运行同一循环的事实不符。",
-      "evidence": "packages/aiCore/package.json; packages/aiCore/CHANGELOG.md#L13; packages/aiCore/README.md#L71-L74,L182-L272; packages/aiCore/src/core/agents/createAgent.ts#L13-L54; src/main/ai/runtime/aiSdk/Agent.ts#L16,L166-L179; docs/dev/references/ai/agent-loop.md#L12-L15"
-    },
-    "F30": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "role_template",
-        "prompt_template"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "现行码本 role_template 判定写明“可建多个、按名选给某个会话或话题后自动载入的，算这一项，其中一个标为默认也一样”；助手是可建多个、按名选用的对话模板，话题自动装载所选助手的 prompt（assembleSystemPrompt 只拼入 assistant.prompt）。project_rules 要求“每个会话（指所有会话）自动装载”，助手提示只在其名下话题装载、换助手即换提示，不命中；甲取 role_template 正确，乙按词表先后取 project_rules 不成立。",
-      "evidence": "src/main/ai/runtime/aiSdk/params/assembleSystemPrompt.ts#L32-L44"
+      "rationale": "R5：同一源码提交随附、官方单独发布的构件库 @cherrystudio/ai-core（README 有安装段、CHANGELOG 有发布版本，createAgent 正是桌面 Agent.ts 本地分支所用的工具循环），其插件注入工具记 plugin_api、调用方经 createAgent 声明的工具记 embedder_declared，不进 via_default_entry。via_default_entry：内置工具要换模型（R2 改设置）才可用，所以不算直接开放，乙的 [] 对，甲的 [internal_code] 错。",
+      "evidence": "packages/aiCore/src/core/agents/createAgent.ts#L13-L54；packages/aiCore/src/core/plugins/built-in/providerToolPlugin.ts#L12-L35；packages/aiCore/README.md#L230-L272；src/main/ai/runtime/aiSdk/Agent.ts#L16-L166"
     },
     "F31": {
       "choice": "gpt",
       "status": "known",
       "value": [
+        "input",
         "model_call",
         "tool_before_after",
         "save",
-        "end"
+        "end",
+        "context_compaction"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -80,8 +110,8 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "ai-core 公开插件的 transformParams/transformResult 返回值被框架使用、可改写请求与回复（model_call）；远程协议的类型化事件流（agent.sessions.subscribe/agent.events）标出工具部分与审批交互（tool_before_after）、history.committed（save）、execution 终态（end），按 F31“订阅整条类型化事件流”条款记入且为仅观察。乙的四项取值在现行码本下站得住；甲的 known_absent 与公开插件回调和事件订阅接口的存在不符。",
-      "evidence": "packages/aiCore/README.md#L231-L272; packages/remote-protocol/src/agent/events.ts#L15-L58; docs/dev/references/ai/remote-agent-access.md#L520-L527,L570-L576; packages/aiCore/src/core/context/middleware.ts#L108-L133"
+      "rationale": "按 R5，ai-core 公开插件的 transformParams/模型中间件（input、model_call）和 createContextMiddleware 的 onBeforeCompress（context_compaction）属于构件库开放的回调，应当记入；所以甲的 known_absent 不成立。remote-protocol 是公开包，其 README 面向外部使用者，类型化订阅流里的审批、历史提交和执行终态按阶段记 tool_before_after/save/end，并标为 observe_only。",
+      "evidence": "packages/aiCore/src/core/plugins/types.ts#L60-L90；packages/aiCore/src/core/context/middleware.ts#L124-L146；packages/remote-protocol/src/agent/events.ts#L14-L62；packages/remote-protocol/src/agent/methods.ts#L161-L177"
     },
     "F32": {
       "choice": "gpt",
@@ -96,14 +126,17 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "总则 R5 官方构件库条款直接规定“F32 记 library”：ai-core 官方单独发布（package.json files/exports、README 安装与 createAgent 入口名）、与所选程序同一提交，且 createAgent 在调用方进程构建并运行 ToolLoopAgent 核心循环。service_api 两人一致（远程 JSON-RPC 建会话、发任务、审批）；甲以“不运行核心循环”排除 library 与源码不符。",
-      "evidence": "packages/aiCore/package.json; packages/aiCore/src/index.ts#L9-L20; packages/aiCore/src/core/agents/createAgent.ts#L27-L54; src/main/ai/runtime/aiSdk/Agent.ts#L166-L179; docs/dev/references/ai/agent-loop.md#L12-L15"
+      "rationale": "ai-core 是同一提交下官方公开发布的包，在调用方进程里跑 ToolLoopAgent，按 R5 和 library 判定记 library（needs_official_package）。设备互联服务的 WebSocket 线协议由公开的 remote-protocol/remote-transport 包对外写明路径与 agent.sessions.create/messages.send，经配对授权可建会话、发任务，因此记 service_api。API 网关只转发单步模型请求，双方都不计。",
+      "evidence": "packages/aiCore/README.md#L71-L75；packages/aiCore/src/core/agents/createAgent.ts#L27-L54；packages/remote-protocol/README.md#L1-L14,#L77-L90；packages/remote-protocol/src/agent/methods.ts#L64-L81"
     },
-    "F36": {
+    "F33": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "message_notification"
+        "user_interaction",
+        "api",
+        "schedule",
+        "external_event"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -111,8 +144,23 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "现行码本 message_notification 明写“用户切到同一应用的其他页面时仍会弹出的应用内通知，也算离开当前对话流能收到的提醒”；默认开启的通知中心（app.notification.center.system.enabled=true）在助手回复完成且用户停留其他页面/对话时弹全局 toast 并可点击返回（NotificationService 抑制活跃对话后发 notification.present，ConversationNotificationRuntime 展示）。默认免费模型可正常回复，触发来源存在（R2）；甲按旧码本“界面状态消息不算”记 known_absent，以现行码本判应取乙。",
-      "evidence": "src/shared/data/preference/preferenceSchemas.ts#L753; src/main/services/NotificationService.ts#L74-L120,L148-L173; src/main/services/ConversationNotificationService.ts#L37-L58"
+      "rationale": "F32 已判有 library/service_api，按 F33 口径 api 必须收入。QQ 频道全量群消息模式会消费没有点名机器人的平台消息，并启动 Agent 运行；这属于“不是写给代理的外部平台事件”，按发行版范围（R5，配凭据也收）记 external_event。via_default_entry 双方一致，只含 user_interaction。",
+      "evidence": "src/main/ai/channels/adapters/qq/QqAdapter.ts#L411-L434；src/main/services/remoteAccess/agentHandlers.ts#L221-L250；src/main/ai/agents/runAgentTask.ts#L340-L351"
+    },
+    "F36": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "settled_by": "lead",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "跨配置统一口径（P4 收紧）：NotificationTaskResult 属状态/结果通知与运行记录元数据，不是含目标、完成情况、遗留问题与产出位置的交接单，去掉 structured_handoff，与 C01、C03、C06、C09 统一。",
+      "evidence": "按 F36 structured_handoff 跨配置收紧口径统一"
     }
   }
 }

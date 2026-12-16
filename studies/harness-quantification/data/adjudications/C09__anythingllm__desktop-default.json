@@ -1,71 +1,72 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C09__anythingllm__desktop-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-4",
-    "gpt": "batch-4"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F06": {
-      "choice": "neither",
+    "F14": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "main_process",
-        "local_service"
+        "truncation",
+        "summarization"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "neither",
-        "r2": "neither"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "四个默认技能的 handler 在服务端核心进程内执行（main_process）；web-scraping 的抓取代码在 collector 里跑，collector 是另起的 express 应用、监听固定端口的常驻服务，核心无条件经 http://127.0.0.1:<COLLECTOR_PORT> 调它，桌面包装层闭源不影响它是核心以外的独立本地服务，故 local_service 可确认、不必放 unresolved。collector 抓取时再起的无头 Chromium 是该服务内的一跳、不是核心为工具另起的子进程，按 F06“经过几跳记真正执行工具代码的位置、中间各跳写 value_note”不另记 subprocess。",
-      "evidence": "server/utils/collectorApi/index.js#L51-L55; collector/index.js#L22,L226-L229; collector/processLink/convert/generic.js#L145-L185; server/utils/agents/aibitat/plugins/web-scraping.js#L97-L145"
+      "rationale": "F14 只问主对话请求里的内容怎样缩减。按双方证据卡，默认的 web-scraping 和 document-summarizer 在正文超过窗口阈值时调模型分块摘要，用摘要代替原本作为工具结果进入主请求的正文，这符合 summarization；scope_rule 排除的只是作用于摘要器输入的筛选。#chatHistory(20) 的数量截断记 truncation，两人一致。",
+      "evidence": "server/utils/agents/aibitat/plugins/web-scraping.js#L117-L143；server/utils/agents/aibitat/plugins/summarize.js#L147-L168"
     },
-    "F22": {
-      "choice": "opus",
+    "F17": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "tool_call"
+        "messages",
+        "external_reference"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "按现行 F22 tool_call 判定句「一次工具调用已经执行了部分效果后暂停、一次批准放行这次调用剩下的全部效果的，也记这一项」：summarizeContent 在完成前三段、将开始第四段前请求一次批准，批准一次即放行余下全部段落（拒绝或超时则返回已得要点），正落在调用层；甲的 vocabulary_gap 是 fields-0.8 旧口径下三个判定都不满足，现行码本已明确覆盖此情形，以现行版为准。",
-      "evidence": "server/utils/agents/aibitat/utils/summarize.js#L138-L162; server/utils/agents/aibitat/plugins/websocket.js#L222-L262; server/utils/helpers/agents.js#L12; server/.env.example#L584"
+      "rationale": "F17 的 scope_rule 写明“用户上传的附件另存、记录里只留路径或编号的，计入”。甲的证据卡显示，直传文档的元数据持久化时删掉了正文，只留文件名、位置元数据和线程关联，完整解析正文放在独立上传目录，按位置读回；这个机制默认开放（R2），所以 external_reference 应记入。workspace_chats 没有控制条目，记 messages，两人一致。",
+      "evidence": "server/endpoints/workspacesParsedFiles.js#L183-L207；server/models/workspaceParsedFiles.js#L232-L262"
     },
     "F24": {
       "choice": "gpt",
-      "status": "known_absent",
-      "value": [],
-      "unknown_reason": null,
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "closed_source",
       "settled_by": "readers_agree",
       "picks": {
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 F24 scope_rule「记录里认不出动作本身、只留下取回内容的，算对不上」和「对得上」定义：workspace_chats 每轮只落用户 prompt、最终回复和聚合引用（URL/文档全文/检索片段等取回内容），工具名、参数、逐次审批只进 console 与内存事件，无调用编号，同一轮多次调用也无法唯一对上，intent 与 result 均不计；absent 检查按 R7 以源码注册点代替缺失文档，已核对 chat-history 落盘、prisma 两张表和执行路径，known_absent [] 成立。",
-      "evidence": "server/utils/agents/aibitat/plugins/chat-history.js#L97-L122; server/utils/agents/aibitat/index.js#L218-L244; server/utils/agents/aibitat/plugins/web-scraping.js#L67-L86; server/prisma/schema.prisma#L198-L212"
+      "rationale": "共享核心的 workspace_chats 不记录工具调用，按“认不出动作本身的算对不上”，这里没有可计的项。但代理把工具名和参数打到控制台，桌面 Electron 外壳闭源，是否把这些输出持久化到日志目录查不到；absent_rule 要求查过日志目录才能写 known_absent，所以 乙 的 known_absent 站不住。按 unknown_rule、R6，选写了 unknown(closed_source) 的甲。",
+      "evidence": "server/utils/agents/index.js#L44-L51；server/utils/agents/aibitat/index.js#L1095-L1105；CONTRIBUTING.md#L114-L116"
     },
-    "F29": {
+    "F26": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "internal_code",
-        "plugin_api",
-        "external_protocol_service"
+        "user",
+        "main_agent",
+        "event_scheduling"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -73,22 +74,134 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按现行 F29 plugin_api 判定句「在产品的构建器里搭好、作为具名工具注册给模型的流程定义，和按插件接口写的本地文件一样记这一项；插件接口包括框架为这类流程设的注册路径」：Agent Flows 是界面搭建的流程定义、经 loadFlowPlugin 注册成 @@flow_<uuid> 具名工具，归 plugin_api，按 R8 词表先后不另记 user_script；导入技能 handler.js 亦走同一插件注册路径。甲的 internal_code/plugin_api/external_protocol_service 三项集合正确，乙多记 user_script。",
-      "evidence": "server/utils/agents/imported.js#L214-L250; server/utils/agents/defaults.js#L9-L100"
+      "rationale": "event_scheduling 两人一致。定时任务的“立即运行”按钮让框架直接起一次有运行记录、结果留在该任务运行记录里的代理，F25/F26 把这种等效于命令的按钮记作 user。用户在任务定义里按名选用自带的 PPTX 工具，按 R2 算添加内容；该工具在内部逐章起能多步调用工具的章节代理，按 main_agent 的“默认工具在内部起的子代理”记入。乙 只记 event_scheduling，漏了这两条路径。",
+      "evidence": "frontend/src/pages/GeneralSettings/ScheduledJobs/components/JobRow.jsx#L76-L87；server/endpoints/scheduledJobs.js#L333-L349；server/models/scheduledJob.js#L355-L385；server/utils/agents/ephemeral.js#L272-L304；server/utils/agents/aibitat/plugins/create-files/pptx/create-presentation.js#L207-L243"
+    },
+    "F28": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "synchronous_return",
+        "async_wait",
+        "cancel_propagation"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F26 采信甲之后就有带调用方的路径，乙 的 [] 只在仅有事件调度路径时才成立。PPTX 工具同步等各章节代理交回结果，记 synchronous_return；“立即运行”入队后立刻返回，之后由用户查询运行详情，记 async_wait；在详情页停止父运行会终止承载父代理和章节代理的 worker（应用本身没退出），记 cancel_propagation。甲给的 direct_children/all_ways 与这条路径一致。",
+      "evidence": "server/utils/agents/aibitat/plugins/create-files/pptx/create-presentation.js#L207-L243；server/utils/agents/aibitat/plugins/create-files/pptx/section-agent.js#L155-L199；server/utils/BackgroundWorkers/index.js#L357-L380；server/jobs/run-scheduled-job.js#L16-L21；frontend/src/pages/GeneralSettings/ScheduledJobs/RunDetailPage.jsx#L45-L59"
+    },
+    "F30": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "project_rules",
+        "workflow_definition",
+        "prompt_template"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "工作区的 system prompt 是存在产品库里的说明正文，自动进入该工作区的每个代理会话，和项目目录说明文件一样按 project_rules 记（填说明正文按 R2 算添加内容）。Agent Flows 以 JSON 文件保存、注册成具名工具、由 FlowExecutor 按定义推进多个步骤，符合 workflow_definition，executable_items 记它；F29 记 plugin_api 并不排斥本字段。斜杠预设记 prompt_template，两人一致。",
+      "evidence": "server/utils/agents/aibitat/providers/ai-provider.js#L625-L641；server/utils/agentFlows/index.js#L101-L124；server/utils/agentFlows/index.js#L218-L247；server/utils/chats/index.js#L25-L56"
     },
     "F31": {
-      "choice": "opus",
-      "status": "known_absent",
-      "value": [],
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "end"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F31 按 R5 收同一发行版里官方有文档的全部入口。按双方证据卡，随发行版的 OpenAPI 文档写了 stream-chat 的类型化流，包括 abort、增量块和明确标记 close 的末块，这能算作标出回复结束的事件点，记 end 并列入 observe_only；API 密钥要用户在设置里生成，所以 via_default_entry 为 []。乙 的 known_absent 没有处理这条有文档的结束事件。",
+      "evidence": "server/swagger/openapi.json#L2445-L2504"
+    },
+    "F36": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "blocking_approval"
+      ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "neither",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "两位读者对事实认定一致（aibitat 内核有 onStart/onMessage/onToolCallResult/onTerminate/onInterrupt 等订阅方法），分歧在读法：内部订阅方法算不算“用户或扩展能挂处理器、官方有文档的事件点”。扩展文档在站外，按 R7 末句改查源码注册点：导入技能的 setup 由框架写死，只调 aibitat.function 注册一个函数，执行时框架只调用其 handler，函数配置里没有任何会在生命周期被调用的回调槽；MCP 与 Agent Flows 也只转成工具；on* 监听器只由编进核心的内置插件（websocket、chat-history、model-router-cooldown 等）挂接，aibitat 不单独发布、快照内无文档，不算 R5 的官方构件库。读者一所说经 this.super 在工具运行中自行调用 on* 属对未开放内部对象的用法，不是注册点。故没有可挂处理器的事件点，known_absent、[] 成立；甲的 unknown(not_found) 不成立，因为 R7 已给出文档缺席时以源码注册点代替的查法，且事件名已找到、并非“只见功能介绍”。",
-      "evidence": "server/utils/agents/imported.js#L214-L250; server/utils/agents/aibitat/index.js#L170-L173, #L1099, #L1267, #L1604-L1607; server/utils/agents/index.js#L640-L730; server/utils/agents/aibitat/plugins/websocket.js#L434-L450; README.md#L60-L70（扩展文档均为站外链接）"
+      "rationale": "两位读者差在两点：定时任务运行详情算不算 structured_handoff，回合末的 WAITING_ON_INPUT 算不算 question。按 F36 判定，run-scheduled-job 写入的 result（text/thoughts/toolCalls/outputs/metrics/duration）在 schema 里自注为“JSON execution trace”，详情页只是分栏展示回复、轨迹、文件和用量，没有目标、完成情况、遗留问题这类交接字段，属于“普通的结果文本展示”，不记。WAITING_ON_INPUT 在每次代理答完后因 USER 节点 interrupt=ALWAYS 必然发出，前端把下一条聊天消息当作 awaitingFeedback 送回，是正常轮转而非暂停等人决定怎么继续，所以 block_kind 只有 permission；分块摘要审批两位读者一致，我未另核该处源码。",
+      "evidence": "server/prisma/schema.prisma#L417-L429；server/jobs/run-scheduled-job.js#L113-L129；frontend/src/pages/GeneralSettings/ScheduledJobs/RunDetailPage.jsx#L109-L133；server/utils/agents/aibitat/plugins/websocket.js#L450-L537；server/utils/agents/aibitat/index.js#L683-L691；server/utils/agents/defaults.js#L52-L59；frontend/src/components/WorkspaceChat/ChatContainer/index.jsx#L314-L326；frontend/src/utils/chat/agent.js#L11-L22"
+    }
+  },
+  "facets": {
+    "F01": {
+      "secondary_modes": {
+        "choice": "gpt",
+        "value": [
+          "explicit_workflow"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "Agent Builder 是产品原生的扩展点，用户保存一份流程定义按 R2 算添加内容，不算改设置；按甲的证据卡，新建流程默认就是激活的。流程注册成工具后嵌在模型循环里，由 FlowExecutor 按预写步骤推进，含模型步骤，符合 secondary_modes 里“嵌套在主要入口里面的一层”的 explicit_workflow。",
+        "evidence": "frontend/src/pages/Admin/AgentBuilder/index.jsx#L44-L53；server/utils/agentFlows/index.js#L218-L247"
+      }
+    },
+    "F06": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": null,
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gpt",
+          "r3": "gemini"
+        },
+        "rationale": "两位读者差在 collector 经 Puppeteer 起的浏览器进程能否作为 subprocess 的疑似迹象。F06 的 subprocess 判定是“执行核心为工具另起子进程”，位置以执行核心为参照。这里的抓取代码（getPageContent、evaluate 回调、htmlToMarkdown、fetch 回退）都在 collector 里运行，已由 local_service 覆盖；Chromium 是 collector 自己拉起的下一跳，按 scope_rule 写 value_note。桌面包是否随带 Chromium 的不确定并不对着 subprocess 的关键条件，不满足 R7 对 unresolved 迹象的要求。",
+        "evidence": "collector/processLink/convert/generic.js#L145-L245；collector/package.json#L40"
+      }
+    },
+    "F11": {
+      "auxiliary_models": {
+        "choice": "gpt",
+        "value": [
+          "per_role"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "核对清单里的“联网搜索与网页抓取/媒体理解”一项：按甲的证据卡，默认的 web-scraping 抓到受支持的媒体文件时，由 collector 交给本地转写（缺省 Xenova/whisper-small）或 Tesseract OCR，固定用一个和主型号不同的型号，按规则记 per_role，此时就不能再记 single_fixed。乙 判媒体理解“无”，没看到这条路径。",
+        "evidence": "collector/utils/WhisperProviders/localWhisper.js#L1-L13；collector/utils/constants.js#L73-L87；server/utils/collectorApi/index.js#L65-L78；collector/utils/OCRLoader/index.js#L221-L240"
+      }
+    },
+    "F12": {
+      "soft_notice": {
+        "choice": "gpt",
+        "value": [
+          "call_count"
+        ],
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gpt",
+          "r2": "gpt"
+        },
+        "rationale": "按双方证据卡，工具深度达到阈值 10 时，框架先向用户发出将收尾的提示，当前第 11 次工具仍照常执行，下一次请求才移除工具。这符合 soft_notice 的“先提醒再截止的一维同时写进 hard_stop”，call_count 应同时进 soft_notice 和 hard_stop。",
+        "evidence": "server/utils/agents/aibitat/index.js#L1059-L1071"
+      }
     }
   }
 }

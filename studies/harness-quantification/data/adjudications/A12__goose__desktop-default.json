@@ -1,27 +1,41 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "A12__goose__desktop-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-2",
-    "gpt": "batch-2"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "MiMo V2.6 Pro (mimo-pro)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F16": {
+    "F02": {
+      "choice": "gpt",
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "vocabulary_gap",
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "todo 平台扩展随包装好、默认关闭，模型可用默认注册的 extensionmanager 自行启用，按总则 R3 第一档算默认，甲把它当“可选”而记 none 不合 R3（甲自己在 F23 对 code_execution 就按自行启用计入）。按乙的证据，该工具只存一段整体覆盖的文本，没有条目和状态，不合 structured_task_list；提示里也没要求先写计划，不合 prompt_text_only。机制清楚但词表装不下，按 R7 记 unknown（vocabulary_gap）并附提案，站得住。未核快照。",
+      "evidence": "crates/goose/src/agents/platform_extensions/todo.rs#L21-L47"
+    },
+    "F03": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "user_maintained_files",
-        "structured_records",
-        "retrieval_store"
+        "model_end_signal",
+        "verification_condition",
+        "budget",
+        "user_interrupt"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -29,49 +43,66 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "R3 第一档成立：默认注册的 manage_extensions 可按名启用随包 memory、chatrecall（get_extension_by_name 回退到随包可用扩展，Enable 变更自动应用），启用后机制计入。memory 按 category/data/tags 固定字段写入并按类别取回记 structured_records，chatrecall 按查询跨会话检索、只带回命中消息记 retrieval_store，用户维护文件两人一致；乙以默认关闭整体排除不成立。",
-      "evidence": "crates/goose/src/agents/platform_extensions/ext_manager.rs#L135-L199; crates/goose/src/config/extensions.rs#L141-L160,L241-L273; crates/goose-mcp/src/memory/mod.rs#L59-L100; crates/goose/src/agents/platform_extensions/chatrecall.rs#L127-L225; crates/goose/src/session/chat_history_search.rs#L179"
+      "rationale": "verification_condition 的判定写明“只检查结构或格式的也算”，自动派生子代理结束时由框架做的检查也算（R4），例子正是子代理结果不合结构就把错误交回重做。乙引了默认 delegate 无自定义 schema 时要求交回带 summary 的对象、校验失败交回子代理（summon.rs L948-L973、ops_recipe.rs、final_output_tool.rs），甲只看了 recipe 路径。其余三项双方一致。未核快照。",
+      "evidence": "crates/goose/src/agents/platform_extensions/summon.rs#L958-L973; crates/goose/src/agents/final_output_tool.rs#L14-L20"
     },
-    "F17": {
-      "choice": "opus",
+    "F10": {
+      "choice": "gpt",
       "status": "known",
       "value": [
-        "messages",
-        "external_reference"
+        "native_structured",
+        "protocol_translation",
+        "script_dispatch"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "F10 写明 script_dispatch“只在执行器默认启用时记（总则 R3）”；code_execution 随编译特性提供，模型可经默认的 extensionmanager 自行启用，属 R3 第一档，应计入并写“模型自行启用后”。甲在 F23 已按这一路径计入 runtime_sandbox，在 F10 却不计，前后不一致。未核快照。",
+      "evidence": "crates/goose/src/agents/platform_extensions/code_execution.rs#L108-L207; crates/goose/src/agents/platform_extensions/mod.rs#L154-L171"
+    },
+    "F12": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "output_limit",
+        "call_count"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "output_limit 的判定：框架代码里有按型号查表取默认上限的分支、默认开着的就计入。乙指出了 canonical 目录查表（model.rs with_canonical_limits、canonical_models.json 中 claude-haiku-5.5 输出上限 128000），并由 openai.rs 写进请求，截断时还有专门处理。甲只证明了 GOOSE_MAX_TOKENS 未设时为 None，排除不了查表分支。hard_stop 含 output_limit 也合子维度规则。未核快照。",
+      "evidence": "crates/goose-provider-types/src/model.rs#L148-L158; crates/goose-provider-types/src/canonical/data/canonical_models.json (anthropic/claude-haiku-5.5 limit.output=128000); crates/goose-provider-types/src/formats/openai.rs#L1518-L1521"
+    },
+    "F15": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user_specified",
+        "keyword",
+        "structural_index"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gpt"
       },
-      "rationale": "分歧只在 state_snapshot，属读法分歧：事实上双方一致（Todo 经模型自行启用后，todo_write 把整段自由文本计划笔记写进 sessions 表的 extension_data 列，get_moim 每回合读回注入）。这份内容是模型自写的笔记，不是某一时刻工作区文件或执行状态的副本；它存在会话元数据列里，F17 scope_rule 明写会话元数据不计入 state_snapshot、只记任务清单这类子对象的不计，故不记 state_snapshot。",
-      "evidence": "crates/goose/src/agents/platform_extensions/todo.rs#L38-L90,L165-L178；crates/goose/src/session/extension_data.rs#L85-L100；crates/goose/src/session/session_manager.rs#L1181"
-    },
-    "F19": {
-      "choice": "gpt",
-      "status": "known",
-      "value": [
-        "conversation",
-        "task_plan",
-        "tool_results",
-        "subagent_links"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "gpt",
-        "r2": "gpt"
-      },
-      "rationale": "task_plan 判定句明写“恢复时自动带回的目标，不论当初由模型的工具还是用户的命令设立，都计入”；TodoState 恢复后回到可用状态且模型可继续更新，todo 默认关但模型可用默认 manage_extensions 自行启用（R3 第一档），乙只以“todo 默认关闭”排除不成立。",
-      "evidence": "crates/goose/src/agents/platform_extensions/todo.rs#L54-L90,L165-L178; crates/goose/src/session/extension_data.rs#L102-L130,L199-L221; crates/goose/src/agents/execute_commands.rs#L43-L50; crates/goose/src/agents/state_machine/ops_retry.rs#L183-L214"
+      "rationale": "两位读者差在“只在一个指定工作表内查字面文本”算不算 keyword。keyword 判定句只要求框架自带、模型可直接调、按字面匹配材料内容，没有 semantic_retrieval/structural_index 那样的“项目或资料库”限定；读者二援引的“已选定文件的缩减”只写在 structural_index 里。按 R7 字段没写就照总则，R2 明说只覆盖某一工具或某一类动作也计入。快照核实：find_in_worksheet 用 contains 做字面子串匹配并返回坐标；computercontroller 随包默认关闭，主会话可经 manage_extensions 自行启用（R3 第一档，子代理不行）。属边界判断，value_note 应写“模型自行启用后”及覆盖范围。",
+      "evidence": "crates/goose-mcp/src/computercontroller/xlsx_tool.rs#L164-L196; crates/goose-mcp/src/computercontroller/mod.rs#L648-L676; crates/goose/src/agents/platform_extensions/ext_manager.rs#L135-L205; crates/goose/src/config/extensions.rs#L141-L153"
     },
     "F20": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "session_branch"
+        "session_branch",
+        "idempotency_key"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -79,23 +110,8 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "idempotency_key 判定句明写“执行循环在正常的一轮里按调用编号配对、只执行还没有结果的，这件事本身不算查重”，乙描述的正是这一机制；唯一会重发已记录调用的续跑回合只在有待批确认时启动，Auto 下没有审批触发来源（总则 R2），故不计。[session_branch] 站得住。",
-      "evidence": "crates/goose-agent/src/tool_call_state.rs#L29-L76; crates/goose/src/agents/services.rs#L974-L993; crates/goose/src/acp/server/load_session.rs#L401-L450"
-    },
-    "F21": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "tool_category"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "command_rule 的唯一依据是管理员扩展允许列表，但该清单按扩展安装命令匹配、管的是能装哪些扩展（工具从哪里来），按 tool_category 判定句“只限定能连接哪些外部协议服务器（按服务器地址或启动命令匹配）的名单……不记 network_target、command_rule”归 tool_category；没有按命令文本的用户规则，[tool_category] 正确。",
-      "evidence": "documentation/docs/guides/allowlist.md#L11-L17; crates/goose/src/permission/permission_inspector.rs#L155-L215"
+      "rationale": "idempotency_key 收重入路径上按存储里的标识跳过已执行调用或取旧结果的机制，只覆盖某类调用的也按 R2 计入，范围写 value_note。乙指出父会话重新推进时，前台委派按持久化的子代理编号和已交付标记跳过旧委派、复用已有的终局输出（ops_subagent.rs L118-L152、goose-agent subagent.rs），符合判定。甲只查了普通工具调用在恢复时补错误结果的路径。未核快照，乙自评 medium。",
+      "evidence": "crates/goose-agent/src/subagent.rs#L63-L100, #L173-L186"
     },
     "F23": {
       "choice": "gpt",
@@ -110,11 +126,63 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "application_check 站得住：Apps 的 app_path 在执行前按路径作用范围拒绝（判定句明写作用范围检查即使在参数校验里也算、单工具入口写范围），子代理禁管扩展由代码直接拒绝，均在默认配置生效；runtime_sandbox 站得住：Code Mode 默认关但模型可自行启用（scope 明写此情形按 R3 第一档计入），脚本在 Boa 里只有 tools/console 宿主出口。乙记 known_absent 与这些代码检查不符。",
-      "evidence": "crates/goose/src/agents/platform_extensions/apps.rs#L236-L251; crates/goose/src/agents/platform_extensions/ext_manager.rs#L154-L160; crates/goose/src/agents/platform_extensions/code_execution.rs#L24; crates/goose/src/agents/platform_extensions/javascript.rs#L214-L253"
+      "rationale": "application_check 收动作执行前检查作用范围（路径、目录）的代码，写在参数校验里也算，只管一个工具入口的写明范围。默认 summon 的 resolve_working_dir 会拒绝父会话目录以外的子代理工作目录，应计入，所以主取值乙对。另注：prompt_only 子维度上，Memory 扩展提示里的“保存前征求同意”不是产品交代的模式、设置或内置角色，按 F23 口径属一般建议，应记 absent（同甲），乙记 present 不当。该子维度不在本卡裁决范围内，只在此说明。未核快照。",
+      "evidence": "crates/goose/src/agents/platform_extensions/summon.rs#L1519-L1545"
+    },
+    "F26": {
+      "choice": "gpt",
+      "status": "known",
+      "value": [
+        "user",
+        "main_agent",
+        "event_scheduling"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "user 的判定：和命令等效的按钮也算，前提是 F25 把这次运行算作代理。双方都已把定时任务会话当代理计入 event_scheduling。桌面计划详情页的 Run Now 按钮直接调 scheduler.run_now→execute_job 新开运行会话，不经主代理决定，应记 user。未核快照。",
+      "evidence": "crates/goose/src/scheduler/full.rs#L636-L674, #L878-L988; ui/desktop/src/components/schedule/ScheduleDetailView.tsx#L146-L179"
+    },
+    "F27": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "independent_context",
+        "messages",
+        "shared_files"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
+      },
+      "rationale": "两位读者差在全局定时任务表算不算 shared_state。判定句收的是代理执行中共同读写、用于协作的结构化运行状态（任务表、键值存储、黑板）。快照里 manage_schedule 管的是 cron 计划定义（list/create/pause/unpause/delete/run_now 等），工具说明也是管理 scheduled recipe runs，属产品级调度配置，不是委派协作中各代理互相可见的工作状态；按此口径不计。其余三项双方一致。",
+      "evidence": "crates/goose/src/agents/schedule_tool.rs#L76-L144; crates/goose/src/agents/platform_extensions/scheduler.rs#L24-L38"
+    },
+    "F29": {
+      "choice": "gemini",
+      "status": "known",
+      "value": [
+        "internal_code",
+        "external_protocol_service",
+        "embedder_declared"
+      ],
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gemini",
+        "r2": "gemini"
+      },
+      "rationale": "乙把 GDK 的 ToolOperation 记为 plugin_api。按 embedder_declared 的判定，嵌入方经嵌入接口为会话声明的工具一律记 embedder_declared、不记 plugin_api，即使与核心在同一进程；plugin_api 只收经插件或扩展接口注册、对所有会话生效的工具。goose 插件包只带技能、钩子和 MCP，不能注册工具，所以没有 plugin_api。子维度双方相同。未核快照。",
+      "evidence": "crates/goose/src/plugins/mcp_servers.rs#L32-L63"
     },
     "F30": {
-      "choice": "opus",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "project_rules",
@@ -125,31 +193,76 @@
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "opus"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "分歧只在带 retry 的 recipe 是否记 workflow_definition，属读法分歧。代码与文档一致：回合结束后框架跑 checks，失败则跑 on_failure、把对话重置回最初的同一条 kickoff 重跑，直到通过或达上限；这是同一条提示的重试，不是按定义逐步发出不同提示、在步骤间选路或派子代理，不满足 workflow_definition 判定。executable_items 规则正好举例“指导文件里写的检查命令”在“回合结束、检查失败”时执行，记进它所在的取值，即 prompt_template 加 executable_items。",
-      "evidence": "crates/goose/src/agents/state_machine/ops_retry.rs#L223-L278；documentation/docs/guides/recipes/recipe-reference.md#L411-L445（Retry / How Retry Logic Works）"
+      "rationale": "两位读者差在 recipe.retry 算不算 workflow_definition。快照核实：recipe 斜杠命令只 SetRecipe 并展开一条提示；RetryOperation 在回合结束后跑 checks，失败则跑 on_failure、把对话重置到起始消息、重跑同一条提示，没有按定义逐步发出不同提示、选路或派子代理。executable_items 规则明说指导文件里在“回合结束、检查失败”事件点由框架执行的检查命令，记进它所在的取值，即 prompt_template，正是甲的写法。",
+      "evidence": "crates/goose/src/agents/state_machine/ops_retry.rs#L223-L278; crates/goose/src/agents/state_machine/ops_recipe.rs#L175-L246; documentation/docs/guides/recipes/recipe-reference.md#L411-L444"
     },
     "F31": {
-      "choice": "opus",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "input",
         "model_call",
         "tool_before_after",
         "end",
+        "context_compaction",
         "session_start"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "save 的唯一候选是 GDK EffectHandler::apply_effects，但官方文档把它定性为调用方自己的存储实现（EffectHandler 把 effects 转成自家 store 的记录），不属于“框架自己把会话记录写盘前后的事件点”；scope 只把主流程之外、为某阶段专设并被框架使用返回值的方法算处理器（如请求准备器），存储主方法不算。input/model_call/tool_before_after/end/session_start 两人一致。",
-      "evidence": "crates/goose-agent/src/machine.rs#L34-L38; documentation/docs/gdk/concepts/state-machine.md#L60-L77"
+      "rationale": "总则 R5：同一提交随附的官方构件库开放的回调要记入取值（不进 via_default_entry）。F31 又规定框架在某阶段调用并使用其返回值的方法算处理器。乙指出 GDK 的 goose-context-management 在压缩时调用应用传入的实现，取得输入和模板、写回摘要（lib.rs L34-L63，gdk/reference 有文档），应记 context_compaction。甲只查了 hooks.md 和 hooks/mod.rs。子维度双方相同。未核快照。",
+      "evidence": "crates/goose-context-management/src/lib.rs#L34-L64; documentation/src/data/gdk-api.json (CompactionMessage/CompactionTemplates/compact)"
+    },
+    "F36": {
+      "choice": "neither",
+      "status": "known",
+      "value": [
+        "blocking_approval",
+        "message_notification"
+      ],
+      "unknown_reason": null,
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "neither",
+        "r2": "gpt",
+        "r3": "neither"
+      },
+      "rationale": "blocking_approval：MaxTurnsOperation 到上限时发出“Would you like me to continue?”并 yielded_with 交还控制，主循环默认挂载；判定句明说到达回合上限停下问人也记，R2 只在超限时走到也算，甲漏记。structured_handoff 不记：依据的 response.json_schema 字段由用户在 recipe 里自定，不是框架定义的固定交接字段；文档称其为 non-interactive automation 的可解析输出；且只在用户显式运行 recipe 时才有（R3 第二档），应写“可选：”。message_notification 双方一致，未复核。",
+      "evidence": "crates/goose/src/agents/state_machine/ops_maxturns.rs#L14-L67; crates/goose/src/agents/state_machine_builder.rs#L182-L200; crates/goose/src/agents/state_machine/ops_recipe.rs#L264-L367; documentation/docs/guides/recipes/recipe-reference.md#L357-L370"
+    }
+  },
+  "facets": {
+    "F23": {
+      "prompt_only": {
+        "choice": "gemini",
+        "value": "absent",
+        "settled_by": "lead",
+        "picks": {},
+        "rationale": "修正机械继承矛盾：F23 主字段裁决理由已明确指出未发现作为模式/设置/内置角色交代且仅靠提示落实的约束，prompt_only 应为 absent；仅因主字段选 gpt 时未单独裁决该子维度而误继承了 gpt 的 present，现予更正。",
+        "evidence": "按原 F23 裁决理由修正"
+      }
+    },
+    "F36": {
+      "block_kind": {
+        "choice": "gpt",
+        "value": [
+          "question"
+        ],
+        "settled_by": "third_reader",
+        "picks": {
+          "r1": "gpt",
+          "r3": "gpt"
+        },
+        "rationale": "主取值改判后含 blocking_approval，block_kind 须非 null。回合上限触发的是框架发出的“是否继续”提问，按子维度规则记 question；默认 Auto 模式没有权限审批，不记 permission。与乙的 [\"question\"] 相同。",
+        "evidence": "crates/goose/src/agents/state_machine/ops_maxturns.rs#L14-L67"
+      }
     }
   }
 }

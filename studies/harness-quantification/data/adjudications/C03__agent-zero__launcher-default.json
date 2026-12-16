@@ -1,52 +1,49 @@
 {
-  "schema_version": "adjudication-0.1",
+  "schema_version": "adjudication-0.2",
   "synthetic": false,
-  "round": "adjudication-1",
+  "round": "adjudication-2",
   "config_id": "C03__agent-zero__launcher-default",
-  "codebook_version": "fields-0.10",
+  "codebook_version": "fields-0.11",
   "codings": {
-    "opus": "batch-3",
-    "gpt": "batch-3"
+    "gpt": "recode-2",
+    "gemini": "recode-2"
   },
-  "adjudicated_at": "2026-11-27",
+  "adjudicated_at": "2026-12-16",
   "readers": {
-    "r1": "Gemini 4 Neon (gemini-4-neon)",
-    "r2": "Claude Opus 5.5",
-    "r3": "Claude Opus 5.5"
+    "r1": "Claude Opus 5.5 (opus)",
+    "r2": "MiMo V2.6 Pro (mimo-pro)",
+    "r3": "Claude Fable 5.2 (claude-fable-5-2)"
   },
   "fields": {
-    "F14": {
-      "choice": "opus",
+    "F02": {
+      "choice": "gpt",
+      "status": "known",
+      "value": "prompt_text_only",
+      "unknown_reason": null,
+      "settled_by": "readers_agree",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gpt"
+      },
+      "rationale": "按 F02 scope_rule 的 none/prompt_text_only 界线：两人引的同一处求解提示把“0 define observable success; outline short plan”列为求解流程的第 0 步，先于检索、拆解和动手，属于明确要求先产出计划，不是每轮 thoughts 里顺带的推理文字；计划只在回复文本里，goal 只存单一目标，无条目表，故记 prompt_text_only。快照未能解压核对，依据是两人一致引述的提示原文。",
+      "evidence": "prompts/agent.system.main.solving.md#L3-L18"
+    },
+    "F03": {
+      "choice": "gemini",
       "status": "known",
       "value": [
-        "truncation",
-        "summarization",
-        "tool_result_replacement"
+        "model_end_signal",
+        "user_interrupt"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "opus",
+        "r1": "gemini",
         "r2": "gpt",
-        "r3": "opus"
+        "r3": "gemini"
       },
-      "rationale": "分歧在于整条换掉的 raw 消息算不算工具结果。快照里 RawMessage 只由工具产生：vision_load 在没有独立视觉模型时把读到的图片作为 RawMessage 加进历史，MCP 工具把结果里的 raw_content 拆成紧跟工具结果的一条 RawMessage，用户附件不走这条路。compress_large_messages 遇到超大 raw 消息就整条换成固定说明（普通消息则截短），trim_embeds 超过 max_embeds 时把较早的整条换成“embedded data removed”。这两处都是对工具产出的单条内容做整条占位替换，不是按长度或位置成段丢历史。按 F14 truncation 判定句“只针对工具结果、把整条结果换成占位的，记 tool_result_replacement”（字段明写，优先于 R8 的词表先后）和 R2（只覆盖一个默认工具也计入），应记 tool_result_replacement，甲的取值对。",
-      "evidence": "helpers/history.py#L233-L270, #L428-L433, #L465-L521, #L653-L662; tools/vision_load.py#L235-L256; helpers/mcp_handler.py#L491-L512"
-    },
-    "F15": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "semantic_retrieval"
-      ],
-      "unknown_reason": null,
-      "settled_by": "readers_agree",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "按 fields-0.10 F15，user_specified 要求用户显式指定的材料“由框架读入上下文”。网页上传附件只保存到 /a0/usr/uploads 并在用户消息 JSON 中附带路径列表，框架不读入文件内容，须由模型自行调工具读取，故不计 user_specified。",
-      "evidence": "api/message.py#L30-L79；prompts/fw.user_message.md；agent.py#L748-L774（hist_add_user_message 只填 attachments 路径）；extensions/python/user_message_ui、hist_add_before 下无附件读入"
+      "rationale": "分歧在 response 工具拒绝空白或非字符串最终文本算不算 verification_condition。核对源码：该检查只是结束工具的参数校验，缺可见回复文本时抛 RepairableException，作为警告回灌模型让它补出回复，并不按预设条件判定任务成果，正落在判定句“框架只为补出一条可见回复而补发请求…不算”的排除项内，畸形调用的回传归 F04。goal 续跑只看模型是否把目标标成完成，按 scope_rule 也不算。故取 model_end_signal、user_interrupt。",
+      "evidence": "tools/response.py#L7-L14; extensions/python/_functions/agent/Agent/handle_exception/end/_50_handle_repairable_exception.py#L17-L23; plugins/_goal/tools/response.py#L12-L26"
     },
     "F16": {
       "choice": "gpt",
@@ -63,11 +60,11 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 fields-0.10 F16，记忆库条目带固定 id/area/timestamp 且由专用 memory 工具逐条存取、按 ID 删改及按 filter 查询，应记 structured_records；同时默认注册的 behavior_adjustment 工具调用工具模型合并规则并整份覆写 behavior.md、新会话整份注入系统提示，满足 auto_summary；叠加 _promptinclude（user_maintained_files）和 FAISS 向量召回（retrieval_store），四项皆成立。",
-      "evidence": "plugins/_memory/helpers/memory.py#L469-L487；plugins/_memory/tools/memory.py#L28-L80；plugins/_behavior_adjustment/tools/behavior_adjustment.py；plugins/_behavior_adjustment/prompts/behavior.merge.sys.md"
+      "rationale": "两人在 auto_summary、structured_records、retrieval_store 上一致；分歧在 user_maintained_files。乙指出新会话装配系统提示时按用户代理目录和全局用户目录查找用户写的提示覆盖文件并自动读入，按总则 R2 往默认开放的扩展点加一个定义文件算添加内容，符合“用户编写的普通文件、每次新会话自动读入”。甲只提到需激活项目才读的 AGENTS.md（按 R3 可选），未否定提示覆盖目录。快照未能解压核对 helpers/subagents.py get_paths，信心中等。",
+      "evidence": "agent.py#L706-L716; helpers/subagents.py#L395-L419; extensions/python/system_prompt/_10_main_prompt.py#L23-L25"
     },
     "F17": {
-      "choice": "neither",
+      "choice": "gpt",
       "status": "known",
       "value": [
         "event_log",
@@ -77,11 +74,11 @@
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "neither",
-        "r2": "neither"
+        "r1": "gpt",
+        "r2": "gpt"
       },
-      "rationale": "chat.json 的历史里 Bulk 是只由压缩产生、有独立 _cls、单独存于 bulks 列表、回放时用 summary 取代其内记录的条目，按 scope_rule 算控制条目，记 event_log（甲对、乙记 messages 不对）。用户上传附件另存 usr/uploads（持久挂载、未见清理），消息只留路径，scope_rule 明写计入 external_reference（乙对、甲漏）。500 字符以上工具结果另存但原文仍在，不计。",
-      "evidence": "helpers/history.py#L308-L371（Topic/Bulk to_dict、Bulk.output 用 summary 取代）, #L527-L541, #L593-L625；api/message.py#L37-L50；extensions/python/hist_add_tool_result/_90_save_tool_call_file.py#L1-L44"
+      "rationale": "F17 scope_rule：压缩摘要作为消息列表之外单独存放的对象、回放时用它取代被压缩内容的，算控制条目。乙指出 history.py 把 Bulk（带摘要与原记录）与 Topic 消息列表分开序列化，模型回读时以摘要替代组内记录；甲的 value_note 也承认 chat.json 含 bulks。历史超预算才产生 Bulk，按总则 R2 超限分支也计入，故记 event_log 而非 messages。快照未能解压核对。",
+      "evidence": "helpers/history.py#L337-L372; helpers/history.py#L523-L537; helpers/persist_chat.py#L227-L241"
     },
     "F23": {
       "choice": "gpt",
@@ -96,17 +93,16 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 fields-0.10 F23，默认空策略的 tool_access 不算默认生效保护，但默认注册的 document_query 工具在抓取远程 HTTP/HTTPS 文档时无条件调用 validate_public_http_url，执行前拒绝 localhost 及非公网 IP 目标；F23 明确规定检查动作作用范围（含主机）且只管单个工具入口的亦记 application_check（总则 R2），与 container_policy 并记。",
-      "evidence": "helpers/network.py#L75-L96, #L111；plugins/_document_query/helpers/fetch.py#L124-L150"
+      "rationale": "application_check 判定写明检查动作作用范围（含主机）的即使写在参数校验里也算，只管一个工具入口的照记、范围写 value_note。乙指出默认启用的 document_query 抓取前用 validate_public_http_url 拒绝本地和非全局地址、跳转重检，属代码在执行前按主机范围拒绝；tool_access 空规则按 scope_rule 不计，这点两人一致。故取 application_check + container_policy。快照未能解压核对 helpers/network.py。",
+      "evidence": "extensions/python/tool_execute_before/_20_block_parallel_recursion.py#L6-L15; helpers/network.py#L75-L95; plugins/_document_query/helpers/fetch.py#L124-L151"
     },
-    "F27": {
+    "F26": {
       "choice": "gpt",
       "status": "known",
       "value": [
-        "independent_context",
-        "messages",
-        "shared_files",
-        "shared_state"
+        "user",
+        "main_agent",
+        "event_scheduling"
       ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
@@ -114,57 +110,71 @@
         "r1": "gpt",
         "r2": "gpt"
       },
-      "rationale": "按 fields-0.10 F27，默认注册的 scheduler 工具对主代理、子代理及独立任务代理均开放，可无隔离地共同读写框架维护的全局 TaskScheduler 任务表（list_tasks/show_task/update_task 及运行结果写回），符合 shared_state 判定。",
-      "evidence": "plugins/_scheduler/plugin.yaml；plugins/_scheduler/tools/scheduler.py#L170-L222（list_tasks/show_task/run_task 用全局 TaskScheduler）"
+      "rationale": "两人都把调度器到点直接起的任务会话算作代理（event_scheduling）。user 判定写明和命令等效的按钮也算，前提是 F25 把这次运行算作代理；网页 Tasks 的 Run 按钮经 scheduler_task_run 直接在任务会话里启动代理，不经主代理模型，故应补记 user。快照未能解压核对。",
+      "evidence": "plugins/_scheduler/webui/scheduler/scheduler-task-detail.html#L27-L30; plugins/_scheduler/api/scheduler_task_run.py#L11-L57; helpers/task_scheduler.py#L878-L978"
     },
     "F28": {
-      "choice": "gpt",
+      "choice": "gemini",
       "status": "known",
       "value": [
         "synchronous_return",
         "async_wait",
-        "shared_board",
         "cancel_propagation"
       ],
       "unknown_reason": null,
       "settled_by": "third_reader",
       "picks": {
-        "r1": "gpt",
-        "r2": "opus",
-        "r3": "gpt"
+        "r1": "gemini",
+        "r2": "gpt",
+        "r3": "gemini"
       },
-      "rationale": "两位读者都认可调度器这条路参与本字段：模型用默认 scheduler 工具 create_adhoc_task（dedicated_context 默认为真）建任务，再用 run_task 在独立上下文里跑完整的 agent.monologue。分歧在于这条路是只记 async_wait，还是另记 shared_board。run_task 立即返回，wait_for_task 再去等，这一点归 async_wait；结果的汇总走另一条路：每个任务代理开跑时被标成 RUNNING，完成后 on_success/on_error 把 state 和 last_result 写回框架维护、持久保存的全局 TaskScheduler 任务表，调用方用 list_tasks、show_task 从这张表汇总多个任务。这正合 shared_board“写到框架维护的同一张任务表、调用方从那里汇总”。两者回答本字段“汇总”和“等待”两个不同的问题，就像 call_subordinate 同一条路上同时记了 synchronous_return 和 cancel_propagation，所以不按 R8 合成一项。乙的取值对。",
-      "evidence": "plugins/_scheduler/tools/scheduler.py#L170-L222, #L361-L382, #L413-L445; plugins/_scheduler/prompts/agent.system.tool.scheduler.md#L4-L12; helpers/task_scheduler.py#L248-L278, #L878-L980"
-    },
-    "F33": {
-      "choice": "opus",
-      "status": "known",
-      "value": [
-        "api",
-        "schedule",
-        "user_interaction"
-      ],
-      "unknown_reason": null,
-      "settled_by": "lead",
-      "picks": {
-        "r1": "opus",
-        "r2": "opus"
-      },
-      "rationale": "邮件入口是人经通道发来的消息，归 user_interaction；没有专门的订阅或监视机制把外部事件转成新任务。与 A12、C05 的通道记法一致。",
-      "evidence": ""
+      "rationale": "分歧在 parallel 作业表是否另记 shared_board。核对源码：该表是父会话 context 数据里的内存字典，登记后台作业句柄；_finish_job 写入的只是任务返回值、错误和终态，没有代理写的进度或交接内容；父代理按 job_id 等待或查询后条目即被 pop 清理。这正是 async_wait“由调用方查询、等待结果”的同一条执行路径，属各会话私有的句柄登记，按总则 R8 同一机制只记词表靠前的 async_wait，不再记 shared_board。",
+      "evidence": "helpers/parallel_tools.py#L196-L201; helpers/parallel_tools.py#L219-L255; helpers/parallel_tools.py#L258-L300; helpers/parallel_tools.py#L348-L364; helpers/parallel_tools.py#L437-L451; helpers/parallel_tools.py#L648-L663; tools/parallel.py#L57-L97"
     },
     "F34": {
-      "choice": "opus",
+      "choice": "gpt",
+      "status": "unknown",
+      "value": null,
+      "unknown_reason": "not_found",
+      "settled_by": "third_reader",
+      "picks": {
+        "r1": "gpt",
+        "r2": "gemini",
+        "r3": "gpt"
+      },
+      "rationale": "分歧在能否用 docker run -d 的命令代替 Launcher 来判重启策略。F34 按最外层容器有无重启策略区分 background_daemon 与 local_service；所选入口是 Launcher，其源码不在快照里，launcher.md 与 installation.md 只写了创建、启停容器和等 Running 后 Open UI，没有提重启策略。README 的 docker run -d（无 --restart）列在“Other install options”，VPS 指南则带 --restart unless-stopped，两者都是另一安装方式且互不一致，按总则 R1、R5 不能代入。按 unknown_rule 找不到依据记 unknown（not_found）。",
+      "evidence": "docs/guides/launcher.md#L28-L62; docs/setup/installation.md#L11-L34; README.md#L91-L100; docs/setup/vps-deployment.md#L176"
+    },
+    "F36": {
+      "choice": "gemini",
       "status": "known",
-      "value": "background_daemon",
+      "value": [
+        "message_notification",
+        "resumable_todo"
+      ],
       "unknown_reason": null,
       "settled_by": "readers_agree",
       "picks": {
-        "r1": "opus",
-        "r2": "opus"
+        "r1": "gemini",
+        "r2": "gemini"
       },
-      "rationale": "按 fields-0.10 F34 scope_rule，容器运行按最外层判定：官方桌面快速开始 docker run -d 与 docker-compose.yml 均无重启策略，Launcher 文档未声称设置容器重启策略或开机自启；容器内 supervisord 只负责容器内重启，不改变取值，故记 background_daemon。",
-      "evidence": "README.md#L84-L100；docker/run/docker-compose.yml；docs/setup/vps-deployment.md#L176"
+      "rationale": "structured_handoff 要求框架定义交接对象的固定字段（目标、完成情况、遗留问题、产出位置等），且普通结果文本展示不记。调度器任务详情的固定字段只是运行状态、最近运行时间，外加一段自由文本的最近结果，属于任务面板和结果文本，不是交接单。故只记 message_notification、resumable_todo。快照未能解压核对。",
+      "evidence": "plugins/_scheduler/webui/scheduler/scheduler-task-detail.html#L36-L122; helpers/task_scheduler.py#L249-L275"
+    }
+  },
+  "facets": {
+    "F10": {
+      "unresolved": {
+        "choice": "gemini",
+        "value": null,
+        "settled_by": "readers_agree",
+        "picks": {
+          "r1": "gemini",
+          "r2": "gemini"
+        },
+        "rationale": "总则 R7 要求 unresolved 的迹象指向默认路径上的机制；默认 Chat Completions 路线不在请求里发送工具定义，传输层能解析返回的 tool_calls 只说明有接收代码，所选入口不会发出原生调用。按总则 R10 这属于“后端支持、所选入口从来不会发出的模式”，写 value_note，不写进 unresolved。快照未能解压核对。",
+        "evidence": "agent.py#L947-L953; helpers/litellm_transport.py#L703-L718"
+      }
     }
   }
 }
