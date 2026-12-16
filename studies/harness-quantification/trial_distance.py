@@ -89,6 +89,8 @@ def load_round_codings(folder, round_name=None, root=HERE):
         if not all((folder / c / p.name).exists() for c in coders[1:]):
             continue
         rec = {c: load_json(folder / c / p.name) for c in coders}
+        if round_name is not None and not all(r.get("round") == round_name for r in rec.values()):
+            continue
         out[p.stem] = (round_name or rec[coders[0]]["round"], rec)
     return out
 
@@ -144,8 +146,13 @@ def latest_codings(root=HERE, as_of=None):
     cur = current_round(root)
     current = load_round_codings(root / "data" / "codings", root=root) if cur and (as_of is None or cur in keep) else {}
     for cid, (rnd, rec) in current.items():
-        first_rec = next(iter(rec.values()))
-        out[cid] = (first_rec["round"], rec)
+        rounds = {r.get("round") for r in rec.values()}
+        if len(rounds) != 1:
+            continue
+        r_only = next(iter(rounds))
+        if as_of is not None and r_only not in keep:
+            continue
+        out[cid] = (r_only, rec)
     return out
 
 
@@ -397,7 +404,10 @@ def summarize(res):
     out.append("\n## coverage (agreed, gate 0.75): median [min, max] by pair kind")
     for kind in ("open-open", "mixed", "closed-closed", None):
         sel = [p["agreed", BASE_GATE]["coverage"] for p in pairs if kind in (None, p["kind"])]
-        out.append(f"{kind or 'all'}: n={len(sel)} median {pct(statistics.median(sel))} [{pct(min(sel))}, {pct(max(sel))}]")
+        if not sel:
+            out.append(f"{kind or 'all'}: n=0 -")
+        else:
+            out.append(f"{kind or 'all'}: n={len(sel)} median {pct(statistics.median(sel))} [{pct(min(sel))}, {pct(max(sel))}]")
     for v in coders:
         sel = [p[v, BASE_GATE]["coverage"] for p in pairs]
         out.append(f"{v} alone: median coverage {pct(statistics.median(sel))}")
@@ -409,7 +419,10 @@ def summarize(res):
         c1, c2 = coders[:2]
         for kind in (None, "open-open", "mixed", "closed-closed"):
             o, g_, a = col(c1, BASE_GATE, kind), col(c2, BASE_GATE, kind), col("agreed", BASE_GATE, kind)
-            out.append(f"{kind or 'all'}: {c1}~{c2} {spearman(o, g_):.3f}, {c1}~agreed {spearman(o, a):.3f}, {c2}~agreed {spearman(g_, a):.3f}")
+            if len(o) < 2:
+                out.append(f"{kind or 'all'}: -")
+            else:
+                out.append(f"{kind or 'all'}: {c1}~{c2} {spearman(o, g_):.3f}, {c1}~agreed {spearman(o, a):.3f}, {c2}~agreed {spearman(g_, a):.3f}")
     for v in variants:
         out.append(f"gate cost, {v}: 0.5~0.75 {spearman(col(v, 0.5), col(v, 0.75)):.3f}, 0.75~1 {spearman(col(v, 0.75), col(v, 1.0)):.3f}, 0.5~1 {spearman(col(v, 0.5), col(v, 1.0)):.3f}")
     if len(coders) >= 2:
@@ -430,12 +443,18 @@ def summarize(res):
         out.append("\n## adjudicated coding (gate 0.75)")
         for kind in ("open-open", "mixed", "closed-closed", None):
             sel = [p["adjudicated", BASE_GATE]["coverage"] for p in pairs if kind in (None, p["kind"])]
-            out.append(f"coverage {kind or 'all'}: median {pct(statistics.median(sel))} [{pct(min(sel))}, {pct(max(sel))}]")
+            if not sel:
+                out.append(f"coverage {kind or 'all'}: -")
+            else:
+                out.append(f"coverage {kind or 'all'}: median {pct(statistics.median(sel))} [{pct(min(sel))}, {pct(max(sel))}]")
         for kind in (None, "open-open", "mixed", "closed-closed"):
             j = col("adjudicated", BASE_GATE, kind)
-            parts = [f"~{c} {spearman(j, col(c, BASE_GATE, kind)):.3f}" for c in coders]
-            parts.append(f"~agreed {spearman(j, col('agreed', BASE_GATE, kind)):.3f}")
-            out.append(f"Spearman {kind or 'all'}: adjudicated" + ", ".join(parts))
+            if len(j) < 2:
+                out.append(f"Spearman {kind or 'all'}: -")
+            else:
+                parts = [f"~{c} {spearman(j, col(c, BASE_GATE, kind)):.3f}" for c in coders]
+                parts.append(f"~agreed {spearman(j, col('agreed', BASE_GATE, kind)):.3f}")
+                out.append(f"Spearman {kind or 'all'}: adjudicated" + ", ".join(parts))
         for v in coders:
             ov = [len({n for _, n, _ in neighbours("adjudicated", c)} & {n for _, n, _ in neighbours(v, c)}) for c in ids]
             out.append(f"top-3 neighbours shared by adjudicated and {v}: mean {statistics.fmean(ov):.2f} of 3; 3 shared {ov.count(3)}, 0 shared {ov.count(0)}")
@@ -452,7 +471,11 @@ def summarize(res):
 
     out.append("\n## related pairs: rank of the partner among the others (1 = nearest), per coding")
     for a, b, why in RELATED:
-        ca, cb = next(c for c in ids if c.startswith(a)), next(c for c in ids if c.startswith(b))
+        ca = next((c for c in ids if c.startswith(a)), None)
+        cb = next((c for c in ids if c.startswith(b)), None)
+        if ca is None or cb is None:
+            out.append(f"{a}-{b} ({why}): not in scope")
+            continue
         cells = []
         for v in variants:
             ds = sorted((p[v, BASE_GATE]["d_obs"], p["b"] if p["a"] == ca else p["a"]) for p in pairs if ca in (p["a"], p["b"]))
@@ -463,11 +486,18 @@ def summarize(res):
 
     out.append("\n## diagnostics (gate 0.75)")
     for kind in ("open-open", "mixed", "closed-closed"):
-        out.append(f"mean d_obs {kind}: " + ", ".join(f"{v} {statistics.fmean(col(v, BASE_GATE, kind)):.3f}" for v in variants))
+        if not col(variants[0], BASE_GATE, kind):
+            out.append(f"mean d_obs {kind}: -")
+        else:
+            out.append(f"mean d_obs {kind}: " + ", ".join(f"{v} {statistics.fmean(col(v, BASE_GATE, kind)):.3f}" for v in variants))
     for v in variants:
-        out.append(f"{v}: Spearman(coverage, d_obs) {spearman([p[v, BASE_GATE]['coverage'] for p in pairs], col(v, BASE_GATE)):.3f}")
+        sp = spearman([p[v, BASE_GATE]["coverage"] for p in pairs], col(v, BASE_GATE))
+        out.append(f"{v}: Spearman(coverage, d_obs) {'-' if sp is None else f'{sp:.3f}'}")
     gids = [g["id"] for g in res["schema"]["groups"]]
     for label, sel in (("open", [c for c in ids if c not in closed]), ("closed", [c for c in ids if c in closed])):
+        if not sel:
+            out.append(f"agreed group coverage, pairs touching a {label} config: -")
+            continue
         cov = {g: [] for g in gids}
         for c in sel:
             for p in pairs:

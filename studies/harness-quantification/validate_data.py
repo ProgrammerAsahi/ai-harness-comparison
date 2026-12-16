@@ -853,10 +853,146 @@ def check_templates(schema, folder=DATA / "templates"):
     return errors
 
 
+# ---------- advisory lint (read-only, non-breaking on frozen rounds) ----------
+
+LINT_CLOSED_KIND = "source_path"
+_INFER_VARIANT_RE = re.compile(r"^.{0,10}推断(?!：)")
+
+
+def is_closed_config(cfg):
+    """True when the configuration record has no source_path evidence card."""
+    if not isinstance(cfg, dict):
+        return False
+    return not any(
+        isinstance(e, dict) and e.get("evidence_kind") == LINT_CLOSED_KIND
+        for e in cfg.get("evidence", [])
+    )
+
+
+def lint_coding(rec, cfg, where, ctx):
+    """Advisory lint findings on a single coding record against its config."""
+    findings = []
+    if not isinstance(rec, dict) or not isinstance(rec.get("fields"), dict):
+        return findings
+    fields = rec["fields"]
+    closed = is_closed_config(cfg)
+    for fid, entry in sorted(fields.items()):
+        if not isinstance(entry, dict) or fid not in ctx.fields:
+            continue
+        st = entry.get("status")
+        note = entry.get("value_note") or ""
+        conf = entry.get("confidence")
+        ev = entry.get("evidence") if isinstance(entry.get("evidence"), list) else []
+        has_src = any(isinstance(c, dict) and c.get("evidence_kind") == LINT_CLOSED_KIND for c in ev)
+        if st in ("known", "known_absent"):
+            if closed and not has_src:
+                if conf != "low":
+                    findings.append(f"LINT L1 {where}.{fid}: closed config without source_path has confidence={conf!r} (expected 'low')")
+                if not note.startswith("推断："):
+                    findings.append(f"LINT L2 {where}.{fid}: closed config without source_path lacks '推断：' prefix")
+            if isinstance(note, str) and not note.startswith("推断：") and _INFER_VARIANT_RE.match(note):
+                findings.append(f"LINT L3 {where}.{fid}: value_note uses non-standard inference prefix variant")
+
+    f06, f23 = fields.get("F06"), fields.get("F23")
+    if isinstance(f06, dict) and isinstance(f23, dict):
+        s06, s23 = f06.get("status"), f23.get("status")
+        if s06 in ("known", "known_absent") and s23 in ("known", "known_absent"):
+            v06 = set(f06.get("value") or []) if s06 == "known" else set()
+            v23 = set(f23.get("value") or []) if s23 == "known" else set()
+            if "container" in v06 and "container_policy" not in v23:
+                findings.append(f"LINT L4a {where}: F06 includes 'container' but F23 omits 'container_policy'")
+            if "container_policy" in v23 and "container" not in v06:
+                extra = " (F06 is known_absent)" if s06 == "known_absent" else ""
+                findings.append(f"LINT L4b {where}: F23 includes 'container_policy' but F06 omits 'container'{extra}")
+
+    f25, f26 = fields.get("F25"), fields.get("F26")
+    if isinstance(f25, dict):
+        if f25.get("status") == "known" and f25.get("value") == "present" and isinstance(f26, dict):
+            if f26.get("status") == "known_absent" or f26.get("value") == []:
+                findings.append(f"LINT L5 {where}.F26: F25 is present but F26 is absent/empty")
+        if f25.get("status") == "unknown":
+            r25 = f25.get("unknown_reason")
+            for dep in ("F26", "F27", "F28"):
+                fe = fields.get(dep)
+                if isinstance(fe, dict) and fe.get("status") == "unknown" and fe.get("unknown_reason") != r25:
+                    findings.append(f"LINT L6 {where}.{dep}: unknown_reason={fe.get('unknown_reason')!r} differs from F25 ({r25!r})")
+
+    f28 = fields.get("F28")
+    if isinstance(f28, dict) and f28.get("status") in ("known", "known_absent"):
+        v28 = set(f28.get("value") or []) if f28.get("status") == "known" else set()
+        fac28 = f28.get("facets") if isinstance(f28.get("facets"), dict) else {}
+        if "cancel_propagation" not in v28:
+            for fc in ("cancel_depth", "cancel_coverage"):
+                if fac28.get(fc) is not None:
+                    findings.append(f"LINT L7 {where}.F28.{fc}: non-null ({fac28.get(fc)!r}) without cancel_propagation")
+    return findings
+
+
+def lint_tree(root, ctx, study_root=None):
+    """Advisory lint across data/codings (and optional batches/ archive consistency)."""
+    root = Path(root)
+    study_root = Path(study_root) if study_root is not None else root.parent
+    rel = lambda p: str(p.relative_to(root))
+    configs = {}
+    for p in sorted((root / "configs").glob("*.json")):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(rec, dict) and "config_id" in rec:
+                configs[rec["config_id"]] = rec
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    findings = []
+    cur_rounds = set()
+    by_cfg = {}
+    for p in sorted((root / "codings").glob("*/*.json")):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(rec, dict):
+            continue
+        cid = rec.get("config_id")
+        rnd = rec.get("round")
+        if rnd:
+            cur_rounds.add(rnd)
+        by_cfg.setdefault(cid, []).append((p.parent.name, rnd, rec.get("codebook_version")))
+        findings += lint_coding(rec, configs.get(cid), rel(p), ctx)
+
+    if len(cur_rounds) > 1:
+        findings.append(f"LINT L8 codings: multiple rounds present in data/codings: {sorted(cur_rounds)}")
+    for cid, entries in sorted(by_cfg.items()):
+        if len({r for _, r, _ in entries}) > 1:
+            findings.append(f"LINT L8 codings/{cid}: coders disagree on round ({entries})")
+        if len({v for _, _, v in entries}) > 1:
+            findings.append(f"LINT L8 codings/{cid}: coders disagree on codebook_version ({entries})")
+
+    batches = study_root / "batches"
+    if batches.is_dir():
+        for bdir in sorted(batches.iterdir()):
+            if not bdir.is_dir():
+                continue
+            if bdir.name in cur_rounds:
+                findings.append(f"LINT L8 codings: active round {bdir.name!r} duplicates archived batches/{bdir.name}")
+            for sub in sorted(bdir.iterdir()):
+                if not sub.is_dir() or sub.name == "adjudications":
+                    continue
+                for p in sorted(sub.glob("*.json")):
+                    try:
+                        rec = json.loads(p.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        continue
+                    if isinstance(rec, dict) and "round" in rec and rec["round"] != bdir.name:
+                        findings.append(f"LINT L8 batches/{bdir.name}/{sub.name}/{p.name}: round={rec['round']!r} != folder {bdir.name!r}")
+    return findings
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fixtures", action="store_true", help="also validate data/fixtures/synthetic")
     ap.add_argument("--write-templates", action="store_true", help="regenerate data/templates from the schema")
+    ap.add_argument("--lint", action="store_true", help="print advisory lint findings without failing")
+    ap.add_argument("--lint-strict", action="store_true", help="fail if advisory lint findings are present")
     args = ap.parse_args(argv)
     ctx = Context()
     if args.write_templates:
@@ -868,7 +1004,10 @@ def main(argv=None):
         errors += [f"fixtures/synthetic/{e}" for e in validate_tree(FIXTURES, Context(ctx.schema, synthetic=True))]
     for e in errors:
         print(e)
-    return 1 if errors else 0
+    lints = lint_tree(DATA, ctx, study_root=DATA.parent) if (args.lint or args.lint_strict) else []
+    for l in lints:
+        print(l)
+    return 1 if (errors or (args.lint_strict and lints)) else 0
 
 
 if __name__ == "__main__":

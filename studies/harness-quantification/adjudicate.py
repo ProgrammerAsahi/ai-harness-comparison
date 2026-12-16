@@ -506,10 +506,17 @@ def check_all(root=HERE):
     paths = sorted((root / "data" / "adjudications").glob("*.json"))
     paths += sorted((root / "batches").glob("*/adjudications/*.json"))
     for p in paths:
-        rec = td.load_json(p)
+        try:
+            rec = td.load_json(p)
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"adjudications/{p.name}: invalid JSON ({exc})")
+            continue
+        if not isinstance(rec, dict):
+            errors.append(f"adjudications/{p.name}: expected a JSON object")
+            continue
         if rec.get("config_id") != p.stem:
             errors.append(f"adjudications/{p.name}: file name must equal config_id")
-        ver = rec.get("codebook_version") if isinstance(rec, dict) else None
+        ver = rec.get("codebook_version")
         if ver not in books:
             errors.append(f"adjudications/{p.name}: codebook {ver!r} is neither current nor archived under batches/")
             continue
@@ -520,6 +527,85 @@ def check_all(root=HERE):
     return errors
 
 
+def lint_adjudication(rec, codings, ctx):
+    """Advisory lint findings for one adjudication record (does not fail hard validation)."""
+    if not isinstance(rec, dict):
+        return []
+    cid = rec.get("config_id")
+    where = f"adjudications/{cid}"
+    findings = []
+    if cid not in codings:
+        return findings
+    _, pair = codings[cid]
+    coders = _pair_coders(pair)
+    is_v2 = rec.get("schema_version") == SCHEMA_VERSION_V2
+    fields = rec.get("fields") if isinstance(rec.get("fields"), dict) else {}
+    facets_rec = rec.get("facets") if isinstance(rec.get("facets"), dict) else {}
+    for fid, e in sorted(fields.items()):
+        if not isinstance(e, dict) or fid not in ctx.fields:
+            continue
+        picks = e.get("picks") if isinstance(e.get("picks"), dict) else {}
+        if e.get("settled_by") == "third_reader" and "r1" in picks and "r2" in picks and picks["r1"] == picks["r2"]:
+            findings.append(f"LINT L10 {where}.{fid}: third_reader has identical first two picks ({picks['r1']})")
+        if is_v2 and e.get("choice") == "neither" and e.get("status") == "known":
+            req_fcs = [fc["id"] for fc in ctx.fields[fid].get("facets", []) if not fc.get("optional")]
+            got_fcs = facets_rec.get(fid) if isinstance(facets_rec.get(fid), dict) else {}
+            ca, cb = coders
+            for fc_id in req_fcs:
+                va = (pair[ca]["fields"][fid].get("facets") or {}).get(fc_id)
+                vb = (pair[cb]["fields"][fid].get("facets") or {}).get(fc_id)
+                fc = _facet_spec(ctx.fields[fid], fc_id)
+                if fc is not None and not same_facet(fc, va, vb) and fc_id not in got_fcs:
+                    findings.append(f"LINT L9 {where}.{fid}.{fc_id}: main field is neither with differing coder facets, but facet is not explicitly adjudicated")
+    if is_v2:
+        for fid, fdict in sorted(facets_rec.items()):
+            if fid not in ctx.fields or not isinstance(fdict, dict):
+                continue
+            for fc_id, fe in sorted(fdict.items()):
+                if not isinstance(fe, dict):
+                    continue
+                fc = _facet_spec(ctx.fields[fid], fc_id)
+                picks = fe.get("picks") if isinstance(fe.get("picks"), dict) else {}
+                if fe.get("settled_by") == "third_reader" and "r1" in picks and "r2" in picks and picks["r1"] == picks["r2"]:
+                    findings.append(f"LINT L10 {where}.facets.{fid}.{fc_id}: third_reader has identical first two picks ({picks['r1']})")
+                if fc is not None and fid in fields and fe.get("choice") == "neither":
+                    if any(same_facet(fc, fe.get("value"), (pair[c]["fields"][fid].get("facets") or {}).get(fc_id)) for c in coders):
+                        findings.append(f"LINT L10 {where}.facets.{fid}.{fc_id}: coupled facet marked neither but equals a coder's value")
+    return findings
+
+
+def lint_all(root=HERE):
+    """Advisory lint across current and archived adjudication records."""
+    root = Path(root)
+    books = codebooks(root)
+    ctxs = {}
+    latest = td.latest_codings(root)
+    round_cache = {}
+    findings = []
+    seen = {}
+    paths = sorted((root / "data" / "adjudications").glob("*.json"))
+    paths += sorted((root / "batches").glob("*/adjudications/*.json"))
+    for p in paths:
+        try:
+            rec = td.load_json(p)
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(rec, dict):
+            continue
+        key = (rec.get("round"), rec.get("config_id"))
+        if key in seen and seen[key] != rec:
+            findings.append(f"LINT L10 adjudications/{p.name}: duplicate (round, config_id)={key} with differing content")
+        seen[key] = rec
+        ver = rec.get("codebook_version")
+        if ver not in books:
+            continue
+        if ver not in ctxs:
+            ctxs[ver] = vd.Context(books[ver])
+        codings = _codings_for_record(rec, latest, round_cache, root)
+        findings += lint_adjudication(rec, codings, ctxs[ver])
+    return findings
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -527,13 +613,18 @@ def main(argv=None):
     p.add_argument("outdir", type=Path)
     p.add_argument("--seed", type=int, default=20261124)
     p.add_argument("--with-facets", action="store_true", help="include facet disagreements for adjudication-0.2")
-    sub.add_parser("check", help="validate data/adjudications")
+    c = sub.add_parser("check", help="validate data/adjudications")
+    c.add_argument("--lint", action="store_true", help="also print advisory lint findings without failing")
+    c.add_argument("--lint-strict", action="store_true", help="fail if advisory lint findings are present")
     args = ap.parse_args(argv)
     if args.cmd == "check":
         errors = check_all()
         for e in errors:
             print(e)
-        return 1 if errors else 0
+        lints = lint_all() if (args.lint or args.lint_strict) else []
+        for l in lints:
+            print(l)
+        return 1 if (errors or (args.lint_strict and lints)) else 0
     schema = td.load_json(HERE / "data" / "schema" / "fields.json")
     inputs = blind_inputs(schema, td.latest_codings(), args.seed, include_facets=args.with_facets)
     labels = {}
