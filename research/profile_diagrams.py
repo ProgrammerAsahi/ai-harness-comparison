@@ -12,15 +12,18 @@ def draw_special(key,name):
         external='Agent 驱动路线' if key=='C05' else 'ACP 外部代理路线'
         node(30,75,front,'用户、文件与会话')
         node(347,75,'宿主界面与会话管理','统一展示与输入',True)
-        node(30,270,direct,'模型及对应工具能力')
-        node(347,270,external,'Claude Code、Pi 与本机代理' if key=='C05' else '连接完整执行后端',True)
+        node(30,270,direct,'默认自动批准、无沙箱' if key=='B17' else '模型及对应工具能力')
+        node(347,270,external,'Pi Durable、Claude 与 ACP 代理' if key=='C05' else '连接完整执行后端',True)
         node(664,270,'后端自己的配置','认证、模型与权限')
         node(347,455,'结果回到宿主','展示、审阅与后续工作',True)
         for d in ['M295 118 H344','M400 161 V220 H162 V267','M479 161 V267','M612 313 H661','M162 356 V498 H344','M796 356 V498 H615']:edge(d)
         if key=='B06':
             node(664,75,'终端线程','直接运行代理 CLI／TUI')
             for d in ['M612 118 H661','M796 161 V267']:edge(d)
-        notes=[('三条路径' if key=='B06' else '两条路线')+'可以共享界面，但不自动共享认证、工具、历史恢复和计费。']
+        if key=='C05':
+            notes=['两条路线共享界面，但不自动共享认证、工具、历史恢复和计费；Pi Durable 由运行时自持久化会话。']
+        else:
+            notes=[('三条路径' if key=='B06' else '两条路线')+'可以共享界面，但不自动共享认证、工具、历史恢复和计费。']
     elif key=='C02':
         node(30,75,'手机／桌面／消息渠道','身份、配对与输入')
         node(347,75,'Gateway','连接与会话路由',True)
@@ -46,7 +49,7 @@ def draw_special(key,name):
     elif key in ['A15','B03','B13']:
         height=665
         front={'A15':'Canvas／CLI／调用方','B03':'Desktop／云端任务入口','B13':'Replit 需求与项目入口'}[key]
-        environment={'A15':'工作空间：本机／容器／集群','B03':'本地／托管／Outposts 环境','B13':'平台托管的应用环境'}[key]
+        environment={'A15':'工作空间：默认本机无沙箱／可选容器','B03':'本地／托管／Outposts 环境','B13':'平台托管的应用环境'}[key]
         extra=f'<rect x="325" y="205" width="615" height="253" rx="14" fill="#edf4f0" stroke="#8ab2a1" stroke-dasharray="6 5"/><text x="640" y="430" font-size="13" fill="#4e7465">{escape(environment)}</text>'
         node(30,75,front,'任务与用户反馈')
         node(347,75,'会话与环境管理','准备、启动与跟踪',True)
@@ -55,7 +58,10 @@ def draw_special(key,name):
         node(664,280,'文件、进程与工具','依赖、运行及检查')
         node(347,520,'持久保存的成果','补丁、日志、文件与审查',True)
         for d in ['M295 118 H344','M479 161 V277','M796 161 V190 H560 V277','M612 323 H661','M479 366 V517','M347 563 H162 V164']:edge(d)
-        notes=['回收工作环境前保存成果；界面、模型与工作机可以位于不同位置。']
+        if key=='A15':
+            notes=['本地快速开始默认 NeverConfirm 且无沙箱；需隔离时改用容器工作空间，回收前保存成果。']
+        else:
+            notes=['回收工作环境前保存成果；界面、模型与工作机可以位于不同位置。']
     elif key in ['B08','C06']:
         height=655
         front='Auggie／IDE／其他代理' if key=='B08' else '用户与网页入口'
@@ -86,22 +92,22 @@ def draw_special(key,name):
         node(347,75,'父代理','拆分任务与汇总结果',True)
         node(664,75,'Muse 模型（Model API）','按订阅档位调用')
         node(30,270,'并发上限与排队','超出上限的子任务等待')
-        node(347,270,'可写子代理 ×N','各自 .muse/worktrees/ 工作树',True)
+        node(347,270,'可写子代理 ×N','按请求开工作树（默认不隔离）',True)
         node(664,270,'后台审阅','产品页所述的检查角色')
         node(347,455,'JSONL 事件日志','muse resume 从中续跑',True)
         for d in ['M295 118 H344','M612 118 H661','M479 161 V267','M295 313 H344','M796 161 V215 H560 V267','M612 313 H661','M479 356 V452']:edge(d)
         notes=['依据官方产品页与发布博客画出公开职责；父子代理间的调度细节与审阅接入位置属推断。']
     elif key=='B21':
-        node(30,75,'Paradev 桌面应用','工作区列表、审阅与终端')
-        node(347,75,'宿主服务（host service）','工作区、终端与 Git 状态',True)
+        node(30,75,'Paradev 桌面应用','默认 Chat（ACP）、终端与审阅')
+        node(347,75,'宿主服务／pty-daemon','工作区、终端与 Git 状态',True)
         node(664,75,'远程与手机访问','Pro 档功能')
-        node(30,270,'生命周期钩子','向桌面报告代理状态')
+        node(30,270,'生命周期钩子','状态上报与 Artifact 守卫')
         node(347,270,'每个任务一个工作树','隔离分支，不隔离进程',True)
         node(664,270,'第三方代理 CLI','Claude Code、Codex 等')
         node(347,455,'分支、差异与 PR','在 Paradev 内审阅后集成',True)
         node(664,455,'模型服务','由各代理自行连接')
         for d in ['M295 118 H344','M664 118 H615','M479 161 V267','M612 313 H661','M796 356 V452','M664 340 H635 V420 H162 V359','M162 270 V164','M479 356 V452']:edge(d)
-        notes=['Paradev 包装代理的启动命令并安装钩子，不经手模型流量；工作树只隔离分支，不隔离进程。']
+        notes=['Paradev 包装启动命令并装钩子，不经手模型流量；出厂默认免 Claude／Codex 逐次审批，工作树不隔离进程。']
     elif key=='C10':
         node(30,75,'聊天渠道','WhatsApp、Telegram、Slack 等')
         node(347,75,'宿主进程','路由、投递与定时巡检',True)
