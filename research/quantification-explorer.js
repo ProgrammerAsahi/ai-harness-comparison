@@ -97,6 +97,11 @@
     gate: DEFAULT_GATE_COST,
     diffFilter: 'diff',
     expandedFields: new Set(),
+    // Scenario view state
+    scPreset: 'equal',
+    scConstraints: new Set(),
+    scWeights: { A: 1, B: 1, C: 1, D: 1, E: 1, F: 1, G: 1, H: 1, I: 1 },
+    scRef: '',
     drawerCell: null,
     drawerToken: 0,
     lastFocus: null,
@@ -425,8 +430,10 @@
   const el = {
     tabMatrix: document.getElementById('tab-matrix'),
     tabCompare: document.getElementById('tab-compare'),
+    tabScenario: document.getElementById('tab-scenario'),
     viewMatrix: document.getElementById('view-matrix'),
     viewCompare: document.getElementById('view-compare'),
+    viewScenario: document.getElementById('view-scenario'),
     mxSearch: document.getElementById('mx-search'),
     mxCat: document.getElementById('mx-cat'),
     mxSrc: document.getElementById('mx-src'),
@@ -453,6 +460,18 @@
     drawerSub: document.getElementById('drawer-sub'),
     drawerClose: document.getElementById('drawer-close'),
     drawerBody: document.getElementById('drawer-body'),
+    scPresets: document.getElementById('sc-presets'),
+    scPresetDesc: document.getElementById('sc-preset-desc'),
+    scConstraints: document.getElementById('sc-constraints'),
+    scClearConstraints: document.getElementById('sc-clear-constraints'),
+    scRef: document.getElementById('sc-ref'),
+    scGateBtns: document.getElementById('sc-gate-btns'),
+    scWeights: document.getElementById('sc-weights'),
+    scWeightWarn: document.getElementById('sc-weight-warn'),
+    scResetWeights: document.getElementById('sc-reset-weights'),
+    scExport: document.getElementById('sc-export'),
+    scSummary: document.getElementById('sc-summary'),
+    scBuckets: document.getElementById('sc-buckets'),
   };
 
   function syncViewportMetrics() {
@@ -494,6 +513,18 @@
     for (const rec of records) {
       el.cmpA.appendChild(mkOpt(rec));
       el.cmpB.appendChild(mkOpt(rec));
+      if (el.scRef) el.scRef.appendChild(mkOpt(rec));
+    }
+    if (el.scWeights) {
+      el.scWeights.innerHTML = schema.groups.map(g => (
+        `<div class="sc-w-item">
+          <div class="sc-w-top">
+            <span><strong>${esc(g.id)}</strong> · ${esc(g.name)}</span>
+            <span class="sc-w-pct" id="sc-w-pct-${esc(g.id)}">1（11.1%）</span>
+          </div>
+          <input type="range" min="0" max="5" step="1" value="1" data-sc-wg="${esc(g.id)}" aria-label="${esc(g.id + ' ' + g.name + ' 权重')}">
+        </div>`
+      )).join('');
     }
   }
 
@@ -506,6 +537,8 @@
       gate: state.gate,
       group: state.group,
       cell: state.drawerCell ? `${state.drawerCell.code}.${state.drawerCell.fid}` : null,
+      preset: state.scPreset,
+      ref: state.scRef || null,
     });
     if (window.location.hash !== hash) {
       try {
@@ -517,6 +550,14 @@
     }
   }
 
+  function applyScenarioPreset(presetId) {
+    const preset = SCENARIO_PRESETS.find(p => p.id === presetId);
+    if (!preset) return;
+    state.scPreset = preset.id;
+    state.scConstraints = new Set(preset.constraints);
+    state.scWeights = { ...preset.weights };
+  }
+
   function applyHash() {
     const parsed = parseRouteHash(window.location.hash);
     state.view = parsed.view;
@@ -526,6 +567,12 @@
     if (parsed.group && (parsed.group === 'ALL' || groupById[parsed.group])) {
       state.group = parsed.group;
       el.mxGroup.value = state.group;
+    }
+    if (parsed.preset && SCENARIO_PRESETS.some(p => p.id === parsed.preset)) {
+      applyScenarioPreset(parsed.preset);
+    }
+    if (parsed.ref && recordByCode[parsed.ref]) {
+      state.scRef = parsed.ref;
     }
     renderActiveView();
     if (parsed.cell) {
@@ -540,7 +587,7 @@
 
   function switchView(view, push = true) {
     state.view = view;
-    if (view === 'compare' && state.drawerCell) closeDrawer(false);
+    if (view !== 'matrix' && state.drawerCell) closeDrawer(false);
     renderActiveView();
     syncHash(push);
     window.scrollTo({ top: 0, left: 0 });
@@ -548,13 +595,18 @@
 
   function renderActiveView() {
     const isMatrix = state.view === 'matrix';
+    const isCompare = state.view === 'compare';
+    const isScenario = state.view === 'scenario';
     document.body.classList.toggle('mode-matrix', isMatrix);
     el.tabMatrix.setAttribute('aria-selected', String(isMatrix));
-    el.tabCompare.setAttribute('aria-selected', String(!isMatrix));
+    el.tabCompare.setAttribute('aria-selected', String(isCompare));
+    if (el.tabScenario) el.tabScenario.setAttribute('aria-selected', String(isScenario));
     el.viewMatrix.hidden = !isMatrix;
-    el.viewCompare.hidden = isMatrix;
+    el.viewCompare.hidden = !isCompare;
+    if (el.viewScenario) el.viewScenario.hidden = !isScenario;
     if (isMatrix) renderMatrix();
-    else renderCompare();
+    else if (isCompare) renderCompare();
+    else renderScenario();
     requestAnimationFrame(syncViewportMetrics);
   }
 
@@ -1014,8 +1066,8 @@
         </div>
         <div class="stat-sub" style="margin-top:6px">
           ${gAffects
-            ? `当前两配置在 F25（外部工具桥接）上「一方有、一方无」，切换会实时改写 d_obs 与下方 G 组贡献（现为 +${fmtNum(gGroup.contribution)}）。`
-            : '这是预期行为：当前两配置在 F25（外部工具桥接）上相同（或含未知），因此切换此参数不会改变本对数值，仅影响含 F25 分歧的候选近邻排序。'}
+            ? `当前两配置在 F25（多代理协作）上「一方有、一方无」，切换会实时改写 d_obs 与下方 G 组贡献（现为 +${fmtNum(gGroup.contribution)}）。`
+            : '这是预期行为：当前两配置在 F25（多代理协作）上相同（或含未知），因此切换此参数不会改变本对数值，仅影响含 F25 分歧的候选近邻排序。'}
         </div>
         ${demoCounterpart ? `<button type="button" class="gate-demo-btn" data-gate-demo="${esc(demoCounterpart.code)}">载入可观察变化的对照：${esc(recA.code)} vs ${esc(demoCounterpart.code)}（${esc(demoCounterpart.product)}）→</button>` : ''}
       </div>
@@ -1027,7 +1079,7 @@
       const hasUnk = g.coverage < 0.9999;
       let extra = `覆盖 ${g.knownFields}/${g.totalFields}`;
       if (g.gated === 'gate_mismatch') extra = `门控分歧（代价 ${state.gate}）`;
-      else if (g.gated === 'both_absent') extra = '均无外部桥接（0）';
+      else if (g.gated === 'both_absent') extra = '均无多代理协作（0）';
       else if (g.gated === 'gate_unknown') extra = 'F25 未知（未计入）';
       return `<div class="gbar-row" data-jump-group="${esc(g.id)}" role="button" tabindex="0" title="点击跳转到 ${esc(g.id)} 组字段明细">
         <div><strong>${esc(g.id)}</strong> · ${esc(g.name)}</div>
@@ -1061,7 +1113,7 @@
 
       let gateNote = '';
       if (g.gated === 'gate_mismatch') gateNote = ` · F25 存在分歧，G 组按门控代价 ${state.gate} 计入，F26–F28 不重复计分`;
-      else if (g.gated === 'both_absent') gateNote = ' · 两者均无外部桥接，F26–F28 统一记 0';
+      else if (g.gated === 'both_absent') gateNote = ' · 两者均无多代理协作，F26–F28 统一记 0';
       else if (g.gated === 'gate_unknown') gateNote = ' · F25 至少一方未知，G 组整组不计入覆盖率';
 
       rowsHtml.push(`<tr class="diff-group-hdr" id="diff-grp-${esc(g.id)}">
@@ -1206,9 +1258,273 @@
     });
   }
 
+  // ==================== VIEW 3: SCENARIO CONSTRAINTS & CUSTOM WEIGHTS ====================
+  let lastScenarioSnapshot = null;
+
+  function renderScenario() {
+    if (!el.viewScenario) return;
+    if (el.scRef) el.scRef.value = state.scRef;
+
+    // 1. Presets bar
+    el.scPresets.innerHTML = SCENARIO_PRESETS.map(p => {
+      const active = state.scPreset === p.id;
+      return `<button type="button" class="pill-btn" data-sc-preset="${esc(p.id)}" aria-pressed="${active}">${esc(p.name)}</button>`;
+    }).join('');
+    const activePreset = SCENARIO_PRESETS.find(p => p.id === state.scPreset);
+    el.scPresetDesc.textContent = activePreset
+      ? activePreset.desc
+      : '当前为自定义硬约束或权重组合（可点击上方预设复位，或导出本次配置为 JSON）。';
+
+    // 2. Hard constraints grid (with live single-constraint pass/unknown counts across 52 configs)
+    el.scConstraints.innerHTML = SCENARIO_CONSTRAINTS.map(c => {
+      const checked = state.scConstraints.has(c.id);
+      let pCnt = 0;
+      let uCnt = 0;
+      for (const r of records) {
+        const res = evaluateSingleConstraint(r, c);
+        if (res.status === 'pass') pCnt++;
+        else if (res.status === 'unknown') uCnt++;
+      }
+      const tag = c.field ? `<code>${esc(c.field)}</code>` : '<span class="chip chip-facet">元数据</span>';
+      return `<label class="sc-c-card ${checked ? 'checked' : ''}">
+        <input type="checkbox" data-sc-cid="${esc(c.id)}" ${checked ? 'checked' : ''}>
+        <div class="sc-c-body">
+          <div class="sc-c-title"><span>${esc(c.label)}</span>${tag}</div>
+          <div class="sc-c-desc">${esc(c.desc)}</div>
+          <div class="sc-c-stat">单独勾选：满足 ${pCnt} · 未知 ${uCnt} · 不满足 ${records.length - pCnt - uCnt}</div>
+        </div>
+      </label>`;
+    }).join('');
+
+    // 3. Gate cost buttons & 9-group weight sliders
+    el.scGateBtns.innerHTML = ALLOWED_GATE_COSTS.map(g => (
+      `<button type="button" class="gate-btn" data-sc-gate="${g}" aria-pressed="${state.gate === g}">${g === 1 ? '1.0' : String(g)}</button>`
+    )).join('');
+
+    const norm = normalizeGroupWeights(schema.groups, state.scWeights);
+    el.scWeightWarn.hidden = Boolean(norm);
+    for (const g of schema.groups) {
+      const raw = Number(state.scWeights[g.id] ?? 1);
+      const pct = norm ? `${(norm[g.id] * 100).toFixed(1)}%` : '0.0%';
+      const pctEl = document.getElementById(`sc-w-pct-${g.id}`);
+      if (pctEl) pctEl.textContent = `${raw}（${pct}）`;
+      const rngEl = el.scWeights.querySelector(`input[data-sc-wg="${g.id}"]`);
+      if (rngEl && Number(rngEl.value) !== raw) rngEl.value = String(raw);
+    }
+
+    // 4. Evaluate all 52 configs against active constraints + optional weighted distance to reference
+    const activeConstraints = SCENARIO_CONSTRAINTS.filter(c => state.scConstraints.has(c.id));
+    const refRec = state.scRef && recordByCode[state.scRef] ? recordByCode[state.scRef] : null;
+    const buckets = { pass: [], unknown: [], fail: [] };
+
+    for (const rec of records) {
+      const evalRes = evaluateConstraints(rec, activeConstraints);
+      let metric = null;
+      if (refRec) {
+        if (rec.code === refRec.code) {
+          metric = { self: true, d_w: 0, d_eq: 0, coverage: 1, bounds: [0, 0], delta: 0 };
+        } else {
+          const wCmp = comparePairWeighted(refRec.fields, rec.fields, schema, state.scWeights, state.gate);
+          const eqCmp = comparePair(refRec.fields, rec.fields, schema, state.gate);
+          const delta = (wCmp.d_obs !== null && eqCmp.d_obs !== null) ? (wCmp.d_obs - eqCmp.d_obs) : null;
+          metric = {
+            self: false,
+            d_w: wCmp.d_obs,
+            d_eq: eqCmp.d_obs,
+            coverage: wCmp.coverage,
+            bounds: wCmp.bounds,
+            delta,
+          };
+        }
+      }
+      buckets[evalRes.overall].push({ rec, evalRes, metric });
+    }
+
+    const sortRows = list => list.sort((a, b) => {
+      if (refRec) {
+        if (a.metric.self) return -1;
+        if (b.metric.self) return 1;
+        const da = a.metric.d_w ?? 99;
+        const db = b.metric.d_w ?? 99;
+        if (Math.abs(da - db) > 1e-12) return da - db;
+      }
+      return a.rec.code.localeCompare(b.rec.code);
+    });
+    sortRows(buckets.pass);
+    sortRows(buckets.unknown);
+    sortRows(buckets.fail);
+
+    lastScenarioSnapshot = {
+      exported_at: new Date().toISOString(),
+      codebook_version: meta.codebook_version,
+      coding_round: meta.coding_round,
+      adjudication_round: meta.adjudication_round,
+      preset: state.scPreset,
+      gate_cost: state.gate,
+      reference_config: refRec ? refRec.code : null,
+      active_constraints: activeConstraints.map(c => ({ id: c.id, label: c.label, field: c.field || null })),
+      group_weights_raw: { ...state.scWeights },
+      group_weights_normalized: norm,
+      note: '结构差异与硬约束筛选记录，不构成产品优劣评分或跨产品排行榜。',
+      counts: { pass: buckets.pass.length, unknown: buckets.unknown.length, fail: buckets.fail.length },
+      buckets: {
+        pass: buckets.pass.map(x => ({ code: x.rec.code, product: x.rec.product, closed: x.rec.closed, metric: x.metric })),
+        unknown: buckets.unknown.map(x => ({
+          code: x.rec.code, product: x.rec.product, closed: x.rec.closed,
+          unknown_constraints: x.evalRes.unknown.map(u => ({ id: u.id, field: u.field || null, reason: u.unknown_reason || null })),
+          metric: x.metric,
+        })),
+        fail: buckets.fail.map(x => ({
+          code: x.rec.code, product: x.rec.product, closed: x.rec.closed,
+          failed_constraints: x.evalRes.failed.map(f => f.id),
+          metric: x.metric,
+        })),
+      },
+    };
+
+    // 5. Summary bar
+    el.scSummary.innerHTML = `
+      <div class="sc-stat pass">
+        <div class="stat-label">满足全部硬约束（${activeConstraints.length} 项）</div>
+        <div class="sc-stat-num">${buckets.pass.length} <span style="font-size:13px;font-weight:500;color:var(--muted)">/ ${records.length}</span></div>
+        <div class="stat-sub">${refRec ? `按自定义权重距 ${esc(refRec.code)} 由近到远排列` : '按配置编号排列（未设参照配置）'}</div>
+      </div>
+      <div class="sc-stat unknown">
+        <div class="stat-label">含未知项（待核实，未淘汰）</div>
+        <div class="sc-stat-num">${buckets.unknown.length} <span style="font-size:13px;font-weight:500;color:var(--muted)">/ ${records.length}</span></div>
+        <div class="stat-sub">无明确违规项，但至少一项硬约束当前证据为未知</div>
+      </div>
+      <div class="sc-stat fail">
+        <div class="stat-label">明确不满足</div>
+        <div class="sc-stat-num">${buckets.fail.length} <span style="font-size:13px;font-weight:500;color:var(--muted)">/ ${records.length}</span></div>
+        <div class="stat-sub">至少一项硬约束已核实为不满足或闭源排除</div>
+      </div>
+    `;
+
+    // 6. Render candidate cards per bucket
+    const renderCard = ({ rec, evalRes, metric }) => {
+      const srcChip = rec.closed
+        ? '<span class="chip chip-closed">闭源</span>'
+        : '<span class="chip chip-open">开源</span>';
+      let metricHtml = '';
+      if (metric) {
+        if (metric.self) {
+          metricHtml = '<div class="sc-card-metrics">★ 当前参照配置（自身对比差异为 0）</div>';
+        } else {
+          let deltaTag = '';
+          if (metric.delta !== null && Math.abs(metric.delta) >= 0.005) {
+            const sign = metric.delta > 0 ? '+' : '';
+            const cls = metric.delta > 0 ? 'sc-delta-up' : 'sc-delta-down';
+            deltaTag = ` <span class="${cls}" title="相对九组等权基线的变化">(${sign}${metric.delta.toFixed(3)})</span>`;
+          }
+          metricHtml = `<div class="sc-card-metrics">
+            <div>加权 d_w = <strong>${fmtNum(metric.d_w)}</strong>${deltaTag} · 等权 d_eq = ${fmtNum(metric.d_eq)}</div>
+            <div>加权覆盖 ${fmtPct(metric.coverage)} · 上下界 [${fmtNum(metric.bounds[0], 2)}, ${fmtNum(metric.bounds[1], 2)}]</div>
+          </div>`;
+        }
+      }
+
+      const reasonChips = [];
+      for (const f of evalRes.failed) {
+        const label = `✗ ${f.constraint.short}`;
+        if (f.field) {
+          reasonChips.push(`<button type="button" class="sc-reason-btn chip-absent" data-sc-inspect="${esc(rec.code)}.${esc(f.field)}" title="点击查看 ${esc(rec.code)} ${esc(f.field)} 证据">${esc(label)}（${esc(f.field)}）</button>`);
+        } else {
+          reasonChips.push(`<span class="chip chip-absent">${esc(label)}</span>`);
+        }
+      }
+      for (const u of evalRes.unknown) {
+        const ur = (schema.unknown_reasons && schema.unknown_reasons[u.unknown_reason]) || u.unknown_reason || '未知';
+        if (u.field) {
+          reasonChips.push(`<button type="button" class="sc-reason-btn chip-unk" data-sc-inspect="${esc(rec.code)}.${esc(u.field)}" title="点击查看 ${esc(rec.code)} ${esc(u.field)} 证据">? ${esc(u.constraint.short)}：${esc(ur)}（${esc(u.field)}）</button>`);
+        } else {
+          reasonChips.push(`<span class="chip chip-unk">? ${esc(u.constraint.short)}：${esc(ur)}</span>`);
+        }
+      }
+      if (evalRes.overall === 'pass' && evalRes.passed.length) {
+        for (const p of evalRes.passed) {
+          if (p.field) {
+            reasonChips.push(`<button type="button" class="sc-reason-btn chip-known" data-sc-inspect="${esc(rec.code)}.${esc(p.field)}" title="点击查看 ${esc(rec.code)} ${esc(p.field)} 证据">✓ ${esc(p.constraint.short)}</button>`);
+          } else {
+            reasonChips.push(`<span class="chip chip-known">✓ ${esc(p.constraint.short)}</span>`);
+          }
+        }
+      }
+
+      const cmpBtn = refRec && refRec.code !== rec.code
+        ? `<button type="button" data-sc-cmp="${esc(refRec.code)},${esc(rec.code)}">与 ${esc(refRec.code)} 对比 →</button>`
+        : `<button type="button" data-sc-setref="${esc(rec.code)}">设为参照</button>`;
+
+      return `<article class="sc-card">
+        <div>
+          <div class="sc-card-top">
+            <div class="sc-card-title">
+              <span class="cfg-code">${esc(rec.code)}</span>
+              <span>${esc(rec.product)}</span>
+              ${srcChip}
+            </div>
+            <span style="font-size:11.5px;color:var(--muted)">已知 ${rec.known}/36</span>
+          </div>
+          <div class="sc-card-meta" title="${esc(rec.entry)}">${esc(shortSummary(rec.entry, 34))}</div>
+        </div>
+        ${metricHtml}
+        ${reasonChips.length ? `<div class="sc-reasons">${reasonChips.join('')}</div>` : ''}
+        <div class="sc-card-actions">
+          <a href="${esc(rec.profile)}">主报告档案 ↗</a>
+          ${cmpBtn}
+          ${refRec && refRec.code !== rec.code ? `<button type="button" data-sc-setref="${esc(rec.code)}">改设为参照</button>` : ''}
+        </div>
+      </article>`;
+    };
+
+    const parts = [];
+    parts.push(`<section class="sc-bucket pass">
+      <div class="sc-bucket-head">
+        <h3>满足全部硬约束（${buckets.pass.length} 个配置）</h3>
+        <span style="font-size:12px;color:var(--muted)">点击绿色条目徽章可直接打开该字段的原始证据抽屉</span>
+      </div>
+      ${buckets.pass.length
+        ? `<div class="sc-cards-grid">${buckets.pass.map(renderCard).join('')}</div>`
+        : '<div style="font-size:13px;color:var(--muted);padding:6px 0">当前硬约束组合下没有全部满足的配置；请检查下方「含未知项（待核实）」或放宽某条约束。</div>'}
+    </section>`);
+
+    if (buckets.unknown.length > 0) {
+      parts.push(`<section class="sc-bucket unknown">
+        <div class="sc-bucket-head">
+          <h3>含未知项，待核实（${buckets.unknown.length} 个配置）</h3>
+          <span style="font-size:12px;color:var(--muted)">这些配置未违反任何已选硬约束，仅因部分机制暂无公开证据而暂列待核实</span>
+        </div>
+        <div class="sc-cards-grid">${buckets.unknown.map(renderCard).join('')}</div>
+      </section>`);
+    }
+
+    if (buckets.fail.length > 0) {
+      parts.push(`<details class="sc-bucket">
+        <summary>明确不满足（${buckets.fail.length} 个配置）— 点此展开查看具体未通过的硬约束</summary>
+        <div class="sc-cards-grid">${buckets.fail.map(renderCard).join('')}</div>
+      </details>`);
+    }
+
+    el.scBuckets.innerHTML = parts.join('');
+  }
+
+  function exportScenarioJson() {
+    if (!lastScenarioSnapshot) return;
+    const blob = new Blob([JSON.stringify(lastScenarioSnapshot, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `harness-scenario-${state.scPreset || 'custom'}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   // ==================== EVENT BINDINGS ====================
   el.tabMatrix.addEventListener('click', () => switchView('matrix', true));
   el.tabCompare.addEventListener('click', () => switchView('compare', true));
+  if (el.tabScenario) el.tabScenario.addEventListener('click', () => switchView('scenario', true));
 
   let searchTimer = null;
   el.mxSearch.addEventListener('input', () => {
@@ -1327,6 +1643,106 @@
     else state.expandedFields.add(fid);
     renderCompare();
   });
+
+  // Scenario view events
+  if (el.scPresets) {
+    el.scPresets.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-sc-preset]');
+      if (!btn) return;
+      applyScenarioPreset(btn.dataset.scPreset);
+      syncHash(false);
+      renderScenario();
+    });
+  }
+  if (el.scClearConstraints) {
+    el.scClearConstraints.addEventListener('click', () => {
+      state.scConstraints.clear();
+      state.scPreset = 'custom';
+      syncHash(false);
+      renderScenario();
+    });
+  }
+  if (el.scConstraints) {
+    el.scConstraints.addEventListener('change', ev => {
+      const cb = ev.target.closest('input[data-sc-cid]');
+      if (!cb) return;
+      if (cb.checked) state.scConstraints.add(cb.dataset.scCid);
+      else state.scConstraints.delete(cb.dataset.scCid);
+      state.scPreset = 'custom';
+      syncHash(false);
+      renderScenario();
+    });
+  }
+  if (el.scRef) {
+    el.scRef.addEventListener('change', () => {
+      state.scRef = el.scRef.value;
+      syncHash(false);
+      renderScenario();
+    });
+  }
+  if (el.scGateBtns) {
+    el.scGateBtns.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-sc-gate]');
+      if (!btn) return;
+      const g = Number(btn.dataset.scGate);
+      if (ALLOWED_GATE_COSTS.includes(g)) {
+        state.gate = g;
+        syncHash(false);
+        renderScenario();
+      }
+    });
+  }
+  if (el.scWeights) {
+    el.scWeights.addEventListener('input', ev => {
+      const rng = ev.target.closest('input[data-sc-wg]');
+      if (!rng) return;
+      state.scWeights[rng.dataset.scWg] = Number(rng.value);
+      state.scPreset = 'custom';
+      syncHash(false);
+      renderScenario();
+    });
+  }
+  if (el.scResetWeights) {
+    el.scResetWeights.addEventListener('click', () => {
+      state.scWeights = { A: 1, B: 1, C: 1, D: 1, E: 1, F: 1, G: 1, H: 1, I: 1 };
+      if (state.scConstraints.size === 0) state.scPreset = 'equal';
+      else state.scPreset = 'custom';
+      syncHash(false);
+      renderScenario();
+    });
+  }
+  if (el.scExport) {
+    el.scExport.addEventListener('click', exportScenarioJson);
+  }
+  if (el.scBuckets) {
+    el.scBuckets.addEventListener('click', ev => {
+      const inspectBtn = ev.target.closest('[data-sc-inspect]');
+      if (inspectBtn) {
+        const [code, fid] = inspectBtn.dataset.scInspect.split('.');
+        if (recordByCode[code] && fieldById[fid]) {
+          openDrawer(code, fid, false);
+        }
+        return;
+      }
+      const setRefBtn = ev.target.closest('[data-sc-setref]');
+      if (setRefBtn) {
+        state.scRef = setRefBtn.dataset.scSetref;
+        syncHash(false);
+        renderScenario();
+        return;
+      }
+      const cmpBtn = ev.target.closest('[data-sc-cmp]');
+      if (cmpBtn) {
+        const [a, b] = cmpBtn.dataset.scCmp.split(',');
+        if (recordByCode[a] && recordByCode[b]) {
+          state.a = a;
+          state.b = b;
+          state.expandedFields.clear();
+          switchView('compare', true);
+        }
+      }
+    });
+  }
 
   window.addEventListener('hashchange', applyHash);
   window.addEventListener('resize', syncViewportMetrics);

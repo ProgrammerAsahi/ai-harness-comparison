@@ -323,8 +323,8 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="AI Harness 架构量化研究：52 个本地配置证据矩阵与两工具结构差异展开页（fields-0.11，recode-2 + adjudication-2）。">
-<title>证据矩阵与两工具差异展开｜AI Harness 量化方法研究</title>
+<meta name="description" content="AI Harness 架构量化研究：52 个本地配置证据矩阵、两工具结构差异展开与场景硬约束/自定义权重筛选页（fields-0.11，recode-2 + adjudication-2）。">
+<title>证据矩阵、两工具差异与场景筛选｜AI Harness 量化方法研究</title>
 <script>{theme_js}</script>
 <style>{css}</style>
 </head>
@@ -337,7 +337,8 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
   </div>
   <div class="tabs" role="tablist" aria-label="浏览视图">
     <button type="button" class="tab-btn" id="tab-matrix" role="tab" aria-selected="true" aria-controls="view-matrix">证据矩阵</button>
-    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare">两工具差异展开</button>
+    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare">两工具对比</button>
+    <button type="button" class="tab-btn" id="tab-scenario" role="tab" aria-selected="false" aria-controls="view-scenario">场景筛选</button>
   </div>
   <div class="top-actions">
     <a href="index.html">← 方法报告</a>
@@ -465,6 +466,53 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
     <div class="diff-table-wrap">
       <table class="diff-table" id="cmp-table"></table>
     </div>
+  </section>
+
+  <section id="view-scenario" role="tabpanel" aria-labelledby="tab-scenario" hidden>
+    <div class="sc-panel">
+      <div class="sc-panel-head">
+        <div>
+          <h2>第一步：选择参考场景预设或自定硬约束</h2>
+          <p class="chart-sub">对应方法报告第 9.3–9.4 节：先按硬约束将 52 个配置分成「满足全部」「含未知项待核实」「明确不满足」三栏——未知字段绝不当作满足，也不静默淘汰。以下预设仅作探索起点，不代表项目推荐权重。</p>
+        </div>
+        <button type="button" id="sc-clear-constraints">清空全部硬约束</button>
+      </div>
+      <div class="sc-presets" id="sc-presets" role="group" aria-label="场景预设"></div>
+      <div class="sc-preset-desc" id="sc-preset-desc"></div>
+      <div class="sc-constraints-grid" id="sc-constraints"></div>
+    </div>
+
+    <div class="sc-panel">
+      <div class="sc-panel-head">
+        <div>
+          <h2>第二步（可选）：自定义九大维度权重与参照配置</h2>
+          <p class="chart-sub">对应方法报告第 9.5–9.6 节：选定一个参照配置后，系统按你的自定义维度权重重算结构差异度 <code>d_w</code>，并与九组等权基线 <code>d_eq</code> 并列显示变化幅度（用于观察权重敏感性，<strong>不是产品评分或优劣排行榜</strong>）。</p>
+        </div>
+        <div class="sc-head-actions">
+          <button type="button" id="sc-reset-weights">重置九组等权</button>
+          <button type="button" id="sc-export">导出本次筛选记录（JSON）</button>
+        </div>
+      </div>
+
+      <div class="sc-ref-row">
+        <div class="ctrl grow">
+          <label for="sc-ref">参照配置（选填：用于按自定义权重比较结构相近度）</label>
+          <select id="sc-ref">
+            <option value="">不设参照（仅按硬约束分三栏，按配置编号排列）</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>G 组门控代价（F25 分歧时）</label>
+          <div class="gate-btns" id="sc-gate-btns" role="group" aria-label="场景视图门控代价"></div>
+        </div>
+      </div>
+
+      <div class="sc-weights-grid" id="sc-weights"></div>
+      <div class="sc-weight-warn" id="sc-weight-warn" hidden>当前九组权重总和为 0，无法计算加权结构差异；请将至少一个维度的权重调为 1 以上。</div>
+    </div>
+
+    <div class="sc-summary-bar" id="sc-summary"></div>
+    <div id="sc-buckets"></div>
   </section>
 
   <footer>

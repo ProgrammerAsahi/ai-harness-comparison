@@ -1,4 +1,5 @@
-// MIT. Cross-check quantification-explorer-math.mjs against trial_distance.py on all 1,326 real pairs x 3 gate costs.
+// MIT. Cross-check quantification-explorer-math.mjs against trial_distance.py on all 1,326 real pairs x 3 gate costs,
+// and verify custom group weights, tri-state hard constraints, and route parsing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,9 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ALLOWED_GATE_COSTS,
+  SCENARIO_CONSTRAINTS,
+  SCENARIO_PRESETS,
   comparePair,
+  comparePairWeighted,
+  evaluateConstraints,
   formatRouteHash,
   nearestNeighbours,
+  normalizeGroupWeights,
   parseRouteHash,
 } from './quantification-explorer-math.mjs';
 
@@ -63,6 +69,89 @@ print(json.dumps({"fields": fields, "pairs": pairs}, ensure_ascii=False))
   assert.equal(checked, 1326 * 3);
 });
 
+test('comparePairWeighted respects scale invariance, single-group focus, and all-zero guard', () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(study, 'data/schema/fields.json'), 'utf8'));
+  const makeFields = (f01, f23) => {
+    const out = {};
+    for (const f of schema.fields) {
+      if (f.id === 'F01') out[f.id] = { s: 'known', v: f01 };
+      else if (f.id === 'F23') out[f.id] = { s: 'known', v: f23 };
+      else if (f.type === 'nominal') out[f.id] = { s: 'known', v: f.vocabulary[0].id };
+      else out[f.id] = { s: 'known', v: [f.vocabulary[0].id] };
+    }
+    return out;
+  };
+  const a = makeFields('model_loop', ['os_isolation']);
+  const b = makeFields('user_stepwise', ['application_check']);
+
+  const eq = comparePair(a, b, schema, 0.75);
+  const scaled = comparePairWeighted(a, b, schema, { A: 5, B: 5, C: 5, D: 5, E: 5, F: 5, G: 5, H: 5, I: 5 }, 0.75);
+  assert.ok(Math.abs(eq.d_obs - scaled.d_obs) < 1e-12);
+  assert.ok(Math.abs(eq.coverage - scaled.coverage) < 1e-12);
+
+  // Focusing 100% on group A (1 of 4 fields differs -> 0.25)
+  const onlyA = comparePairWeighted(a, b, schema, { A: 3, B: 0, C: 0, D: 0, E: 0, F: 0, G: 0, H: 0, I: 0 }, 0.75);
+  assert.ok(Math.abs(onlyA.d_obs - 0.25) < 1e-12);
+  assert.ok(Math.abs(onlyA.coverage - 1.0) < 1e-12);
+
+  // All-zero weights guard
+  const zero = comparePairWeighted(a, b, schema, { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, G: 0, H: 0, I: 0 }, 0.75);
+  assert.equal(zero.d_obs, null);
+  assert.equal(zero.coverage, 0);
+  assert.deepEqual(zero.bounds, [0, 1]);
+  assert.equal(normalizeGroupWeights(schema.groups, { A: 0, B: -2 }), null);
+});
+
+test('evaluateConstraints enforces strict tri-state semantics (pass / unknown / fail)', () => {
+  const cOpen = SCENARIO_CONSTRAINTS.find(c => c.id === 'open_source');
+  const cIso = SCENARIO_CONSTRAINTS.find(c => c.id === 'hard_isolation');
+  const cAudit = SCENARIO_CONSTRAINTS.find(c => c.id === 'audit_approval');
+
+  const recPass = {
+    closed: false,
+    fields: {
+      F23: { s: 'known', v: ['application_check', 'os_isolation'] },
+      F24: { s: 'known', v: ['approval', 'result'] },
+    },
+  };
+  assert.equal(evaluateConstraints(recPass, [cOpen, cIso, cAudit]).overall, 'pass');
+
+  // Unknown is NEVER treated as pass and NEVER silently treated as fail
+  const recUnk = {
+    closed: false,
+    fields: {
+      F23: { s: 'known', v: ['os_isolation'] },
+      F24: { s: 'unknown', ur: 'closed_source' },
+    },
+  };
+  const unkRes = evaluateConstraints(recUnk, [cOpen, cIso, cAudit]);
+  assert.equal(unkRes.overall, 'unknown');
+  assert.equal(unkRes.unknown.length, 1);
+  assert.equal(unkRes.unknown[0].unknown_reason, 'closed_source');
+
+  // Fail dominates unknown
+  const recFailAndUnk = {
+    closed: true,
+    fields: {
+      F23: { s: 'unknown', ur: 'closed_source' },
+      F24: { s: 'unknown', ur: 'not_found' },
+    },
+  };
+  const failRes = evaluateConstraints(recFailAndUnk, [cOpen, cIso, cAudit]);
+  assert.equal(failRes.overall, 'fail');
+  assert.equal(failRes.failed.length, 1);
+  assert.equal(failRes.unknown.length, 2);
+
+  // Every preset references only valid constraint IDs and 9 valid groups
+  const cIds = new Set(SCENARIO_CONSTRAINTS.map(c => c.id));
+  for (const p of SCENARIO_PRESETS) {
+    for (const cid of p.constraints) assert.ok(cIds.has(cid), `Unknown preset constraint: ${cid}`);
+    for (const gid of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']) {
+      assert.ok(typeof p.weights[gid] === 'number' && p.weights[gid] >= 0);
+    }
+  }
+});
+
 test('nearestNeighbours returns deterministic ordered top-5 neighbours', () => {
   const schema = JSON.parse(fs.readFileSync(path.join(study, 'data/schema/fields.json'), 'utf8'));
   const makeRec = (code, f01) => {
@@ -83,14 +172,19 @@ test('nearestNeighbours returns deterministic ordered top-5 neighbours', () => {
   assert.ok(nb[1].d_obs > 0);
 });
 
-test('route hash parser and formatter round-trip matrix and compare states', () => {
+test('route hash parser and formatter round-trip matrix, compare, and scenario states', () => {
   assert.deepEqual(parseRouteHash('#compare=a01,a02&gate=1'), {
-    view: 'compare', a: 'A01', b: 'A02', gate: 1, group: 'ALL', cell: null,
+    view: 'compare', a: 'A01', b: 'A02', gate: 1, group: 'ALL', cell: null, preset: null, ref: null,
   });
   assert.equal(formatRouteHash({ view: 'compare', a: 'A01', b: 'A02', gate: 0.75 }), '#compare=A01,A02');
   assert.equal(formatRouteHash({ view: 'compare', a: 'A01', b: 'A02', gate: 0.5 }), '#compare=A01,A02&gate=0.5');
-  assert.deepEqual(parseRouteHash('#matrix&group=f&cell=A01:F21'), {
-    view: 'matrix', a: null, b: null, gate: 0.75, group: 'F', cell: 'A01:F21',
+  assert.deepEqual(parseRouteHash('#matrix&group=f&cell=A01.F21'), {
+    view: 'matrix', a: null, b: null, gate: 0.75, group: 'F', cell: 'A01.F21', preset: null, ref: null,
   });
-  assert.equal(formatRouteHash({ view: 'matrix', group: 'F', cell: 'A01:F21' }), '#matrix&group=F&cell=A01%3AF21');
+  assert.equal(formatRouteHash({ view: 'matrix', group: 'F', cell: 'A01.F21' }), '#matrix&group=F&cell=A01.F21');
+  assert.deepEqual(parseRouteHash('#scenario&preset=safe_repo&ref=a01&gate=0.5'), {
+    view: 'scenario', a: null, b: null, gate: 0.5, group: 'ALL', cell: null, preset: 'safe_repo', ref: 'A01',
+  });
+  assert.equal(formatRouteHash({ view: 'scenario', preset: 'safe_repo', ref: 'A01', gate: 0.5 }), '#scenario&preset=safe_repo&ref=A01&gate=0.5');
+  assert.equal(formatRouteHash({ view: 'scenario', preset: 'equal', ref: null, gate: 0.75 }), '#scenario');
 });
