@@ -1,0 +1,563 @@
+#!/usr/bin/env python3
+"""MIT. Build offline Harness Quantification Explorer (Matrix + Pairwise Diff) from committed data/.
+
+Reads:
+  - studies/harness-quantification/data/schema/fields.json
+  - studies/harness-quantification/data/configs/*.json
+  - studies/harness-quantification/data/codings/{gpt,gemini}/*.json
+  - studies/harness-quantification/data/adjudications/*.json
+  - research/quantification-explorer-math.mjs
+  - research/quantification-explorer.css
+  - research/quantification-explorer.js
+  - research/report-theme.js
+
+Writes:
+  - studies/harness-quantification/explorer-core.js
+  - studies/harness-quantification/explorer-data/<code.lower()>.js (52 files)
+  - studies/harness-quantification/explorer.html
+  - studies/harness-quantification/explorer-manifest.json
+"""
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STUDY = ROOT / "studies" / "harness-quantification"
+sys.path.insert(0, str(STUDY))
+
+import adjudicate as adj  # noqa: E402
+import trial_distance as td  # noqa: E402
+import validate_data as vd  # noqa: E402
+
+FOCUS_FACETS = {
+    "F01": ["secondary_modes"],
+    "F12": ["hard_stop", "soft_notice"],
+    "F21": ["default_edit", "default_command", "default_outside_write", "default_network"],
+    "F23": ["prompt_only"],
+}
+
+UNKNOWN_REASON_LABELS = {
+    "closed_source": "闭源未公开",
+    "not_found": "材料未提及",
+    "conflicting_sources": "资料冲突",
+    "version_unclear": "版本不清",
+    "vocabulary_gap": "词表未覆盖",
+}
+
+SETTLED_LABELS = {
+    "coders_agree": "双编码一致",
+    "readers_agree": "一二读一致",
+    "third_reader": "第三读者裁决",
+    "lead": "负责人跨配置统一",
+}
+
+URL_PREFIX_RE = re.compile(r"^(https?://[^/]+/(?:[^/]+/){2,4})")
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def compact_schema(schema: dict) -> dict:
+    """Keep only labels, descriptions, types, and facet specs needed by the explorer UI."""
+    groups = [{"id": g["id"], "name": g["name"], "fields": list(g["fields"])} for g in schema["groups"]]
+    fields = []
+    for f in schema["fields"]:
+        vocab = {v["id"]: v["label"] for v in f.get("vocabulary", [])}
+        facets = []
+        for fc in f.get("facets", []):
+            f_vocab = {}
+            if isinstance(fc.get("vocabulary"), list):
+                for item in fc["vocabulary"]:
+                    if isinstance(item, dict) and "id" in item:
+                        f_vocab[item["id"]] = item.get("label", item["id"])
+                    elif isinstance(item, str):
+                        f_vocab[item] = vocab.get(item, item)
+            facets.append({
+                "id": fc["id"],
+                "label": fc.get("label", fc["id"]),
+                "type": fc.get("type", "set"),
+                "optional": bool(fc.get("optional")),
+                "vocab": f_vocab,
+            })
+        fields.append({
+            "id": f["id"],
+            "group": f["group"],
+            "question": f["question"],
+            "type": f["type"],
+            "absent_value": f.get("absent_value"),
+            "vocab": vocab,
+            "facets": facets,
+            "hint": f.get("coding_hint", ""),
+        })
+    return {
+        "schema_version": schema["schema_version"],
+        "groups": groups,
+        "fields": fields,
+        "unknown_reasons": UNKNOWN_REASON_LABELS,
+        "settled_labels": SETTLED_LABELS,
+        "focus_facets": FOCUS_FACETS,
+        "related_pairs": [{"a": a, "b": b, "why": why} for a, b, why in td.RELATED],
+    }
+
+
+def build_records(ctx: vd.Context):
+    cfg_dir = STUDY / "data" / "configs"
+    cod_dir = STUDY / "data" / "codings"
+    adj_dir = STUDY / "data" / "adjudications"
+
+    core_records = []
+    evidence_by_code = {}
+    round_name = None
+    adj_round = None
+    adj_date = None
+
+    for p in sorted(cfg_dir.glob("*.json")):
+        cid = p.stem
+        code = cid.split("__")[0]
+        cfg = json.loads(p.read_text(encoding="utf-8"))
+        if cfg.get("synthetic") is True:
+            raise RuntimeError(f"Refusing to export synthetic config {cid}")
+
+        g_path = cod_dir / "gpt" / f"{cid}.json"
+        m_path = cod_dir / "gemini" / f"{cid}.json"
+        a_path = adj_dir / f"{cid}.json"
+        if not (g_path.exists() and m_path.exists() and a_path.exists()):
+            raise RuntimeError(f"Missing coding or adjudication for {cid}")
+
+        g = json.loads(g_path.read_text(encoding="utf-8"))
+        m = json.loads(m_path.read_text(encoding="utf-8"))
+        ad = json.loads(a_path.read_text(encoding="utf-8"))
+        for rec_obj, label in ((g, "gpt"), (m, "gemini"), (ad, "adj")):
+            if rec_obj.get("synthetic") is True:
+                raise RuntimeError(f"Refusing to export synthetic {label} record for {cid}")
+
+        round_name = round_name or g.get("round")
+        adj_round = adj_round or ad.get("round")
+        adj_date = max(adj_date or "", ad.get("adjudicated_at", ""))
+
+        merged = adj.merged_fields(g, ad, pair={"gpt": g, "gemini": m})
+        closed = vd.is_closed_config(cfg)
+
+        # Collect advisory lint findings per field on the chosen coder's entry
+        lint_gpt = {}
+        for msg in vd.lint_coding(g, cfg, code, ctx):
+            mm = re.search(r"\.(F\d{2})(?:\.|\:)", msg)
+            if mm:
+                lint_gpt.setdefault(mm.group(1), []).append(msg)
+        lint_gem = {}
+        for msg in vd.lint_coding(m, cfg, code, ctx):
+            mm = re.search(r"\.(F\d{2})(?:\.|\:)", msg)
+            if mm:
+                lint_gem.setdefault(mm.group(1), []).append(msg)
+
+        # URL prefix dedup table for this config's lazy evidence file
+        prefixes = []
+        prefix_idx = {}
+
+        def pack_url(url: str):
+            if not url:
+                return ""
+            m_pre = URL_PREFIX_RE.match(url)
+            if not m_pre:
+                return url
+            pre = m_pre.group(1)
+            if pre not in prefix_idx:
+                prefix_idx[pre] = len(prefixes)
+                prefixes.append(pre)
+            return [prefix_idx[pre], url[len(pre):]]
+
+        fields_core = {}
+        fields_ev = {}
+        known_count = 0
+
+        for f in ctx.schema["fields"]:
+            fid = f["id"]
+            mv = merged[fid]
+            if mv["status"] in ("known", "known_absent"):
+                known_count += 1
+            ae = ad["fields"].get(fid)
+            af = (ad.get("facets") or {}).get(fid) or {}
+
+            if ae:
+                choice = ae["choice"]
+                settled = ae["settled_by"]
+                ur = ae.get("unknown_reason")
+                rat = ae.get("rationale", "")
+                aev = ae.get("evidence", "")
+                if choice == "gpt":
+                    src_e = g["fields"][fid]
+                    lint_hits = lint_gpt.get(fid, [])
+                elif choice == "gemini":
+                    src_e = m["fields"][fid]
+                    lint_hits = lint_gem.get(fid, [])
+                else:
+                    src_e = g["fields"][fid]
+                    lint_hits = []
+            else:
+                choice = "agreed"
+                settled = "coders_agree"
+                src_e = g["fields"][fid]
+                ur = src_e.get("unknown_reason")
+                rat = ""
+                aev = ""
+                lint_hits = sorted(set(lint_gpt.get(fid, []) + lint_gem.get(fid, [])))
+
+            facets_clean = mv.get("facets")
+            if isinstance(facets_clean, dict):
+                # Keep non-empty facets + explicit nulls for required facets
+                facets_clean = {k: v for k, v in facets_clean.items()}
+            facet_meta = {}
+            for fc_id, fe in af.items():
+                facet_meta[fc_id] = {
+                    "c": fe["choice"],
+                    "sb": fe["settled_by"],
+                    "r": fe.get("rationale", ""),
+                    "ae": fe.get("evidence", ""),
+                }
+
+            entry_core = {
+                "s": mv["status"],
+                "v": mv.get("value"),
+                "c": choice,
+                "sb": settled,
+                "cf": src_e.get("confidence"),
+            }
+            if ur:
+                entry_core["ur"] = ur
+            if facets_clean:
+                entry_core["f"] = facets_clean
+            if rat:
+                entry_core["r"] = rat
+            if aev:
+                entry_core["ae"] = aev
+            if facet_meta:
+                entry_core["fm"] = facet_meta
+            if lint_hits:
+                entry_core["ln"] = lint_hits
+            fields_core[fid] = entry_core
+
+            # Lazy evidence payload: include chosen coder's value_note + evidence cards
+            # If coders agreed, keep GPT's note & cards (plus Gemini's note only if materially different)
+            cards = []
+            for card in (src_e.get("evidence") or []):
+                cards.append({
+                    "k": card.get("evidence_kind", ""),
+                    "u": pack_url(card.get("source_url", "")),
+                    "l": card.get("locator", ""),
+                    "ln": card.get("lines", ""),
+                    "dt": card.get("retrieved_at", ""),
+                    "nt": card.get("note", ""),
+                })
+            ev_rec = {
+                "n": src_e.get("value_note", ""),
+                "ev": cards,
+            }
+            if choice == "neither":
+                # For 'neither', include both coders' notes so reader can compare full context
+                ev_rec["n_gpt"] = g["fields"][fid].get("value_note", "")
+                ev_rec["n_gem"] = m["fields"][fid].get("value_note", "")
+                gem_cards = []
+                for card in (m["fields"][fid].get("evidence") or []):
+                    gem_cards.append({
+                        "k": card.get("evidence_kind", ""),
+                        "u": pack_url(card.get("source_url", "")),
+                        "l": card.get("locator", ""),
+                        "ln": card.get("lines", ""),
+                        "dt": card.get("retrieved_at", ""),
+                        "nt": card.get("note", ""),
+                    })
+                ev_rec["ev_gem"] = gem_cards
+            fields_ev[fid] = ev_rec
+
+        profile_href = f"../../read/{code.lower()}.html"
+        if not (ROOT / "read" / f"{code.lower()}.html").exists():
+            raise RuntimeError(f"Expected profile page missing: read/{code.lower()}.html")
+
+        core_records.append({
+            "id": cid,
+            "code": code,
+            "group": code[0],
+            "product": cfg.get("product", code),
+            "ver": cfg.get("version_or_commit", ""),
+            "entry": cfg.get("entrypoint", ""),
+            "perm": cfg.get("permission_mode", ""),
+            "os": cfg.get("operating_system", ""),
+            "closed": closed,
+            "known": known_count,
+            "profile": profile_href,
+            "prem": cfg.get("environment_premises", {}),
+            "readers": ad.get("readers", {}),
+            "fields": fields_core,
+        })
+        evidence_by_code[code] = {
+            "code": code,
+            "id": cid,
+            "prefixes": prefixes,
+            "fields": fields_ev,
+        }
+
+    meta = {
+        "coding_round": round_name,
+        "adjudication_round": adj_round,
+        "adjudicated_at": adj_date,
+        "codebook_version": ctx.schema["schema_version"],
+        "config_count": len(core_records),
+        "closed_count": sum(1 for r in core_records if r["closed"]),
+        "synthetic": False,
+    }
+    return meta, core_records, evidence_by_code
+
+
+def strip_esm_exports(js_text: str) -> str:
+    """Convert pure ESM math module into classic inline script compatible with file://."""
+    return re.sub(r"^export\s+(?=(?:const|function|let|var)\b)", "", js_text, flags=re.M)
+
+
+def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) -> str:
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="AI Harness 架构量化研究：52 个本地配置证据矩阵与两工具结构差异展开页（fields-0.11，recode-2 + adjudication-2）。">
+<title>证据矩阵与两工具差异展开｜AI Harness 量化方法研究</title>
+<script>{theme_js}</script>
+<style>{css}</style>
+</head>
+<body>
+<a class="skip" href="#app-main">跳到主内容</a>
+<header class="topbar">
+  <div class="brand-wrap">
+    <a class="brand" href="index.html">HARNESS / 证据浏览器</a>
+    <span class="brand-sub">{meta["config_count"]} 个本地配置 · {meta["codebook_version"]} · {meta["coding_round"]} + {meta["adjudication_round"]}</span>
+  </div>
+  <div class="tabs" role="tablist" aria-label="浏览视图">
+    <button type="button" class="tab-btn" id="tab-matrix" role="tab" aria-selected="true" aria-controls="view-matrix">证据矩阵</button>
+    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare">两工具差异展开</button>
+  </div>
+  <div class="top-actions">
+    <a href="index.html">← 方法报告</a>
+    <a href="../../index.html">主报告</a>
+    <button type="button" id="theme-toggle">切换主题</button>
+  </div>
+</header>
+
+<main class="container" id="app-main">
+  <div class="notice" role="note">
+    <strong>阅读边界（非产品评分、非推荐排行榜）：</strong>本页面展示 52 个固定版本本地配置在 <code>{meta["codebook_version"]}</code> 下的架构机制核对结果（开源读固定提交源码快照，闭源读官方文档推断；未安装或运行任何产品）。所有结构差异度 <code>d_obs</code> 必须连同<strong>证据覆盖率</strong>与<strong>理论上下界 [d_min, d_max]</strong> 一起阅读。
+    <div class="meta-row">
+      <span>双编码：<code>{meta["coding_round"]}</code>（GPT-6.2 Sol × Gemini 4 Hydrogen）</span>
+      <span>第三方裁决：<code>{meta["adjudication_round"]}</code>（{meta["adjudicated_at"]} 定稿）</span>
+      <span>开源有源码：{meta["config_count"] - meta["closed_count"]} 个 · 纯闭源文档：{meta["closed_count"]} 个</span>
+    </div>
+  </div>
+
+  <section id="view-matrix" role="tabpanel" aria-labelledby="tab-matrix">
+    <div class="controls" aria-label="矩阵筛选">
+      <div class="ctrl grow">
+        <label for="mx-search">搜索配置、字段或取值标签</label>
+        <input id="mx-search" type="search" placeholder="例如：Claude、工作树、container、F23">
+      </div>
+      <div class="ctrl">
+        <label for="mx-cat">工具分组</label>
+        <select id="mx-cat">
+          <option value="ALL">全部（52）</option>
+          <option value="A">A 终端与开放代理</option>
+          <option value="B">B 编辑器与商业工作台</option>
+          <option value="C">C 个人助理与知识台</option>
+          <option value="D">D 工作流与研究框架</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label for="mx-src">证据可见性</label>
+        <select id="mx-src">
+          <option value="ALL">全部</option>
+          <option value="open">有源码快照（38）</option>
+          <option value="closed">纯闭源文档（14）</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label for="mx-group">字段大维度</label>
+        <select id="mx-group"><option value="ALL">全部九组（36 字段）</option></select>
+      </div>
+      <div class="ctrl">
+        <label for="mx-hl">高亮状态</label>
+        <select id="mx-hl">
+          <option value="NONE">不高亮过滤</option>
+          <option value="unknown">仅高亮未知（unknown）</option>
+          <option value="adjudicated">仅高亮经裁决分歧项</option>
+          <option value="lead">仅高亮负责人统一（lead）</option>
+          <option value="unresolved">仅高亮含疑似成员</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label for="mx-sort">行排序方式</label>
+        <select id="mx-sort">
+          <option value="code">按编号（A→D）</option>
+          <option value="known">按已知字段数降序</option>
+        </select>
+      </div>
+      <label class="ctrl-check"><input type="checkbox" id="mx-facets"> 显示重点子维度（不计距离）</label>
+    </div>
+
+    <div class="legend">
+      <div class="legend-items">
+        <span class="chip chip-known">已知存在</span>
+        <span class="chip chip-absent">已知不存在（无）</span>
+        <span class="chip chip-unk">未知（含原因）</span>
+        <span class="chip chip-na">不适用</span>
+        <span>点击任意单元格查看裁决理由与原始源码／文档证据卡</span>
+      </div>
+      <div id="mx-count"></div>
+    </div>
+
+    <div class="matrix-wrap" tabindex="0" aria-label="52 配置 36 字段证据矩阵">
+      <table class="matrix" id="mx-table"></table>
+    </div>
+  </section>
+
+  <section id="view-compare" role="tabpanel" aria-labelledby="tab-compare" hidden>
+    <div class="compare-pickers">
+      <div class="picker-col">
+        <label for="cmp-a">参照配置 A</label>
+        <select id="cmp-a"></select>
+        <div class="picker-meta" id="cmp-a-meta"></div>
+      </div>
+      <div class="swap-wrap">
+        <button type="button" id="cmp-swap" title="互换配置 A 与 B">⇄ 互换</button>
+      </div>
+      <div class="picker-col">
+        <label for="cmp-b">对照配置 B</label>
+        <select id="cmp-b"></select>
+        <div class="picker-meta" id="cmp-b-meta"></div>
+      </div>
+    </div>
+
+    <div class="neighbours-bar">
+      <div class="neighbours-head">
+        <span><strong>配置 A 的结构最近邻（Top-5，按当前门控代价）</strong>：点选可快速载入对照</span>
+        <span style="color:var(--muted);font-size:12px">结构相近不等于功能等价或推荐排序；请连同覆盖率与上下界判断</span>
+      </div>
+      <div class="neighbours-list" id="cmp-neighbours"></div>
+    </div>
+
+    <div class="summary-grid" id="cmp-summary"></div>
+
+    <div class="chart-card">
+      <h2>九大维度差异分解（固定预算贡献与组内覆盖率）</h2>
+      <p class="chart-sub">每组权重均为 1/9（≈11.1%）；进度条表示该组对总差异的固定预算贡献，点击任一维度可跳至下方对应字段。</p>
+      <div class="group-bars" id="cmp-bars"></div>
+    </div>
+
+    <div class="diff-toolbar">
+      <div class="diff-filters" role="group" aria-label="差异筛选">
+        <button type="button" class="pill-btn" data-filter="diff" aria-pressed="true">仅看存在差异</button>
+        <button type="button" class="pill-btn" data-filter="unknown" aria-pressed="false">仅看涉及未知</button>
+        <button type="button" class="pill-btn" data-filter="all" aria-pressed="false">全部 36 字段</button>
+      </div>
+      <div id="cmp-diff-count" style="font-size:13px;color:var(--muted)"></div>
+    </div>
+
+    <div class="diff-table-wrap">
+      <table class="diff-table" id="cmp-table"></table>
+    </div>
+  </section>
+
+  <footer>
+    ProgrammerAsahi · 数据与分析说明 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>；程序代码 MIT；第三方源码与文档保留原权利。<br>
+    <a href="index.html">方法报告</a> · <a href="batches/adjudication-2.md">adjudication-2 批次记录</a> · <a href="batches/explanatory-coverage.md">解释覆盖表</a> · <a href="README.md">复算与维护说明</a>
+  </footer>
+</main>
+
+<div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+  <div class="drawer-head">
+    <div>
+      <h2 id="drawer-title">证据详情</h2>
+      <div id="drawer-sub" style="font-size:12.5px;color:var(--muted);margin-top:2px"></div>
+    </div>
+    <button type="button" id="drawer-close" aria-label="关闭证据抽屉">✕ 关闭</button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+
+<script src="explorer-core.js"></script>
+<script>
+{math_js}
+</script>
+<script>
+{app_js}
+</script>
+</body>
+</html>
+"""
+
+
+def main():
+    ctx = vd.Context()
+    meta, core_records, evidence_by_code = build_records(ctx)
+    schema_compact = compact_schema(ctx.schema)
+
+    core_payload = {
+        "meta": meta,
+        "schema": schema_compact,
+        "records": core_records,
+    }
+    core_js = "window.__QUANT_CORE__=" + json.dumps(core_payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    core_path = STUDY / "explorer-core.js"
+    core_path.write_text(core_js, encoding="utf-8")
+
+    ev_dir = STUDY / "explorer-data"
+    ev_dir.mkdir(exist_ok=True)
+    # Remove any stale js files
+    wanted_names = {f"{code.lower()}.js" for code in evidence_by_code}
+    for old in ev_dir.glob("*.js"):
+        if old.name not in wanted_names:
+            old.unlink()
+
+    ev_manifest = {}
+    for code, ev_obj in sorted(evidence_by_code.items()):
+        fname = f"{code.lower()}.js"
+        js_body = (
+            "window.__QUANT_EV__=window.__QUANT_EV__||{};"
+            f"window.__QUANT_EV__[{json.dumps(code)}]="
+            + json.dumps(ev_obj, ensure_ascii=False, separators=(",", ":"))
+            + ";\n"
+        )
+        (ev_dir / fname).write_text(js_body, encoding="utf-8")
+        ev_manifest[fname] = {"bytes": len(js_body.encode("utf-8")), "sha256": sha256_text(js_body)}
+
+    css = (ROOT / "research" / "quantification-explorer.css").read_text(encoding="utf-8")
+    theme_js = (ROOT / "research" / "report-theme.js").read_text(encoding="utf-8")
+    math_js = strip_esm_exports((ROOT / "research" / "quantification-explorer-math.mjs").read_text(encoding="utf-8"))
+    app_js = (ROOT / "research" / "quantification-explorer.js").read_text(encoding="utf-8")
+
+    html = render_html(css, theme_js, math_js, app_js, meta)
+    html_path = STUDY / "explorer.html"
+    html_path.write_text(html, encoding="utf-8")
+
+    manifest = {
+        "meta": meta,
+        "html_bytes": len(html.encode("utf-8")),
+        "html_sha256": sha256_text(html),
+        "core_bytes": len(core_js.encode("utf-8")),
+        "core_sha256": sha256_text(core_js),
+        "evidence_files": len(ev_manifest),
+        "evidence_total_bytes": sum(v["bytes"] for v in ev_manifest.values()),
+        "evidence_manifest": ev_manifest,
+    }
+    (STUDY / "explorer-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"Built quantification explorer: {meta['config_count']} configs, "
+        f"core={manifest['core_bytes']/1024:.1f} KiB, "
+        f"html={manifest['html_bytes']/1024:.1f} KiB, "
+        f"evidence={manifest['evidence_files']} files ({manifest['evidence_total_bytes']/1024:.1f} KiB total)"
+    )
+
+
+if __name__ == "__main__":
+    main()

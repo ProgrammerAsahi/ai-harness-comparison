@@ -2,13 +2,13 @@
 
 研究怎样用可核验的特征描述 Harness，比较架构差异，并进一步分析场景选型与「Harness × 模型」组合。
 
-**[在线阅读 →](https://programmerasahi.github.io/ai-harness-comparison/studies/harness-quantification/)** · [Markdown 正文](report.md) · [返回项目](../../README.md)
+**[在线阅读 →](https://programmerasahi.github.io/ai-harness-comparison/studies/harness-quantification/)** · [交互式证据矩阵与差异展开 →](https://programmerasahi.github.io/ai-harness-comparison/studies/harness-quantification/explorer.html) · [Markdown 正文](report.md) · [返回项目](../../README.md)
 
 报告含术语表、40 个相关项目／研究／规范条目、九组 36 个候选字段、距离与权重方法、未知信息处理、可视化建议和组合实验设计。引用与阅读范围见正文末尾；完整采集记录见 [sources.json](sources.json)。这些条目包括研究论文和方法库，不是 40 个同类商业产品。
 
 ## 阅读与复算
 
-只读报告无需安装依赖。下载本目录的 `index.html` 后可直接在浏览器打开；正文、图示、数学公式及字体、样式、主题和目录脚本均已内嵌。外部参考资料仍需联网，数据及源码链接需要下载整个仓库后使用。
+只读报告无需安装依赖。下载本目录的 `index.html` 后可直接在浏览器打开；正文、图示、数学公式及字体、样式、主题和目录脚本均已内嵌。如需离线浏览 52 个配置的交互式证据矩阵与两工具差异展开页，保持 `explorer.html`、`explorer-core.js` 与 `explorer-data/` 位于同一目录后直接双击打开 `explorer.html` 即可（无需本地服务器）。外部参考资料仍需联网，数据及源码链接需要下载整个仓库后使用。
 
 计算示例全部为虚构数据，**没有对真实 Harness 或模型打分**。在仓库根目录运行，只需 Python 3.10+：
 
@@ -39,6 +39,7 @@ npm run check:study
 | 来源与阅读范围 | 本目录 `sources.json`；新增来源前核验一手材料 |
 | 图示 | `research/build_quantification_figures.py` |
 | HTML 与样式 | `research/build_quantification.mjs`、`research/quantification.css` |
+| 交互式证据矩阵与两工具差异展开页 | `research/build_quantification_explorer.py`、`research/quantification-explorer-math.mjs`、`research/quantification-explorer.js`、`research/quantification-explorer.css`（产物为本目录 `explorer.html`、`explorer-core.js`、`explorer-data/*.js` 与 `explorer-manifest.json`） |
 | Markdown 与公式解析 | `research/quantification-markdown.mjs`；行内用 `$…$`，独立公式用前后各占一行的 `$$` |
 | 计算示例 | 本目录 `calculate_examples.py`、`test_examples.py` |
 | 试编码数据格式、校验与分歧比较 | 本目录 `data/`（说明见 [data/README.md](data/README.md)）、`validate_data.py`、`compare_codings.py`、`test_data_validation.py`；`data/codings/` 放现行复编轮（`recode-2`，`gpt`／`gemini` 各 52 份、`fields-0.11`）的初稿；`data/adjudications/` 放对应的第二轮全量裁决记录（`adjudication-2`，52 份、含子维度、`adjudication-0.2` 格式），旧轮 `adjudication-1`（51 份，对应归档的 `opus`／`gpt`、`fields-0.5`—`0.10` 编码）已归档于 `batches/adjudication-1/adjudications/`，两者均由 `adjudicate.py` 校验、`test_adjudicate.py` 测试 |

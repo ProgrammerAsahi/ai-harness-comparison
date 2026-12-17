@@ -119,6 +119,74 @@ def browser_visual_status(record, manifest):
     return status
 
 
+def check_explorer(dir_path, root):
+    """Check offline quantification explorer artifacts, hashes, links, and privacy boundaries."""
+    issues = []
+    manifest_path = dir_path / "explorer-manifest.json"
+    html_path = dir_path / "explorer.html"
+    core_path = dir_path / "explorer-core.js"
+    ev_dir = dir_path / "explorer-data"
+    if not (manifest_path.exists() and html_path.exists() and core_path.exists() and ev_dir.is_dir()):
+        return ["Missing explorer artifacts (run npm run build:study)"], None
+
+    ex_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    html_text = html_path.read_text(encoding="utf-8")
+    core_text = core_path.read_text(encoding="utf-8")
+
+    check(issues, sha(html_text.encode("utf-8")) == ex_manifest["html_sha256"], "Stale explorer.html hash")
+    check(issues, sha(core_text.encode("utf-8")) == ex_manifest["core_sha256"], "Stale explorer-core.js hash")
+
+    parser = parse_html(html_text)
+    check(issues, not parser.remote_assets, f"Explorer remote assets: {parser.remote_assets}")
+    check(issues, not re.search(r"@import|url\(\s*['\"]?https?://", html_text), "Explorer remote CSS dependency")
+    check(issues, all(count == 1 for count in Counter(parser.ids).values()), "Duplicate explorer HTML id")
+    for link in parser.links:
+        parsed = urlsplit(link)
+        if parsed.scheme or parsed.netloc or not parsed.path:
+            continue
+        check(issues, (dir_path / unquote(parsed.path)).resolve().exists(), f"Missing explorer local link: {link}")
+
+    personal_re = re.compile(
+        r"(?:^|[\s\"'`(\[])/(?:home|Users)/(?!(?:node|dify|user|ubuntu|runner|app|workspace|sandbox)/)[a-zA-Z0-9._-]+/"
+    )
+    check(issues, not personal_re.search(html_text), "Personal path leaked in explorer.html")
+    check(issues, not personal_re.search(core_text), "Personal path leaked in explorer-core.js")
+
+    prefix = "window.__QUANT_CORE__="
+    if core_text.startswith(prefix):
+        core_obj = json.loads(core_text[len(prefix):].rstrip(";\n"))
+        meta = core_obj.get("meta", {})
+        records = core_obj.get("records", [])
+        check(issues, meta.get("synthetic") is False, "Explorer must not export synthetic records")
+        check(issues, len(records) == meta.get("config_count"), "Explorer config count mismatch")
+        for rec in records:
+            href = rec.get("profile", "")
+            check(issues, (dir_path / href).resolve().exists(), f"Missing profile target for {rec.get('code')}: {href}")
+    else:
+        issues.append("Malformed explorer-core.js wrapper")
+
+    ev_manifest = ex_manifest.get("evidence_manifest", {})
+    actual_ev_files = sorted(p.name for p in ev_dir.glob("*.js"))
+    check(issues, actual_ev_files == sorted(ev_manifest.keys()), "Explorer evidence file set mismatch")
+    for fname, info in ev_manifest.items():
+        p = ev_dir / fname
+        if not p.exists():
+            issues.append(f"Missing explorer evidence file: {fname}")
+            continue
+        txt = p.read_text(encoding="utf-8")
+        check(issues, sha(txt.encode("utf-8")) == info["sha256"], f"Stale explorer evidence hash: {fname}")
+        check(issues, not personal_re.search(txt), f"Personal path leaked in explorer-data/{fname}")
+
+    summary = {
+        "html_sha256": ex_manifest["html_sha256"],
+        "core_sha256": ex_manifest["core_sha256"],
+        "config_count": ex_manifest["meta"]["config_count"],
+        "evidence_files": ex_manifest["evidence_files"],
+        "synthetic": ex_manifest["meta"]["synthetic"],
+    }
+    return issues, summary
+
+
 def main():
     page = (DIR / "index.html").read_text()
     markdown = (DIR / "report.md").read_text()
@@ -151,6 +219,9 @@ def main():
 
     source_issues, cached, manifest_only, excerpt_only = check_sources(sources, ROOT)
     issues.extend(source_issues)
+
+    explorer_issues, _ = check_explorer(DIR, ROOT)
+    issues.extend(explorer_issues)
 
     sys.path.insert(0, str(DIR))
     from calculate_examples import examples

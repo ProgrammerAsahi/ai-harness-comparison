@@ -43,7 +43,7 @@
 
 ## 方法研究：怎样量化 Harness 的差异
 
-**[阅读《把 AI Harness 变成可比较的数据》→](https://programmerasahi.github.io/ai-harness-comparison/studies/harness-quantification/)** · [Markdown 版](studies/harness-quantification/report.md)
+**[阅读《把 AI Harness 变成可比较的数据》→](https://programmerasahi.github.io/ai-harness-comparison/studies/harness-quantification/)** · [交互式证据矩阵与差异展开](https://programmerasahi.github.io/ai-harness-comparison/studies/harness-quantification/explorer.html) · [Markdown 版](studies/harness-quantification/report.md)
 
 这份独立报告讨论架构特征、Gower 差异度、未知信息、权重、分类与可视化，并深入分析「Harness × 模型」组合怎样评估。包含 **40 个相关项目与研究条目、九组 36 个候选字段、六幅方法图和可复算示例**。
 
