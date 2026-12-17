@@ -38,6 +38,7 @@
 
   const EV_KIND_LABELS = {
     source_code: '源码快照',
+    source_path: '源码定位',
     official_doc: '官方文档',
     release_note: '发布说明',
     config_schema: '配置定义',
@@ -45,9 +46,45 @@
     inferred: '公开文档推断',
   };
 
+  const PREMISE_LABELS = {
+    host_os: '操作系统',
+    account_tier: '账号与订阅档位',
+    credentials: '登录与凭据',
+    default_model: '默认模型',
+    workspace: '工作区假设',
+    trust: '目录信任与确认',
+    other: '其他前提',
+  };
+  const PREMISE_ORDER = ['host_os', 'account_tier', 'credentials', 'default_model', 'workspace', 'trust', 'other'];
+
+  // Plain-Chinese glossary for high-frequency technical terms inside raw evidence notes
+  const PLAIN_TERMS = [
+    { re: /\bMCP\b/i, term: 'MCP（Model Context Protocol）', desc: '一种让 AI 工具按统一格式外接外部工具、数据库或数据源的开放协议，可类比“外设通用接口”。' },
+    { re: /\bACP\b/, term: 'ACP（Agent Client Protocol）', desc: '编辑器与后台编程代理之间通信的协议，用来把终端代理嵌进 IDE 界面。' },
+    { re: /\bA2A\b/, term: 'A2A（Agent-to-Agent）', desc: '不同 AI 代理之间互相发现和派活的通信协议。' },
+    { re: /\bCLI\b/i, term: 'CLI（命令行界面）', desc: '在终端窗口里敲命令运行的纯文字程序，没有图形按钮界面。' },
+    { re: /\bIDE\b/i, term: 'IDE（集成开发环境）', desc: '像 VS Code、Cursor、Zed 这类带代码编辑器、文件树和调试器的图形开发软件。' },
+    { re: /\bLSP\b/i, term: 'LSP（语言服务器协议）', desc: '编辑器用来查语法报错、跳转函数定义和代码补全的后台辅助服务。' },
+    { re: /\bworktree\b|工作树/i, term: 'Git Worktree（工作树）', desc: '把同一个 Git 仓库同时检出到多个独立文件夹，让 AI 在副本里改代码、不弄乱你当前正在看的分支。' },
+    { re: /\bsandbox\b|沙箱/i, term: 'Sandbox（沙箱）', desc: '把 AI 执行的命令关在受限范围里，限制它读写目录或联网，防止误删文件。' },
+    { re: /\bLandlock\b|\bSeatbelt\b|\bbubblewrap\b|\bbwrap\b|\bseccomp\b/i, term: 'Landlock / Seatbelt / bubblewrap', desc: 'Linux 或 macOS 操作系统自带的隔离机制，用来在内核层强制限制进程只能访问指定目录和网络。' },
+    { re: /\bDocker\b|\bcontainer\b|容器/i, term: '容器 / Docker', desc: '把工具和依赖打包进独立的轻量运行环境，和宿主机文件与系统配置隔离开。' },
+    { re: /\bhook(s)?\b|钩子/i, term: 'Hook（钩子）', desc: '在代理“执行工具前/后、会话结束时”等固定节点自动触发的自定义脚本或检查规则。' },
+    { re: /\bsubagent\b|子代理/i, term: 'Subagent（子代理）', desc: '主代理临时派生出来分担搜索、审阅或子任务的独立代理实例，通常拥有独立上下文窗口。' },
+    { re: /\bcheckpoint\b|检查点|回滚|snapshot/i, term: 'Checkpoint（检查点）', desc: '在 AI 改文件前自动存下的版本快照，改坏时可以一键退回原状。' },
+    { re: /\bcompaction\b|\bcompact\b|摘要压缩/i, term: 'Compaction（上下文压缩）', desc: '对话太长快撑爆模型窗口时，把早期历史自动总结成简短摘要以腾出空间。' },
+    { re: /\bJSONL\b|\bSQLite\b/i, term: 'JSONL / SQLite', desc: '常见的本地保存格式：JSONL 是每行一条记录的纯文本日志，SQLite 是单文件轻量本地数据库。' },
+    { re: /\bRAG\b|向量库|embedding|检索/i, term: 'RAG / 检索增强', desc: '先把文档切块建索引，需要时按相关性搜出几段再塞给模型，避免整本书都放进上下文。' },
+    { re: /\bstdio\b|\bSSE\b|\bHTTP\b|\bWebSocket\b|\bRPC\b/i, term: 'stdio / SSE / RPC / WebSocket', desc: '程序之间传递消息的不同通道方式：stdio 走本机进程管道，其余走本地或远程网络长连接。' },
+    { re: /\bOAuth\b|API.?key/i, term: 'OAuth / API Key', desc: '两种登录授权方式：OAuth 是网页账号登录换令牌，API Key 是控制台生成的专用访问密钥。' },
+    { re: /\bdaemon\b|\bgateway\b|守护进程|网关/i, term: 'Daemon / Gateway（守护进程/网关）', desc: '一直在后台运行的服务程序，负责接管定时任务、聊天软件消息或网页端远程连接。' },
+    { re: /\btranscript\b|\bsession\b|会话日志/i, term: 'Session / Transcript（会话轨迹）', desc: '记录一轮任务里模型发言、工具调用和返回结果的完整历史，用于续跑或复盘。' },
+    { re: /\bprompt\b|提示词|AGENTS\.md|CLAUDE\.md/i, term: 'Prompt / 项目指令文件', desc: '发给模型的文字说明或规则文件（如 AGENTS.md），用来约束 AI 的做事风格与边界。' },
+    { re: /\btool.?call\b|工具调用|\bshell\b|\bbash\b/i, term: 'Tool Call / Shell', desc: '模型不是只输出文字，而是按约定格式请求外壳去读文件、改代码或跑终端命令。' },
+  ];
+
   const state = {
     view: 'matrix',
-    // Matrix filters
     search: '',
     cat: 'ALL',
     src: 'ALL',
@@ -55,14 +92,12 @@
     hl: 'NONE',
     sort: 'code',
     showFacets: false,
-    // Compare state
     a: recordByCode.A01 ? 'A01' : records[0].code,
     b: recordByCode.A02 ? 'A02' : (records[1] ? records[1].code : records[0].code),
     gate: DEFAULT_GATE_COST,
     diffFilter: 'diff',
     expandedFields: new Set(),
-    // Drawer state
-    drawerCell: null, // { code, fid }
+    drawerCell: null,
     drawerToken: 0,
     lastFocus: null,
   };
@@ -130,6 +165,55 @@
   function fmtPct(v) {
     if (v === null || v === undefined || Number.isNaN(v)) return '—';
     return `${Math.round(Number(v) * 100)}%`;
+  }
+
+  function shortSummary(text, maxLen = 36) {
+    const s = String(text || '').trim();
+    if (!s) return '—';
+    const first = s.split(/[。；;\n]/)[0].trim();
+    const base = first || s;
+    if (base.length <= maxLen) return base;
+    return `${base.slice(0, maxLen - 1)}…`;
+  }
+
+  function splitProsePoints(text) {
+    const s = String(text || '').trim();
+    if (!s) return [];
+    // Split at top-level '。' / '；' / ';' (outside parentheses) and before circled numerals ①-⑨
+    const out = [];
+    let buf = '';
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '（' || ch === '(') depth++;
+      else if ((ch === '）' || ch === ')') && depth > 0) depth--;
+      if (depth === 0 && /[①②③④⑤⑥⑦⑧⑨]/.test(ch) && buf.trim()) {
+        out.push(buf.trim());
+        buf = ch;
+        continue;
+      }
+      buf += ch;
+      if (depth === 0 && (ch === '。' || ch === '；' || ch === ';')) {
+        const piece = buf.trim().replace(/[；;]+$/, '');
+        if (piece) out.push(piece);
+        buf = '';
+      }
+    }
+    if (buf.trim()) out.push(buf.trim().replace(/[；;]+$/, ''));
+    return out;
+  }
+
+  function formatProseBulletsHtml(text) {
+    const pts = splitProsePoints(text);
+    if (!pts.length) return '';
+    return `<ul class="prose-bullets">${pts.map(pt => {
+      const m = pt.match(/^((?:[①②③④⑤⑥⑦⑧⑨]\s*)?[^：。；（）()]{1,18}[：])([\s\S]*)$/)
+        || pt.match(/^((?:[①②③④⑤⑥⑦⑧⑨]\s*)?[^——。；]{1,18}——)([\s\S]*)$/);
+      if (m && m[2].trim()) {
+        return `<li><strong>${esc(m[1])}</strong>${esc(m[2].trim())}</li>`;
+      }
+      return `<li>${esc(pt)}</li>`;
+    }).join('')}</ul>`;
   }
 
   function hasUnresolved(entry) {
@@ -225,6 +309,20 @@
     return `<span class="chip ${cls}">${esc(label)}</span>`;
   }
 
+  function renderGlossaryBox(rawText) {
+    const text = String(rawText || '');
+    const hits = PLAIN_TERMS.filter(item => item.re.test(text));
+    const linkFoot = `<div class="term-foot">更多基础概念见：<a href="../../read/basics.html">主报告《从零理解》↗</a> · <a href="index.html#study-h2">方法报告术语表 ↗</a></div>`;
+    if (!hits.length) return '';
+    return `<details class="term-box">
+      <summary>看不懂里面的专有名词？点看本条涉及的 ${hits.length} 个通俗解释</summary>
+      <ul class="term-list">
+        ${hits.map(h => `<li><strong>${esc(h.term)}：</strong>${esc(h.desc)}</li>`).join('')}
+      </ul>
+      ${linkFoot}
+    </details>`;
+  }
+
   function renderEvidenceCardsHtml(cards, prefixes) {
     if (!Array.isArray(cards) || cards.length === 0) {
       return '<div style="color:var(--muted);font-size:12.5px">无额外证据卡记录。</div>';
@@ -234,41 +332,92 @@
       const url = safeHref(unpackUrl(c.u, prefixes));
       const locText = [c.l, c.ln ? `行 ${c.ln}` : ''].filter(Boolean).join(' · ');
       const linkHtml = url
-        ? `<a href="${esc(url)}" target="_blank" rel="noopener">来源链接 ↗</a>`
+        ? `<a href="${esc(url)}" target="_blank" rel="noopener">查看原始来源 ↗</a>`
         : '';
       return `<div class="ev-card">
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
           <span class="chip chip-facet">${esc(kind)}</span>
           <span style="font-size:11.5px;color:var(--muted)">${c.dt ? `采集 ${esc(c.dt)} ` : ''}${linkHtml}</span>
         </div>
-        ${locText ? `<div class="ev-loc">${esc(locText)}</div>` : ''}
         ${c.nt ? `<div class="ev-note">${esc(c.nt)}</div>` : ''}
+        ${locText ? `<div class="ev-loc">${esc(locText)}</div>` : ''}
       </div>`;
     }).join('');
   }
 
-  function renderEvidenceBlock(entry, evBundle, fid) {
+  function collectEvidenceText(entry, evBundle, fid) {
+    const chunks = [entry && entry.r, entry && entry.ae];
+    const ev = evBundle && evBundle.fields && evBundle.fields[fid];
+    if (ev) {
+      chunks.push(ev.n, ev.n_gpt, ev.n_gem);
+      for (const c of (ev.ev || [])) chunks.push(c.nt, c.l);
+      for (const c of (ev.ev_gem || [])) chunks.push(c.nt, c.l);
+    }
+    return chunks.filter(Boolean).join('\n');
+  }
+
+  function renderEvidenceBlock(entry, evBundle, fid, compact = false) {
     if (!evBundle || !evBundle.fields || !evBundle.fields[fid]) {
       return '<div style="color:var(--muted);font-size:12.5px">未找到该字段的原始证据条目。</div>';
     }
     const ev = evBundle.fields[fid];
     const prefixes = evBundle.prefixes || [];
+
+    if (compact) {
+      // Progressive disclosure for side-by-side compare:
+      // Show 1 key evidence card calmly upfront; tuck dense raw notes & full card list inside <details>.
+      const allCards = entry.c === 'neither'
+        ? [...(ev.ev || []), ...(ev.ev_gem || [])]
+        : (ev.ev || []);
+      const primaryCard = allCards.find(c => c.nt) || allCards[0];
+      const parts = [];
+      if (primaryCard) {
+        parts.push(`<div style="font-size:12px;color:var(--muted);margin-bottom:4px">代表性证据（共 ${allCards.length} 条）</div>`);
+        parts.push(renderEvidenceCardsHtml([primaryCard], prefixes));
+      } else if (ev.n) {
+        const shortNote = ev.n.length > 160 ? `${ev.n.slice(0, 158)}…` : ev.n;
+        parts.push(`<div class="ev-card"><div class="ev-note">${esc(shortNote)}</div></div>`);
+      }
+
+      const detailParts = [];
+      if (entry.c === 'neither') {
+        if (ev.n_gpt) detailParts.push(`<p style="margin:0 0 8px;font-size:12.5px;line-height:1.65"><strong>GPT-6.2 Sol 编码笔记：</strong>${esc(ev.n_gpt)}</p>`);
+        if (ev.ev && ev.ev.length) detailParts.push(`<div style="font-size:12px;color:var(--muted)">GPT-6.2 Sol 证据卡（${ev.ev.length}）</div>${renderEvidenceCardsHtml(ev.ev, prefixes)}`);
+        if (ev.n_gem) detailParts.push(`<p style="margin:10px 0 8px;font-size:12.5px;line-height:1.65"><strong>Gemini 4 Hydrogen 编码笔记：</strong>${esc(ev.n_gem)}</p>`);
+        if (ev.ev_gem && ev.ev_gem.length) detailParts.push(`<div style="font-size:12px;color:var(--muted)">Gemini 4 Hydrogen 证据卡（${ev.ev_gem.length}）</div>${renderEvidenceCardsHtml(ev.ev_gem, prefixes)}`);
+      } else {
+        if (ev.n) detailParts.push(`<p style="margin:0 0 8px;font-size:12.5px;line-height:1.65"><strong>完整技术编码笔记：</strong>${esc(ev.n)}</p>`);
+        if (allCards.length > 1) {
+          detailParts.push(`<div style="font-size:12px;color:var(--muted)">全部原始证据卡（${allCards.length} 条）</div>${renderEvidenceCardsHtml(allCards, prefixes)}`);
+        }
+      }
+      if (detailParts.length) {
+        parts.push(`<details class="ev-more">
+          <summary>展开完整技术编码笔记与全部 ${allCards.length} 条源码／文档定位</summary>
+          ${detailParts.join('')}
+        </details>`);
+      }
+      return parts.join('');
+    }
+
+    // Drawer view: show concise summary + cards cleanly + glossary
     const parts = [];
     if (entry.c === 'neither') {
-      if (ev.n_gpt) parts.push(`<p style="margin:0 0 6px;font-size:13px"><strong>GPT-6.2 Sol 原说明：</strong>${esc(ev.n_gpt)}</p>`);
+      if (ev.n_gpt) parts.push(`<p style="margin:0 0 6px;font-size:13px;line-height:1.65"><strong>GPT-6.2 Sol 原说明：</strong>${esc(ev.n_gpt)}</p>`);
       if (ev.ev && ev.ev.length) {
         parts.push(`<div style="font-size:12px;color:var(--muted);margin-top:4px">GPT-6.2 Sol 证据卡</div>${renderEvidenceCardsHtml(ev.ev, prefixes)}`);
       }
-      if (ev.n_gem) parts.push(`<p style="margin:10px 0 6px;font-size:13px"><strong>Gemini 4 Hydrogen 原说明：</strong>${esc(ev.n_gem)}</p>`);
+      if (ev.n_gem) parts.push(`<p style="margin:10px 0 6px;font-size:13px;line-height:1.65"><strong>Gemini 4 Hydrogen 原说明：</strong>${esc(ev.n_gem)}</p>`);
       if (ev.ev_gem && ev.ev_gem.length) {
         parts.push(`<div style="font-size:12px;color:var(--muted);margin-top:4px">Gemini 4 Hydrogen 证据卡</div>${renderEvidenceCardsHtml(ev.ev_gem, prefixes)}`);
       }
     } else {
       if (ev.n) {
-        parts.push(`<p style="margin:0 0 8px;font-size:13px"><strong>编码说明：</strong>${esc(ev.n)}</p>`);
+        parts.push(`<p style="margin:0 0 8px;font-size:13px;line-height:1.65"><strong>编码说明：</strong>${esc(ev.n)}</p>`);
       }
       parts.push(renderEvidenceCardsHtml(ev.ev, prefixes));
     }
+    parts.push(renderGlossaryBox(collectEvidenceText(entry, evBundle, fid)));
     return parts.join('');
   }
 
@@ -278,7 +427,6 @@
     tabCompare: document.getElementById('tab-compare'),
     viewMatrix: document.getElementById('view-matrix'),
     viewCompare: document.getElementById('view-compare'),
-    // Matrix
     mxSearch: document.getElementById('mx-search'),
     mxCat: document.getElementById('mx-cat'),
     mxSrc: document.getElementById('mx-src'),
@@ -288,7 +436,6 @@
     mxFacets: document.getElementById('mx-facets'),
     mxCount: document.getElementById('mx-count'),
     mxTable: document.getElementById('mx-table'),
-    // Compare
     cmpA: document.getElementById('cmp-a'),
     cmpB: document.getElementById('cmp-b'),
     cmpAMeta: document.getElementById('cmp-a-meta'),
@@ -300,7 +447,6 @@
     cmpFilterBtns: Array.from(document.querySelectorAll('.pill-btn[data-filter]')),
     cmpDiffCount: document.getElementById('cmp-diff-count'),
     cmpTable: document.getElementById('cmp-table'),
-    // Drawer
     drawerBackdrop: document.getElementById('drawer-backdrop'),
     drawer: document.getElementById('drawer'),
     drawerTitle: document.getElementById('drawer-title'),
@@ -309,15 +455,25 @@
     drawerBody: document.getElementById('drawer-body'),
   };
 
+  function syncViewportMetrics() {
+    const cw = document.documentElement.clientWidth;
+    if (cw > 0) {
+      document.documentElement.style.setProperty('--vw', `${cw}px`);
+    }
+    const grpRow = el.mxTable && el.mxTable.querySelector('thead tr.group-row');
+    if (grpRow) {
+      const h = Math.ceil(grpRow.getBoundingClientRect().height);
+      if (h > 0) el.mxTable.style.setProperty('--grp-h', `${h}px`);
+    }
+  }
+
   function populateSelects() {
-    // Matrix group dropdown
     for (const g of schema.groups) {
       const opt = document.createElement('option');
       opt.value = g.id;
       opt.textContent = `${g.id} · ${g.name}（${g.fields.length} 字段）`;
       el.mxGroup.appendChild(opt);
     }
-    // Matrix sort by reference config
     const optGrp = document.createElement('optgroup');
     optGrp.label = '按与某配置的结构距离升序（d_obs，门控 0.75）';
     for (const rec of records) {
@@ -328,12 +484,11 @@
     }
     el.mxSort.appendChild(optGrp);
 
-    // Compare pickers A & B
     const mkOpt = rec => {
       const o = document.createElement('option');
       o.value = rec.code;
       const srcTag = rec.closed ? '闭源' : '开源';
-      o.textContent = `${rec.code} · ${rec.product}（${rec.entry}｜${srcTag}）`;
+      o.textContent = `${rec.code} · ${rec.product}（${shortSummary(rec.entry, 18)}｜${srcTag}）`;
       return o;
     };
     for (const rec of records) {
@@ -388,16 +543,19 @@
     if (view === 'compare' && state.drawerCell) closeDrawer(false);
     renderActiveView();
     syncHash(push);
+    window.scrollTo({ top: 0, left: 0 });
   }
 
   function renderActiveView() {
     const isMatrix = state.view === 'matrix';
+    document.body.classList.toggle('mode-matrix', isMatrix);
     el.tabMatrix.setAttribute('aria-selected', String(isMatrix));
     el.tabCompare.setAttribute('aria-selected', String(!isMatrix));
     el.viewMatrix.hidden = !isMatrix;
     el.viewCompare.hidden = isMatrix;
     if (isMatrix) renderMatrix();
     else renderCompare();
+    requestAnimationFrame(syncViewportMetrics);
   }
 
   // ==================== VIEW 1: MATRIX ====================
@@ -457,7 +615,6 @@
       return true;
     });
 
-    // Optional reference distance calculation
     let refCode = null;
     const refMetrics = new Map();
     if (state.sort.startsWith('ref:')) {
@@ -496,7 +653,6 @@
 
     el.mxCount.textContent = `显示 ${rows.length} / ${records.length} 个配置 · ${fields.length} / ${schema.fields.length} 个字段`;
 
-    // Build table HTML
     const grpCells = groups.map(g => `<th colspan="${g.fields.length}">${esc(g.id)} · ${esc(g.name)}</th>`).join('');
     const fldCells = fields.map(f => {
       const shortQ = f.question.length > 26 ? `${f.question.slice(0, 25)}…` : f.question;
@@ -517,19 +673,20 @@
         }
       }
       const sticky = `<td class="sticky-col">
-        <div class="cfg-title">
-          <span class="cfg-code">${esc(rec.code)}</span>
-          <span>${esc(rec.product)}</span>
-          ${srcChip}
+        <div class="sticky-inner">
+          <div class="cfg-title">
+            <span class="cfg-code">${esc(rec.code)}</span>
+            <span>${esc(rec.product)}</span>
+            ${srcChip}
+          </div>
+          <div class="cfg-meta">
+            <span class="cfg-entry" title="${esc(rec.entry)}">${esc(shortSummary(rec.entry, 16))}</span>
+            <span>已知 ${rec.known}/36</span>
+            <a href="${esc(rec.profile)}">档案 ↗</a>
+            <button type="button" class="cell-mini" data-quick-cmp="${esc(rec.code)}" title="在两工具差异展开中以此为配置 A">对比</button>
+          </div>
+          ${refLine}
         </div>
-        <div class="cfg-meta">
-          <span>${esc(rec.entry)}</span>
-          <span>·</span>
-          <span>已知 ${rec.known}/36</span>
-          <a href="${esc(rec.profile)}">档案 ↗</a>
-          <button type="button" class="cell-mini" data-quick-cmp="${esc(rec.code)}" title="在两工具差异展开中以此为配置 A">对比</button>
-        </div>
-        ${refLine}
       </td>`;
 
       const cells = fields.map(f => {
@@ -581,9 +738,31 @@
         ${bodyRows || `<tr><td colspan="${fields.length + 1}" style="padding:24px;text-align:center;color:var(--muted)">没有符合当前筛选条件的配置。</td></tr>`}
       </tbody>
     `;
+    requestAnimationFrame(syncViewportMetrics);
   }
 
   // ==================== EVIDENCE DRAWER ====================
+  function renderPremisesList(premObj) {
+    if (!premObj || typeof premObj !== 'object') return '';
+    const keys = [
+      ...PREMISE_ORDER.filter(k => k in premObj),
+      ...Object.keys(premObj).filter(k => !PREMISE_ORDER.includes(k)),
+    ];
+    const items = [];
+    for (const k of keys) {
+      const raw = premObj[k];
+      const text = typeof raw === 'object' && raw !== null ? JSON.stringify(raw) : String(raw ?? '').trim();
+      if (!text) continue;
+      const label = PREMISE_LABELS[k] || k;
+      items.push(`<div class="prem-item"><dt>${esc(label)}</dt><dd>${esc(text)}</dd></div>`);
+    }
+    if (!items.length) return '';
+    return `<details class="ev-more" style="margin-top:10px">
+      <summary>展开本配置的评估环境前提（共 ${items.length} 项）</summary>
+      <dl class="prem-list">${items.join('')}</dl>
+    </details>`;
+  }
+
   function openDrawer(code, fid, updateHash = true) {
     const rec = recordByCode[code];
     const field = fieldById[fid];
@@ -595,7 +774,6 @@
     state.drawerCell = { code, fid };
     const token = ++state.drawerToken;
 
-    // Highlight active cell in matrix
     el.mxTable.querySelectorAll('.cell-btn.is-active').forEach(b => b.classList.remove('is-active'));
     const activeBtn = el.mxTable.querySelector(`.cell-btn[data-code="${code}"][data-fid="${fid}"]`);
     if (activeBtn) activeBtn.classList.add('is-active');
@@ -608,7 +786,6 @@
     const settledLabel = (schema.settled_labels && schema.settled_labels[entry.sb]) || entry.sb || '—';
     const choiceLabel = CHOICE_LABELS[entry.c] || entry.c || '—';
 
-    // Facets list
     let facetsHtml = '';
     if (entry.f && Object.keys(entry.f).length > 0) {
       const specById = Object.fromEntries((field.facets || []).map(fc => [fc.id, fc]));
@@ -626,12 +803,10 @@
       }
     }
 
-    // Lint advisory notices
     const lintHtml = (entry.ln && entry.ln.length)
       ? `<div class="lint-box"><strong>数据校验提醒（非报错）：</strong><ul style="margin:4px 0 0;padding-left:18px">${entry.ln.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`
       : '';
 
-    // Adjudication section
     let adjHtml = '';
     if (entry.r || entry.ae || isAdjudicated(entry)) {
       const readers = rec.readers && Object.keys(rec.readers).length
@@ -643,17 +818,11 @@
           <span class="chip ${entry.sb === 'lead' ? 'chip-lead' : 'chip-facet'}">${esc(settledLabel)}</span>
           <span class="chip chip-facet">${esc(choiceLabel)}</span>
         </div>
-        ${entry.r ? `<p style="margin:0 0 6px;font-size:13.5px">${esc(entry.r)}</p>` : ''}
-        ${entry.ae ? `<div style="font-size:12.5px;color:var(--muted)">裁决证据摘要：${esc(entry.ae)}</div>` : ''}
+        ${entry.r ? `<p style="margin:0 0 6px;font-size:13.5px;line-height:1.68">${esc(entry.r)}</p>` : ''}
+        ${entry.ae ? `<div style="font-size:12.5px;color:var(--muted);line-height:1.6">裁决证据摘要：${esc(entry.ae)}</div>` : ''}
         ${readers}
       </section>`;
     }
-
-    // Environment premises
-    const premItems = Object.entries(rec.prem || {})
-      .filter(([, v]) => v !== null && v !== undefined && v !== '')
-      .map(([k, v]) => `<code>${esc(k)}</code>=${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}`)
-      .join(' · ');
 
     el.drawerBody.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px">
@@ -681,14 +850,30 @@
         <div id="drawer-ev-slot" style="font-size:13px;color:var(--muted)">正在按需加载 ${esc(rec.code)} 证据包…</div>
       </section>
 
+      ${field.hint ? `<section class="drawer-sec">
+        <h3>字段判定口径（这一列在问什么）</h3>
+        <div class="hint-card">${esc(field.hint)}</div>
+      </section>` : ''}
+
       <section class="drawer-sec">
-        <h3>配置快照与字段口径</h3>
-        <div style="font-size:12.5px;color:var(--muted);line-height:1.7">
-          <div><strong>配置 ID：</strong><code>${esc(rec.id)}</code></div>
-          <div><strong>版本／提交：</strong><code>${esc(rec.ver)}</code> · <strong>入口：</strong><code>${esc(rec.entry)}</code> · <strong>权限档：</strong><code>${esc(rec.perm)}</code></div>
-          ${premItems ? `<div style="margin-top:4px"><strong>环境前提：</strong>${premItems}</div>` : ''}
-          ${field.hint ? `<div style="margin-top:6px"><strong>字段判定口径：</strong>${esc(field.hint)}</div>` : ''}
+        <h3>配置快照与评估前提</h3>
+        <div class="kv-grid">
+          <div class="kv-k">配置 ID</div><div class="kv-v"><code>${esc(rec.id)}</code></div>
+          <div class="kv-k">版本 / 提交</div><div class="kv-v" title="${esc(rec.ver)}">${rec.ver.length <= 48 ? `<code>${esc(rec.ver)}</code>` : esc(shortSummary(rec.ver, 54))}</div>
+          <div class="kv-k">运行入口</div><div class="kv-v" title="${esc(rec.entry)}">${rec.entry.length <= 42 ? `<code>${esc(rec.entry)}</code>` : esc(shortSummary(rec.entry, 50))}</div>
+          <div class="kv-k">默认权限档</div><div class="kv-v">${rec.perm.length <= 48 ? `<code>${esc(rec.perm)}</code>` : esc(shortSummary(rec.perm, 54))}</div>
+          <div class="kv-k">来源可见性</div><div class="kv-v">${rec.closed ? '纯闭源官方文档推断' : '开源固定提交源码快照'}</div>
         </div>
+        ${rec.perm.length > 48 ? `<details class="ev-more" ${splitProsePoints(rec.perm).length <= 6 ? 'open' : ''}>
+          <summary>默认权限档要点拆解（共 ${splitProsePoints(rec.perm).length} 条）</summary>
+          ${formatProseBulletsHtml(rec.perm)}
+        </details>` : ''}
+        ${(rec.ver.length > 48 || rec.entry.length > 42) ? `<details class="ev-more">
+          <summary>查看完整版本与入口说明</summary>
+          ${rec.ver.length > 48 ? `<div style="margin-bottom:8px"><strong style="font-size:12.5px;color:var(--accent)">版本 / 提交说明：</strong>${formatProseBulletsHtml(rec.ver)}</div>` : ''}
+          ${rec.entry.length > 42 ? `<div><strong style="font-size:12.5px;color:var(--accent)">运行入口说明：</strong>${formatProseBulletsHtml(rec.entry)}</div>` : ''}
+        </details>` : ''}
+        ${renderPremisesList(rec.prem)}
       </section>
     `;
 
@@ -713,7 +898,7 @@
     loadEvidence(code).then(evBundle => {
       if (state.drawerToken !== token) return;
       const slot = document.getElementById('drawer-ev-slot');
-      if (slot) slot.innerHTML = renderEvidenceBlock(entry, evBundle, fid);
+      if (slot) slot.innerHTML = renderEvidenceBlock(entry, evBundle, fid, false);
     }).catch(err => {
       if (state.drawerToken !== token) return;
       const slot = document.getElementById('drawer-ev-slot');
@@ -740,11 +925,25 @@
       ? '<span class="chip chip-closed">纯闭源文档</span>'
       : '<span class="chip chip-open">开源源码快照</span>';
     container.innerHTML = `
-      ${srcChip}
-      <span>版本 <code>${esc(rec.ver)}</code></span>
-      <span>已知 <strong>${rec.known}/36</strong></span>
-      <a href="${esc(rec.profile)}">主报告档案 ↗</a>
+      <div class="picker-meta-row">
+        ${srcChip}
+        <span>已知 <strong>${rec.known}/36</strong></span>
+        <a href="${esc(rec.profile)}">主报告档案 ↗</a>
+      </div>
+      <div class="picker-ver" title="${esc('版本 / 提交：' + rec.ver)}">版本：<code>${esc(shortSummary(rec.ver, 46))}</code></div>
     `;
+  }
+
+  function findGateMismatchCounterpart(recA) {
+    const fa = recA.fields[GATE_FIELD];
+    if (!fa || !KNOWN_STATUSES.has(fa.s)) return null;
+    const targetPresent = fa.v !== 'present';
+    const match = records.find(r => {
+      if (r.code === recA.code) return false;
+      const fb = r.fields[GATE_FIELD];
+      return fb && KNOWN_STATUSES.has(fb.s) && (fb.v === 'present') === targetPresent;
+    });
+    return match || null;
   }
 
   function renderCompare() {
@@ -777,29 +976,48 @@
     const width = cmp.bounds[1] - cmp.bounds[0];
     const gGroup = cmp.groups.find(g => g.id === 'G');
     const gAffects = gGroup && gGroup.gated === 'gate_mismatch';
+    const demoCounterpart = !gAffects ? findGateMismatchCounterpart(recA) : null;
 
     el.cmpSummary.innerHTML = `
       <div class="stat-card">
-        <div class="stat-label">观测结构差异度 d_obs</div>
-        <div class="stat-val">${fmtNum(cmp.d_obs)}</div>
+        <div>
+          <div class="stat-label">观测结构差异度 d_obs</div>
+          <div class="stat-val">${fmtNum(cmp.d_obs)}</div>
+        </div>
         <div class="stat-sub">${sameCfg ? '同一配置对比，差异为 0' : (relPair ? `同源/亲缘提示：${esc(relPair)}` : '0 = 共同已知字段全同，1 = 全异；仅统计双方均已知维度')}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">共同已知证据覆盖率</div>
-        <div class="stat-val">${fmtPct(cmp.coverage)}</div>
+        <div>
+          <div class="stat-label">共同已知证据覆盖率</div>
+          <div class="stat-val">${fmtPct(cmp.coverage)}</div>
+        </div>
         <div class="stat-sub">按组加权有效覆盖（约 ${cmp.knownFieldSlots} / ${cmp.totalFieldSlots} 槽位）${cmp.coverage < 0.8 ? '；存在较多未知项，请重点看右侧上下界' : ''}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">理论上下界 [d_min, d_max]</div>
-        <div class="stat-val">[${fmtNum(cmp.bounds[0], 2)}, ${fmtNum(cmp.bounds[1], 2)}]</div>
+        <div>
+          <div class="stat-label">理论上下界 [d_min, d_max]</div>
+          <div class="stat-val">[${fmtNum(cmp.bounds[0], 2)}, ${fmtNum(cmp.bounds[1], 2)}]</div>
+        </div>
         <div class="stat-sub">区间宽度 ${fmtNum(width, 3)}（全部未知字段同取 0 或全取 1 时的最窄／最宽可能）</div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">G 组门控代价（F25 存在分歧时）</div>
-        <div class="gate-btns" role="group" aria-label="门控代价切换">
-          ${ALLOWED_GATE_COSTS.map(g => `<button type="button" class="gate-btn" data-gate="${g}" aria-pressed="${state.gate === g}">${g === 1 ? '1.0' : String(g)}</button>`).join('')}
+      <div class="stat-card ${gAffects ? 'gate-active' : ''}">
+        <div>
+          <div class="stat-head">
+            <span class="stat-label">G 组门控代价（F25 存在分歧时）</span>
+            ${gAffects
+              ? '<span class="chip chip-lead">本对已生效</span>'
+              : '<span class="chip chip-absent">本对未触发</span>'}
+          </div>
+          <div class="gate-btns" role="group" aria-label="门控代价切换">
+            ${ALLOWED_GATE_COSTS.map(g => `<button type="button" class="gate-btn" data-gate="${g}" aria-pressed="${state.gate === g}">${g === 1 ? '1.0' : String(g)}</button>`).join('')}
+          </div>
         </div>
-        <div class="stat-sub" style="margin-top:6px">${gAffects ? '当前两配置 F25 存在分歧，切换此参数会直接改变 G 组贡献。' : '当前两配置 F25 未形成「一方有、一方无」分歧，切换门控代价不改变本对数值。'}</div>
+        <div class="stat-sub" style="margin-top:6px">
+          ${gAffects
+            ? `当前两配置在 F25（外部工具桥接）上「一方有、一方无」，切换会实时改写 d_obs 与下方 G 组贡献（现为 +${fmtNum(gGroup.contribution)}）。`
+            : '这是预期行为：当前两配置在 F25（外部工具桥接）上相同（或含未知），因此切换此参数不会改变本对数值，仅影响含 F25 分歧的候选近邻排序。'}
+        </div>
+        ${demoCounterpart ? `<button type="button" class="gate-demo-btn" data-gate-demo="${esc(demoCounterpart.code)}">载入可观察变化的对照：${esc(recA.code)} vs ${esc(demoCounterpart.code)}（${esc(demoCounterpart.product)}）→</button>` : ''}
       </div>
     `;
 
@@ -818,7 +1036,6 @@
       </div>`;
     }).join('');
 
-    // 4. Filter buttons state
     for (const btn of el.cmpFilterBtns) {
       btn.setAttribute('aria-pressed', String(btn.dataset.filter === state.diffFilter));
     }
@@ -885,17 +1102,16 @@
 
         const expanded = state.expandedFields.has(fid);
         rowsHtml.push(`<tr>
-          <td style="min-width:190px">
+          <td class="col-field">
             <div><code>${esc(fid)}</code></div>
             <div style="font-size:12.5px;color:var(--muted);margin-top:2px">${esc(f.question)}</div>
           </td>
-          <td style="white-space:nowrap">
-            <div>${badge}</div>
-            <div style="font-size:11.5px;color:var(--muted);margin-top:4px">${fd.contribution > 0 ? `+${fmtNum(fd.contribution)}` : '—'}</div>
+          <td class="col-diff" data-label="差异 / 固定贡献">
+            <div>${badge} <span style="font-size:11.5px;color:var(--muted);margin-left:4px">${fd.contribution > 0 ? `+${fmtNum(fd.contribution)}` : '—'}</span></div>
           </td>
-          <td>${renderSide(ea)}</td>
-          <td>${renderSide(eb)}</td>
-          <td style="white-space:nowrap">
+          <td class="col-side" data-label="${esc('配置 A：' + recA.code + ' · ' + recA.product)}">${renderSide(ea)}</td>
+          <td class="col-side" data-label="${esc('配置 B：' + recB.code + ' · ' + recB.product)}">${renderSide(eb)}</td>
+          <td class="col-act">
             <button type="button" data-expand-fid="${esc(fid)}" aria-expanded="${expanded}">${expanded ? '收起证据 ▴' : '展开证据 ▾'}</button>
           </td>
         </tr>`);
@@ -903,9 +1119,11 @@
         if (expanded) {
           rowsHtml.push(`<tr class="expand-row" data-expand-row="${esc(fid)}">
             <td colspan="5">
-              <div class="ev-split" id="cmp-ev-${esc(fid)}">
-                <div class="ev-col" style="color:var(--muted)">正在加载 ${esc(recA.code)} 与 ${esc(recB.code)} 的原始证据…</div>
-                <div class="ev-col" style="color:var(--muted)">请稍候…</div>
+              <div id="cmp-ev-wrap-${esc(fid)}">
+                <div class="ev-split" id="cmp-ev-${esc(fid)}">
+                  <div class="ev-col" style="color:var(--muted)">正在加载 ${esc(recA.code)} 与 ${esc(recB.code)} 的原始证据…</div>
+                  <div class="ev-col" style="color:var(--muted)">请稍候…</div>
+                </div>
               </div>
             </td>
           </tr>`);
@@ -938,25 +1156,29 @@
       });
     }
 
-    // Hydrate any expanded evidence rows
     for (const fid of state.expandedFields) {
       hydrateExpandedCompareRow(recA, recB, fid);
     }
   }
 
   function hydrateExpandedCompareRow(recA, recB, fid) {
-    const slot = document.getElementById(`cmp-ev-${fid}`);
-    if (!slot) return;
+    const wrap = document.getElementById(`cmp-ev-wrap-${fid}`);
+    if (!wrap) return;
+    const field = fieldById[fid];
     const renderOneCol = (rec, evBundle, err) => {
       const entry = rec.fields[fid];
       const settled = (schema.settled_labels && schema.settled_labels[entry.sb]) || entry.sb || '';
-      const adjNote = entry.r ? `<div style="font-size:12.5px;margin:0 0 8px;padding:7px 9px;background:var(--surface);border-radius:6px"><strong>裁决（${esc(settled)}）：</strong>${esc(entry.r)}${entry.ae ? ` <span style="color:var(--muted)">（${esc(entry.ae)}）</span>` : ''}</div>` : '';
+      const labels = valueLabels(field, entry).join('、');
+      const summaryLines = [`<div><strong>核定结论：</strong>${esc(labels)}</div>`];
+      if (entry.r) {
+        summaryLines.push(`<div style="margin-top:4px"><strong>裁决说明（${esc(settled)}）：</strong>${esc(entry.r)}</div>`);
+      }
       const body = err
         ? `<div class="lint-box">${esc(err.message)}</div>`
-        : renderEvidenceBlock(entry, evBundle, fid);
+        : renderEvidenceBlock(entry, evBundle, fid, true);
       return `<div class="ev-col">
-        <h4>${esc(rec.code)} · ${esc(rec.product)} <span style="font-weight:400;color:var(--muted)">(${esc(rec.ver)})</span></h4>
-        ${adjNote}
+        <h4><span>${esc(rec.code)} · ${esc(rec.product)}</span><span class="ev-ver" title="${esc(rec.ver)}">${esc(shortSummary(rec.ver, 40))}</span></h4>
+        <div class="ev-summary-box">${summaryLines.join('')}</div>
         ${body}
       </div>`;
     };
@@ -965,9 +1187,22 @@
       loadEvidence(recA.code).then(d => ({ d })).catch(e => ({ e })),
       loadEvidence(recB.code).then(d => ({ d })).catch(e => ({ e })),
     ]).then(([ra, rb]) => {
-      const currentSlot = document.getElementById(`cmp-ev-${fid}`);
-      if (!currentSlot || state.a !== recA.code || state.b !== recB.code) return;
-      currentSlot.innerHTML = renderOneCol(recA, ra.d, ra.e) + renderOneCol(recB, rb.d, rb.e);
+      const currentWrap = document.getElementById(`cmp-ev-wrap-${fid}`);
+      if (!currentWrap || state.a !== recA.code || state.b !== recB.code) return;
+      const combinedText = [
+        field.question,
+        field.hint,
+        collectEvidenceText(recA.fields[fid], ra.d, fid),
+        collectEvidenceText(recB.fields[fid], rb.d, fid),
+      ].join('\n');
+      const glossaryHtml = renderGlossaryBox(combinedText);
+      currentWrap.innerHTML = `
+        <div class="ev-split" id="cmp-ev-${esc(fid)}">
+          ${renderOneCol(recA, ra.d, ra.e)}
+          ${renderOneCol(recB, rb.d, rb.e)}
+        </div>
+        ${glossaryHtml}
+      `;
     });
   }
 
@@ -975,7 +1210,6 @@
   el.tabMatrix.addEventListener('click', () => switchView('matrix', true));
   el.tabCompare.addEventListener('click', () => switchView('compare', true));
 
-  // Matrix filter events
   let searchTimer = null;
   el.mxSearch.addEventListener('input', () => {
     clearTimeout(searchTimer);
@@ -1008,14 +1242,12 @@
     }
   });
 
-  // Drawer events
   el.drawerClose.addEventListener('click', () => closeDrawer(true));
   el.drawerBackdrop.addEventListener('click', () => closeDrawer(true));
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && !el.drawer.hidden) closeDrawer(true);
   });
 
-  // Compare events
   el.cmpA.addEventListener('change', () => {
     state.a = el.cmpA.value;
     state.expandedFields.clear();
@@ -1043,6 +1275,14 @@
     renderCompare();
   });
   el.cmpSummary.addEventListener('click', ev => {
+    const demoBtn = ev.target.closest('[data-gate-demo]');
+    if (demoBtn) {
+      state.b = demoBtn.dataset.gateDemo;
+      state.expandedFields.clear();
+      syncHash(false);
+      renderCompare();
+      return;
+    }
     const btn = ev.target.closest('[data-gate]');
     if (!btn) return;
     const g = Number(btn.dataset.gate);
@@ -1089,8 +1329,9 @@
   });
 
   window.addEventListener('hashchange', applyHash);
+  window.addEventListener('resize', syncViewportMetrics);
 
-  // Boot
   populateSelects();
+  syncViewportMetrics();
   applyHash();
 })();
