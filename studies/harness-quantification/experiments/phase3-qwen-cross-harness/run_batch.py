@@ -66,9 +66,15 @@ def build_probe_command(
     max_api_equiv_usd: Optional[float] = None,
     cancel_after: Optional[int] = None,
     use_systemd_uv: bool = False,
+    use_systemd_python: bool = False,
     orch_dir: Optional[Path] = None,
 ) -> List[str]:
-    if use_systemd_uv:
+    if use_systemd_python:
+        cmd = [
+            "systemd-run", "--user", "--wait", "--collect", "--pipe", "-p", "Delegate=yes", "--",
+            orch_python, str(probe_script),
+        ]
+    elif use_systemd_uv:
         base_dir = orch_dir or probe_script.resolve().parents[1]
         cmd = [
             "systemd-run", "--user", "--wait", "--collect", "--pipe", "-p", "Delegate=yes", "--",
@@ -171,7 +177,8 @@ def main() -> int:
     ap.add_argument("--harness-version", default=None)
     ap.add_argument("--probe-script", type=Path, required=True)
     ap.add_argument("--orch-python", default=sys.executable)
-    ap.add_argument("--systemd-uv", action="store_true", help="Wrap probe via systemd-run --user --scope -p Delegate=yes -- uv run")
+    ap.add_argument("--systemd-uv", action="store_true", help="Wrap probe via systemd-run --user --wait --collect --pipe -p Delegate=yes -- uv run")
+    ap.add_argument("--systemd-python", action="store_true", help="Wrap probe via systemd-run --user --wait --collect --pipe -p Delegate=yes -- <orch-python>")
     ap.add_argument("--max-api-equiv-usd", type=float, default=None)
     ap.add_argument("--ids", nargs="*", default=None, help="Subset of K01..K10 or T01..T05 IDs")
     ap.add_argument("--repeats", type=int, default=1)
@@ -210,6 +217,7 @@ def main() -> int:
                 max_api_equiv_usd=args.max_api_equiv_usd or 0.8,
                 cancel_after=cancel_after,
                 use_systemd_uv=args.systemd_uv,
+                use_systemd_python=args.systemd_python,
             )
             if args.dry_run:
                 print("DRY-RUN:", " ".join(cmd))
@@ -226,7 +234,8 @@ def main() -> int:
                 return 4
             events_path = odir / "events.jsonl"
             metrics = pe.parse_probe_artifacts(events_path=events_path, summary_path=summary_path)
-            ver = tr.verify_probe(cid, wdir, summary_path=summary_path)
+            verify_dir = (odir / "workspace-after") if (odir / "workspace-after").is_dir() else wdir
+            ver = tr.verify_probe(cid, verify_dir, summary_path=summary_path)
             h_ver = args.harness_version or metrics.get("harness_version")
             evidence = (
                 f"rc={proc.returncode}; status={metrics['exit_reason']}; steps={metrics['steps']}; "
@@ -264,6 +273,7 @@ def main() -> int:
                     max_seconds=int(caps["minutes"]) * 60,
                     max_api_equiv_usd=args.max_api_equiv_usd or float(caps["api_usd_equiv"]),
                     use_systemd_uv=args.systemd_uv,
+                    use_systemd_python=args.systemd_python,
                 )
                 if args.dry_run:
                     print("DRY-RUN:", " ".join(cmd))
@@ -284,7 +294,8 @@ def main() -> int:
                     return 4
                 events_path = odir / "events.jsonl"
                 metrics = pe.parse_probe_artifacts(events_path=events_path, summary_path=summary_path)
-                ver = tr.verify_task(tid, wdir)
+                verify_dir = (odir / "workspace-after") if (odir / "workspace-after").is_dir() else wdir
+                ver = tr.verify_task(tid, verify_dir)
                 verdict, fclass = classify_run_outcome(ver["passed"], metrics, proc.returncode)
                 cost_usd = float(metrics.get("api_equiv_usd") or 0.0)
                 if cost_usd == 0.0 and summary_path.exists():
