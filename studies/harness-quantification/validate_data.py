@@ -18,6 +18,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 STUDY = Path(__file__).resolve().parent
 REPO = STUDY.parent.parent
@@ -857,10 +858,14 @@ def check_templates(schema, folder=DATA / "templates"):
 
 LINT_CLOSED_KIND = "source_path"
 _INFER_VARIANT_RE = re.compile(r"^.{0,10}推断(?!：)")
+_DOC_ONLY_SOURCE_RE = re.compile(
+    r"(?:^|/)(?:README|CHANGELOG|LICENSE|SECURITY|CONTRIBUTING)(?:\.[a-z0-9]+)?$|\.(?:md|mdx|txt|rst)$",
+    re.IGNORECASE,
+)
 
 
 def is_closed_config(cfg):
-    """True when the configuration record has no source_path evidence card."""
+    """True when the configuration record has no source_path evidence card (historical 14-config cohort)."""
     if not isinstance(cfg, dict):
         return False
     return not any(
@@ -869,13 +874,40 @@ def is_closed_config(cfg):
     )
 
 
+def _is_doc_only_source_card(card):
+    url_path = urlsplit(card.get("source_url") or "").path
+    if url_path and _DOC_ONLY_SOURCE_RE.search(url_path):
+        return True
+    loc = re.split(r"[\s（(›·,:]", (card.get("locator") or "").strip())[0]
+    return bool(loc and _DOC_ONLY_SOURCE_RE.search(loc))
+
+
+def is_closed_core_config(cfg):
+    """True when the execution core is closed-source (no code source_path, or explicitly marked closed).
+
+    Catches configs like A01 whose only source_path cards point to public CHANGELOG/README markdown files.
+    """
+    if not isinstance(cfg, dict):
+        return False
+    vis = cfg.get("core_source_visibility")
+    if vis == "closed":
+        return True
+    if vis == "open":
+        return False
+    src_cards = [
+        e for e in cfg.get("evidence", [])
+        if isinstance(e, dict) and e.get("evidence_kind") == LINT_CLOSED_KIND
+    ]
+    return not any(not _is_doc_only_source_card(c) for c in src_cards)
+
+
 def lint_coding(rec, cfg, where, ctx):
     """Advisory lint findings on a single coding record against its config."""
     findings = []
     if not isinstance(rec, dict) or not isinstance(rec.get("fields"), dict):
         return findings
     fields = rec["fields"]
-    closed = is_closed_config(cfg)
+    closed = is_closed_core_config(cfg)
     for fid, entry in sorted(fields.items()):
         if not isinstance(entry, dict) or fid not in ctx.fields:
             continue

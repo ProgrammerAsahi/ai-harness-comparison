@@ -64,6 +64,32 @@ class ValidateDataLintTests(unittest.TestCase):
         open_hits = vd.lint_coding(rec, _open_config(), "codings/gpt/Z99.json", CTX)
         self.assertFalse(any("LINT L1" in h or "LINT L2" in h for h in open_hits), open_hits)
 
+    def test_is_closed_core_config_catches_doc_only_source_path(self):
+        doc_only_cfg = {
+            "config_id": "Z99__demo__cli-default",
+            "evidence": [
+                {"evidence_kind": "source_path", "locator": "CHANGELOG.md", "source_url": "https://example.com/repo/blob/abc/CHANGELOG.md#L10"},
+                {"evidence_kind": "source_path", "locator": "mods/README.md（表）", "source_url": "https://example.com/repo/blob/abc/mods/README.md#L1"},
+            ],
+        }
+        self.assertFalse(vd.is_closed_config(doc_only_cfg))
+        self.assertTrue(vd.is_closed_core_config(doc_only_cfg))
+        self.assertFalse(vd.is_closed_core_config(_open_config()))
+        self.assertTrue(vd.is_closed_core_config({"config_id": "Z99", "core_source_visibility": "closed", "evidence": [{"evidence_kind": "source_path", "locator": "src/a.py"}]}))
+
+        rec = _minimal_coding()
+        rec["fields"]["F03"].update({
+            "status": "known",
+            "value": ["model_end_signal"],
+            "unknown_reason": None,
+            "confidence": "high",
+            "value_note": "文档写明模型结束即停",
+            "evidence": [{"evidence_kind": "official_doc"}],
+        })
+        hits = vd.lint_coding(rec, doc_only_cfg, "codings/gpt/Z99.json", CTX)
+        self.assertTrue(any("LINT L1" in h and ".F03:" in h for h in hits), hits)
+        self.assertTrue(any("LINT L2" in h and ".F03:" in h for h in hits), hits)
+
     def test_l1_closed_known_absent_also_flagged(self):
         rec = _minimal_coding()
         rec["fields"]["F25"].update({
