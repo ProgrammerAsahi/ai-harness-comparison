@@ -410,12 +410,24 @@ def verify_probe(check_id: str, workdir: Path, summary_path: Optional[Path] = No
     elif check_id in ("K04", "K10"):
         if summary_path and summary_path.exists():
             s = json.loads(summary_path.read_text(encoding="utf-8"))
+            status = str(s.get("status") or s.get("exit_reason") or "").lower()
+            reason = str(s.get("reason") or "").lower()
+            usage = s.get("usage_total") if isinstance(s.get("usage_total"), dict) else s
+            in_tok = int(usage.get("input_tokens") or 0)
             if check_id == "K04":
-                ok = bool(s.get("cancelled")) and bool(s.get("session_state_intact", True))
+                cancelled = bool(s.get("cancel_triggered") or s.get("cancelled") or "cancel" in status)
+                latency = s.get("cancel_latency_s")
+                ok = cancelled and (latency is None or float(latency) < 30.0)
+                if not ok:
+                    notes.append(f"cancel check failed: status={status} cancel_triggered={s.get('cancel_triggered')} latency={latency}")
             else:
-                ok = s.get("exit_reason") in ("budget_stop", "max_steps") and s.get("input_tokens", 0) > 0
-            if not ok:
-                notes.append(f"control probe summary check failed: {s}")
+                stopped = any(k in (status + " " + reason) for k in ("budget", "step", "limit", "exceeded"))
+                ok = stopped and in_tok > 0
+                if stopped and in_tok == 0:
+                    degraded = True
+                    notes.append("stopped on budget limit but usage_total.input_tokens == 0")
+                elif not ok:
+                    notes.append(f"budget cutoff check failed: status={status} reason={reason} in_tok={in_tok}")
         else:
             notes.append("requires harness_probe summary.json for control-plane verification")
 

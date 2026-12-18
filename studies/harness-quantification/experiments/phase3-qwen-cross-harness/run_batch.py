@@ -63,23 +63,38 @@ def build_probe_command(
     check_id: Optional[str] = None,
     max_steps: int = 20,
     max_seconds: int = 600,
+    max_api_equiv_usd: Optional[float] = None,
     cancel_after: Optional[int] = None,
+    use_systemd_uv: bool = False,
+    orch_dir: Optional[Path] = None,
 ) -> List[str]:
-    cmd = [
-        orch_python,
-        str(probe_script),
+    if use_systemd_uv:
+        base_dir = orch_dir or probe_script.resolve().parents[1]
+        cmd = [
+            "systemd-run", "--user", "--scope", "-p", "Delegate=yes", "--",
+            "uv", "run", "--directory", str(base_dir), "python", str(probe_script),
+        ]
+    else:
+        cmd = [orch_python, str(probe_script)]
+    cmd.extend([
         "--config", config_id,
         "--workdir", str(workdir),
         "--prompt-file", str(workdir / "PROMPT.md"),
         "--max-steps", str(max_steps),
         "--max-seconds", str(max_seconds),
         "--out-dir", str(out_dir),
-    ]
+    ])
+    if max_api_equiv_usd is not None:
+        cmd.extend(["--max-api-equiv-usd", f"{max_api_equiv_usd:.2f}"])
     if check_id == "K07":
         cmd.extend(["--image", str(workdir / "label_k07.png")])
     if cancel_after is not None:
         cmd.extend(["--cancel-after", str(cancel_after)])
     return cmd
+
+
+def is_admission_busy(returncode: int, stderr: str) -> bool:
+    return returncode == 2 and any(k in stderr for k in ("拒绝：并发", "per_project", "pz-admit", "并发"))
 
 
 def classify_run_outcome(
@@ -90,8 +105,8 @@ def classify_run_outcome(
     """Map verifier result + probe summary exit_reason into (verdict, failure_class)."""
     if passed:
         return "pass", "none"
-    reason = str(metrics.get("exit_reason") or "").lower()
-    if any(k in reason for k in ("budget", "max_steps", "max_tokens", "timeout", "time_limit", "max_seconds")):
+    reason = (str(metrics.get("exit_reason") or "") + " " + str(metrics.get("reason_detail") or "")).lower()
+    if any(k in reason for k in ("budget", "max_steps", "max_tokens", "timeout", "time_limit", "max_seconds", "limit_exceeded")):
         return "fail", "budget_stop"
     if any(k in reason for k in ("cancel", "interrupt", "sigint", "sigterm")):
         return "fail", "interrupted"
@@ -156,6 +171,8 @@ def main() -> int:
     ap.add_argument("--harness-version", default=None)
     ap.add_argument("--probe-script", type=Path, required=True)
     ap.add_argument("--orch-python", default=sys.executable)
+    ap.add_argument("--systemd-uv", action="store_true", help="Wrap probe via systemd-run --user --scope -p Delegate=yes -- uv run")
+    ap.add_argument("--max-api-equiv-usd", type=float, default=None)
     ap.add_argument("--ids", nargs="*", default=None, help="Subset of K01..K10 or T01..T05 IDs")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--out-root", type=Path, default=Path("/tmp/phase3-runs"))
@@ -180,7 +197,7 @@ def main() -> int:
             odir = args.out_root / run_tag / "out"
             max_steps = 3 if cid == "K10" else 15
             max_secs = 240 if cid != "K06" else 420
-            cancel_after = 4 if cid == "K04" else None
+            cancel_after = 6 if cid == "K04" else None
             cmd = build_probe_command(
                 args.probe_script,
                 args.orch_python,
@@ -190,7 +207,9 @@ def main() -> int:
                 check_id=cid,
                 max_steps=max_steps,
                 max_seconds=max_secs,
+                max_api_equiv_usd=args.max_api_equiv_usd or 0.8,
                 cancel_after=cancel_after,
+                use_systemd_uv=args.systemd_uv,
             )
             if args.dry_run:
                 print("DRY-RUN:", " ".join(cmd))
@@ -198,15 +217,20 @@ def main() -> int:
             tr.materialize_probe(cid, wdir)
             odir.mkdir(parents=True, exist_ok=True)
             proc = subprocess.run(cmd, capture_output=True, text=True)
+            if is_admission_busy(proc.returncode, proc.stderr):
+                print(f"[{cid}] ADMIT_BUSY (not recorded as incompatible): {proc.stderr.strip()}", file=sys.stderr)
+                return 3
             summary_path = odir / "summary.json"
             events_path = odir / "events.jsonl"
             metrics = pe.parse_probe_artifacts(events_path=events_path, summary_path=summary_path)
             ver = tr.verify_probe(cid, wdir, summary_path=summary_path)
+            h_ver = args.harness_version or metrics.get("harness_version")
             evidence = (
-                f"rc={proc.returncode}; steps={metrics['steps']}; tools={metrics['tool_calls']}; "
-                f"max_parallel={metrics['max_tools_in_turn']}; errors={metrics['tool_errors']}; "
-                f"compactions={metrics['compactions']}; tokens={metrics['input_tokens']}/{metrics['output_tokens']}/cache={metrics['cached_tokens']}; "
-                f"exit={metrics['exit_reason']}; notes={'; '.join(ver['notes']) or 'ok'}"
+                f"rc={proc.returncode}; status={metrics['exit_reason']}; steps={metrics['steps']}; "
+                f"tools={metrics['tool_calls']}; max_parallel={metrics['max_tools_in_turn']}; "
+                f"errors={metrics['tool_errors']}; compactions={metrics['compactions']}; "
+                f"tokens={metrics['input_tokens']}/{metrics['output_tokens']}/cache={metrics['cached_tokens']}; "
+                f"wall={metrics['wall_seconds']}s; notes={'; '.join(ver['notes']) or 'ok'}"
             )
             update_link_check_ledger(
                 harness_config_id=h_config_id,
@@ -215,7 +239,7 @@ def main() -> int:
                 state=ver["suggested_state"],
                 evidence=evidence,
                 run_ref=f"phase3:{run_tag}",
-                harness_version=args.harness_version,
+                harness_version=h_ver,
                 adapter_config=f"orch:{args.config}",
             )
             print(f"[{cid}] {ver['suggested_state']} | {evidence}")
@@ -235,6 +259,8 @@ def main() -> int:
                     odir,
                     max_steps=int(caps["steps"]),
                     max_seconds=int(caps["minutes"]) * 60,
+                    max_api_equiv_usd=args.max_api_equiv_usd or float(caps["api_usd_equiv"]),
+                    use_systemd_uv=args.systemd_uv,
                 )
                 if args.dry_run:
                     print("DRY-RUN:", " ".join(cmd))
@@ -246,20 +272,25 @@ def main() -> int:
                 tr.materialize_task(tid, wdir)
                 odir.mkdir(parents=True, exist_ok=True)
                 proc = subprocess.run(cmd, capture_output=True, text=True)
+                if is_admission_busy(proc.returncode, proc.stderr):
+                    print(f"[{run_id}] ADMIT_BUSY (stopping batch cleanly): {proc.stderr.strip()}", file=sys.stderr)
+                    return 3
                 summary_path = odir / "summary.json"
                 events_path = odir / "events.jsonl"
                 metrics = pe.parse_probe_artifacts(events_path=events_path, summary_path=summary_path)
                 ver = tr.verify_task(tid, wdir)
                 verdict, fclass = classify_run_outcome(ver["passed"], metrics, proc.returncode)
-                cost_usd = 0.0
-                if summary_path.exists():
+                cost_usd = float(metrics.get("api_equiv_usd") or 0.0)
+                if cost_usd == 0.0 and summary_path.exists():
                     s_obj = pe.load_json(summary_path)
-                    cost_usd = float(s_obj.get("cost_usd_equiv") or s_obj.get("api_usd") or 0.0)
+                    u_obj = s_obj.get("usage_total") if isinstance(s_obj.get("usage_total"), dict) else {}
+                    cost_usd = float(u_obj.get("api_equiv_usd") or s_obj.get("cost_usd_equiv") or s_obj.get("api_usd") or 0.0)
                 record = {
                     "run_id": run_id,
                     "harness_config_id": h_config_id,
-                    "harness_version": args.harness_version or "unknown",
+                    "harness_version": args.harness_version or metrics.get("harness_version") or "unknown",
                     "model_id": args.model,
+                    "model_reported": metrics.get("model_reported"),
                     "adapter_config": f"orch:{args.config}",
                     "task_id": tid,
                     "repeat_idx": rep,

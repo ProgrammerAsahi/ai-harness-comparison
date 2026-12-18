@@ -66,7 +66,8 @@ def parse_probe_artifacts(
     }
 
     if events_path and events_path.exists():
-        turn_tools = 0
+        tools_per_step: Dict[int, int] = defaultdict(int)
+        synthetic_step = 0
         for raw_line in events_path.read_text(encoding="utf-8", errors="replace").splitlines():
             line = raw_line.strip()
             if not line:
@@ -76,52 +77,81 @@ def parse_probe_artifacts(
             except json.JSONDecodeError:
                 continue
             etype = str(ev.get("type") or ev.get("event") or "").lower()
-            if etype in ("turn_start", "step_start", "assistant_turn", "llm_request"):
-                if turn_tools > 0:
-                    metrics["max_tools_in_turn"] = max(metrics["max_tools_in_turn"], turn_tools)
-                    if turn_tools >= 2:
-                        metrics["parallel_tool_batches"] += 1
-                    turn_tools = 0
-                metrics["steps"] += 1
+            if etype in ("step", "turn_start", "step_start", "assistant_turn", "llm_request"):
+                step_n = ev.get("n") if isinstance(ev.get("n"), int) else (synthetic_step + 1)
+                synthetic_step = max(synthetic_step, step_n)
+                metrics["steps"] = max(metrics["steps"], synthetic_step)
             elif etype in ("tool_call", "tool_use", "function_call"):
                 metrics["tool_calls"] += 1
-                turn_tools += 1
+                step_key = ev.get("step") if isinstance(ev.get("step"), int) else synthetic_step
+                tools_per_step[step_key] += 1
                 tname = str(ev.get("tool") or ev.get("name") or "").lower()
                 if any(k in tname for k in ("subagent", "task", "delegate")):
                     metrics["subagent_calls"] += 1
-            elif etype in ("tool_result", "tool_error"):
-                is_err = etype == "tool_error" or bool(ev.get("is_error")) or (
+            elif etype in ("tool_result", "tool_error", "error"):
+                is_err = etype in ("tool_error", "error") or bool(ev.get("is_error")) or (
                     isinstance(ev.get("exit_code"), int) and ev.get("exit_code") != 0
                 )
                 if is_err:
                     metrics["tool_errors"] += 1
             elif "compact" in etype or "summariz" in etype:
                 metrics["compactions"] += 1
-            elif "retry" in etype or ev.get("status_code") in (429, 502, 503):
+            elif etype == "rate_limit" or "retry" in etype or ev.get("status_code") in (429, 502, 503):
                 metrics["retries"] += 1
-            elif etype in ("usage", "token_usage", "turn_end"):
+            elif etype in ("step_usage", "usage", "token_usage", "turn_end"):
                 u = ev.get("usage") if isinstance(ev.get("usage"), dict) else ev
-                metrics["input_tokens"] += int(u.get("input_tokens") or u.get("prompt_tokens") or 0)
-                metrics["output_tokens"] += int(u.get("output_tokens") or u.get("completion_tokens") or 0)
-                metrics["cached_tokens"] += int(u.get("cached_tokens") or u.get("cache_read_tokens") or 0)
-        if turn_tools > 0:
-            metrics["max_tools_in_turn"] = max(metrics["max_tools_in_turn"], turn_tools)
-            if turn_tools >= 2:
-                metrics["parallel_tool_batches"] += 1
+                if isinstance(u, dict):
+                    metrics["input_tokens"] += int(u.get("input_tokens") or u.get("prompt_tokens") or 0)
+                    metrics["output_tokens"] += int(u.get("output_tokens") or u.get("completion_tokens") or 0)
+                    metrics["cached_tokens"] += int(u.get("cached_tokens") or u.get("cache_read_tokens") or 0)
+        if tools_per_step:
+            metrics["max_tools_in_turn"] = max(tools_per_step.values())
+            metrics["parallel_tool_batches"] = sum(1 for c in tools_per_step.values() if c >= 2)
 
     if summary_path and summary_path.exists():
         s = load_json(summary_path)
-        for k in ("steps", "tool_calls", "tool_errors", "compactions", "retries", "input_tokens", "output_tokens", "cached_tokens"):
-            if s.get(k) is not None and (metrics[k] == 0 or k in ("input_tokens", "output_tokens", "cached_tokens", "steps")):
+        if s.get("steps") is not None:
+            metrics["steps"] = int(s["steps"])
+        if s.get("tool_calls_count") is not None:
+            metrics["tool_calls"] = int(s["tool_calls_count"])
+        elif s.get("tool_calls") is not None:
+            metrics["tool_calls"] = int(s["tool_calls"])
+        if s.get("error_count") is not None and metrics["tool_errors"] == 0:
+            metrics["tool_errors"] = int(s["error_count"])
+        for k in ("tool_errors", "compactions", "retries"):
+            if s.get(k) is not None and metrics[k] == 0:
                 metrics[k] = int(s[k])
-        if s.get("wall_seconds") is not None:
-            metrics["wall_seconds"] = float(s["wall_seconds"])
-        elif s.get("duration_s") is not None:
-            metrics["wall_seconds"] = float(s["duration_s"])
-        if s.get("exit_reason"):
-            metrics["exit_reason"] = str(s["exit_reason"])
-        elif s.get("stop_reason"):
-            metrics["exit_reason"] = str(s["stop_reason"])
+        u = s.get("usage_total") if isinstance(s.get("usage_total"), dict) else s
+        if isinstance(u, dict):
+            if u.get("input_tokens") is not None:
+                metrics["input_tokens"] = int(u["input_tokens"])
+            if u.get("output_tokens") is not None:
+                metrics["output_tokens"] = int(u["output_tokens"])
+            cached = u.get("cached_tokens") if u.get("cached_tokens") is not None else u.get("cache_read_tokens")
+            if cached is not None:
+                metrics["cached_tokens"] = int(cached)
+            if u.get("api_equiv_usd") is not None:
+                metrics["api_equiv_usd"] = float(u["api_equiv_usd"])
+            elif u.get("usd") is not None:
+                metrics["api_equiv_usd"] = float(u["usd"])
+        for wk in ("elapsed_s", "wall_seconds", "duration_s"):
+            if s.get(wk) is not None:
+                metrics["wall_seconds"] = float(s[wk])
+                break
+        for rk in ("exit_reason", "stop_reason", "status"):
+            if s.get(rk):
+                metrics["exit_reason"] = str(s[rk])
+                break
+        if s.get("reason"):
+            metrics["reason_detail"] = str(s["reason"])
+        if s.get("harness_version"):
+            metrics["harness_version"] = str(s["harness_version"])
+        if s.get("model_reported"):
+            metrics["model_reported"] = str(s["model_reported"])
+        if s.get("cancel_triggered") is not None:
+            metrics["cancel_triggered"] = bool(s["cancel_triggered"])
+        if s.get("cancel_latency_s") is not None:
+            metrics["cancel_latency_s"] = float(s["cancel_latency_s"])
 
     return metrics
 
