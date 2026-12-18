@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """MIT. Unit tests for Phase 3 public K01-K10 probe suite, T01-T05 controlled tasks,
 and phase3_eval validator/analyzer."""
+import datetime as dt
 import json
 import sys
 import tempfile
@@ -11,6 +12,7 @@ EXP_DIR = Path(__file__).resolve().parent / "experiments" / "phase3-qwen-cross-h
 sys.path.insert(0, str(EXP_DIR))
 
 import phase3_eval as pe  # noqa: E402
+import run_batch as rb  # noqa: E402
 import task_runner as tr  # noqa: E402
 
 
@@ -135,6 +137,36 @@ class Phase3EvalTest(unittest.TestCase):
         self.assertEqual(a04["failure_taxonomy"], {"task_failed": 1})
         self.assertEqual(len(summary["paired_comparisons"]), 1)
         self.assertEqual(summary["paired_comparisons"][0]["diff_a_minus_b"], -0.5)
+
+
+class RunBatchGuardTest(unittest.TestCase):
+    def test_discount_window_guard(self):
+        # UTC 13:59 -> before Beijing 22:00 -> blocked
+        ok1, _ = rb.check_qwen_discount_window(dt.datetime(2026, 12, 18, 13, 59, tzinfo=dt.timezone.utc))
+        self.assertFalse(ok1)
+        # UTC 16:00 -> Beijing 00:00 -> allowed (480 min left)
+        ok2, _ = rb.check_qwen_discount_window(dt.datetime(2026, 12, 18, 16, 0, tzinfo=dt.timezone.utc))
+        self.assertTrue(ok2)
+        # UTC 22:31 -> only 89 min left (< 90 min buffer) -> blocked
+        ok3, _ = rb.check_qwen_discount_window(dt.datetime(2026, 12, 18, 22, 31, tzinfo=dt.timezone.utc))
+        self.assertFalse(ok3)
+
+    def test_classify_outcome_and_build_command(self):
+        self.assertEqual(rb.classify_run_outcome(True, {"exit_reason": "completed"}, 0), ("pass", "none"))
+        self.assertEqual(rb.classify_run_outcome(False, {"exit_reason": "max_steps"}, 1), ("fail", "budget_stop"))
+        self.assertEqual(rb.classify_run_outcome(False, {"exit_reason": "http_400_schema"}, 1), ("fail", "incompatible"))
+        self.assertEqual(rb.classify_run_outcome(False, {"exit_reason": "completed", "steps": 5}, 0), ("fail", "task_failed"))
+        cmd = rb.build_probe_command(
+            Path("/opt/probe.py"),
+            "python3",
+            "qwen-3-8-max-tp",
+            Path("/tmp/w"),
+            Path("/tmp/o"),
+            check_id="K07",
+            cancel_after=4,
+        )
+        self.assertIn("--image", cmd)
+        self.assertIn("--cancel-after", cmd)
 
 
 if __name__ == "__main__":
