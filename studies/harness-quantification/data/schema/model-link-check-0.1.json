@@ -1,0 +1,28 @@
+{
+  "schema_version": "model-link-check-0.1",
+  "title": "Harness × 模型有效能力链路预检协议（对应方法报告 §12.2 K 表与 §12.4）",
+  "purpose": "在开展受控任务实验前，记录某个 (H 配置版本, M 模型端点版本, 协议通道) 组合上各项核心链路的实证状态，避免把“HTTP 200 连通”误当作“工具调用、压缩、恢复、多模态与子代理全部可用”。",
+  "states": [
+    { "id": "unverified", "label": "未核验", "meaning": "尚未检查文档或发送任何预检请求。" },
+    { "id": "doc_claimed", "label": "文档声明兼容", "meaning": "官方文档或模型目录列出支持，但未在目标版本与通道上实测。" },
+    { "id": "min_request_ok", "label": "最小请求验证", "meaning": "单轮最小请求与响应格式通过。" },
+    { "id": "multistep_ok", "label": "多步流程验证", "meaning": "经过多轮工具往返、流式拼接或中断续接验证。" },
+    { "id": "target_task_ok", "label": "目标任务验证", "meaning": "在真实代表性任务上端到端验证且无隐性降级。" },
+    { "id": "degraded", "label": "部分降级", "meaning": "主路径可通，但需退回文本解析、关闭并行调用、丢失推理字段或丧失缓存命中。" },
+    { "id": "incompatible", "label": "不兼容", "meaning": "协议拒绝、结构化参数持续报错或关键能力不可用。" },
+    { "id": "env_limited", "label": "环境受限", "meaning": "因账户档位、地区、限流或组织策略未放行而无法验证，不代表技术不兼容。" }
+  ],
+  "checks": [
+    { "id": "K01", "name": "带工具定义的请求", "maps_to_fields": ["F09", "F10"], "verify": "向模型发送包含至少 2 个带严格 JSON Schema 参数的工具定义，确认不被通道丢弃或改写。" },
+    { "id": "K02", "name": "真实工具返回后续接", "maps_to_fields": ["F10", "F13"], "verify": "将真实工具输出（含非零退出码或错误体）回传模型，确认角色/tool_call_id 匹配且模型能基于观察继续决策。" },
+    { "id": "K03", "name": "多工具并行调用标识", "maps_to_fields": ["F10"], "verify": "一轮同时触发多个工具调用，确认每个 tool_call_id 独立返回、不串位或静默截断。" },
+    { "id": "K04", "name": "取消与中断信号", "maps_to_fields": ["F03", "F18"], "verify": "在模型流式输出或工具执行中途取消，确认会话状态不损坏且后续续轮不重复执行已完成副作用。" },
+    { "id": "K05", "name": "流式片段合并", "maps_to_fields": ["F09", "F10"], "verify": "校验流式增量 JSON 参数与思考/正文分段在到达后能无损拼装，无丢字或错序。" },
+    { "id": "K06", "name": "长上下文压缩与恢复", "maps_to_fields": ["F13", "F14", "F18"], "verify": "触发上下文摘要/替换/截断后，核对关键约束与未完成事项仍保留且不因前缀失效导致隐性报错。" },
+    { "id": "K07", "name": "多模态内容传递", "maps_to_fields": ["F09", "F10"], "verify": "传入图片或文档附件，确认适配层与所选渠道均未静默丢弃或降级为纯文件名。" },
+    { "id": "K08", "name": "子代理模型选择与隔离", "maps_to_fields": ["F11", "F25", "F27"], "verify": "当主代理与子代理指定不同型号时，确认子代理实际命中声明型号且上下文边界符合设计。" },
+    { "id": "K09", "name": "错误重试与失败回退", "maps_to_fields": ["F04", "F11"], "verify": "遇到 429/5xx 或参数格式错误时，确认重试退避、输入修正或备用模型回退按声明生效且有日志留痕。" },
+    { "id": "K10", "name": "预算截止与计费口径", "maps_to_fields": ["F03", "F12"], "verify": "触发 token/次数/金额阈值时确认执行准确中止，并核对账单计量单位与缓存命中是否如实记录。" }
+  ],
+  "record_identity": ["harness_config_id", "harness_version", "model_id", "provider_channel", "adapter_config", "checked_at", "synthetic"]
+}
