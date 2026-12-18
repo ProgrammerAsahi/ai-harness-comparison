@@ -59,8 +59,11 @@ def parse_probe_artifacts(
         "retries": 0,
         "subagent_calls": 0,
         "input_tokens": 0,
+        "input_uncached": 0,
         "output_tokens": 0,
+        "reasoning_tokens": 0,
         "cached_tokens": 0,
+        "cache_write_tokens": 0,
         "wall_seconds": 0.0,
         "exit_reason": "unknown",
     }
@@ -101,9 +104,16 @@ def parse_probe_artifacts(
             elif etype in ("step_usage", "usage", "token_usage", "turn_end"):
                 u = ev.get("usage") if isinstance(ev.get("usage"), dict) else ev
                 if isinstance(u, dict):
-                    metrics["input_tokens"] += int(u.get("input_tokens") or u.get("prompt_tokens") or 0)
-                    metrics["output_tokens"] += int(u.get("output_tokens") or u.get("completion_tokens") or 0)
-                    metrics["cached_tokens"] += int(u.get("cached_tokens") or u.get("cache_read_tokens") or 0)
+                    inc = int(u.get("input_uncached") or 0)
+                    crd = int(u.get("cache_read") or u.get("cached_tokens") or u.get("cache_read_tokens") or 0)
+                    cwr = int(u.get("cache_write") or u.get("cache_write_tokens") or 0)
+                    inp = int(u.get("input_tokens") or u.get("prompt_tokens") or (inc + crd + cwr))
+                    metrics["input_uncached"] += inc
+                    metrics["cached_tokens"] += crd
+                    metrics["cache_write_tokens"] += cwr
+                    metrics["input_tokens"] += inp
+                    metrics["output_tokens"] += int(u.get("output") or u.get("output_tokens") or u.get("completion_tokens") or 0)
+                    metrics["reasoning_tokens"] += int(u.get("reasoning") or u.get("reasoning_tokens") or 0)
         if tools_per_step:
             metrics["max_tools_in_turn"] = max(tools_per_step.values())
             metrics["parallel_tool_batches"] = sum(1 for c in tools_per_step.values() if c >= 2)
@@ -123,13 +133,25 @@ def parse_probe_artifacts(
                 metrics[k] = int(s[k])
         u = s.get("usage_total") if isinstance(s.get("usage_total"), dict) else s
         if isinstance(u, dict):
-            if u.get("input_tokens") is not None:
-                metrics["input_tokens"] = int(u["input_tokens"])
-            if u.get("output_tokens") is not None:
-                metrics["output_tokens"] = int(u["output_tokens"])
-            cached = u.get("cached_tokens") if u.get("cached_tokens") is not None else u.get("cache_read_tokens")
-            if cached is not None:
-                metrics["cached_tokens"] = int(cached)
+            has_orch_usage = any(u.get(k) is not None for k in ("input_uncached", "cache_read", "output"))
+            if has_orch_usage:
+                inc = int(u.get("input_uncached") or 0)
+                crd = int(u.get("cache_read") or 0)
+                cwr = int(u.get("cache_write") or 0)
+                metrics["input_uncached"] = inc
+                metrics["cached_tokens"] = crd
+                metrics["cache_write_tokens"] = cwr
+                metrics["input_tokens"] = inc + crd + cwr
+                metrics["output_tokens"] = int(u.get("output") or 0)
+                metrics["reasoning_tokens"] = int(u.get("reasoning") or 0)
+            else:
+                if u.get("input_tokens") is not None:
+                    metrics["input_tokens"] = int(u["input_tokens"])
+                if u.get("output_tokens") is not None:
+                    metrics["output_tokens"] = int(u["output_tokens"])
+                cached = u.get("cached_tokens") if u.get("cached_tokens") is not None else u.get("cache_read_tokens")
+                if cached is not None:
+                    metrics["cached_tokens"] = int(cached)
             if u.get("api_equiv_usd") is not None:
                 metrics["api_equiv_usd"] = float(u["api_equiv_usd"])
             elif u.get("usd") is not None:
@@ -294,6 +316,56 @@ def paired_task_bootstrap(
     }
 
 
+def paired_metric_bootstrap(
+    runs: List[Dict[str, Any]],
+    harness_a: str,
+    harness_b: str,
+    model_id: str,
+    metric_fn,
+    n_boot: int = 2000,
+    seed: int = 20261218,
+) -> Dict[str, Any]:
+    """Task-level cluster bootstrap for continuous behavioral/resource metric difference (A - B)."""
+    by_task_a: Dict[str, List[float]] = defaultdict(list)
+    by_task_b: Dict[str, List[float]] = defaultdict(list)
+    for r in runs:
+        if r.get("synthetic") is True or r.get("model_id") != model_id or r.get("verdict") == "void":
+            continue
+        val = float(metric_fn(r))
+        if r.get("harness_config_id") == harness_a:
+            by_task_a[r["task_id"]].append(val)
+        elif r.get("harness_config_id") == harness_b:
+            by_task_b[r["task_id"]].append(val)
+
+    shared_tasks = sorted(set(by_task_a) & set(by_task_b))
+    if not shared_tasks:
+        return {"shared_tasks": 0, "diff_a_minus_b": None, "ci95": None, "mean_ratio": None}
+
+    diffs = []
+    ratios = []
+    for t in shared_tasks:
+        ma = statistics.mean(by_task_a[t])
+        mb = statistics.mean(by_task_b[t])
+        diffs.append(ma - mb)
+        if mb > 0:
+            ratios.append(ma / mb)
+    obs = statistics.mean(diffs)
+    rng = random.Random(seed)
+    k = len(shared_tasks)
+    samples = sorted(
+        sum(diffs[rng.randrange(k)] for _ in range(k)) / k
+        for _ in range(n_boot)
+    )
+    return {
+        "shared_tasks": k,
+        "mean_a": round(statistics.mean(statistics.mean(by_task_a[t]) for t in shared_tasks), 2),
+        "mean_b": round(statistics.mean(statistics.mean(by_task_b[t]) for t in shared_tasks), 2),
+        "diff_a_minus_b": round(obs, 2),
+        "ci95": [round(samples[int(0.025 * (n_boot - 1))], 2), round(samples[int(0.975 * (n_boot - 1))], 2)],
+        "mean_ratio": round(statistics.mean(ratios), 3) if ratios else None,
+    }
+
+
 def summarize_results(
     link_checks: Dict[str, Any],
     controlled_runs: Dict[str, Any],
@@ -333,6 +405,12 @@ def summarize_results(
         steps = [int(r.get("steps") or 0) for r in judged]
         walls = [float(r.get("wall_seconds") or 0.0) for r in judged]
         tools = [int(r.get("tool_calls") or 0) for r in judged]
+        in_unc = [int(r.get("input_uncached") or 0) for r in judged]
+        cache_rd = [int(r.get("cached_tokens") or 0) for r in judged]
+        tot_in = [u + c for u, c in zip(in_unc, cache_rd)]
+        outs = [int(r.get("output_tokens") or 0) for r in judged]
+        reas = [int(r.get("reasoning_tokens") or 0) for r in judged]
+        hit_rates = [c / (u + c) for u, c in zip(in_unc, cache_rd) if (u + c) > 0]
         y_summary.append({
             "harness_config_id": hid,
             "model_id": mid,
@@ -345,13 +423,22 @@ def summarize_results(
             "mean_cost_per_success_only": round(pass_cost / len(passed), 5) if passed else None,
             "total_cost_per_success_incl_fail": round(total_cost / len(passed), 5) if passed else None,
             "total_cost_usd_equiv": round(total_cost, 5),
+            "mean_steps": round(statistics.mean(steps), 2) if steps else None,
             "median_steps": statistics.median(steps) if steps else None,
+            "mean_tool_calls": round(statistics.mean(tools), 2) if tools else None,
             "median_tool_calls": statistics.median(tools) if tools else None,
+            "mean_wall_seconds": round(statistics.mean(walls), 2) if walls else None,
             "median_wall_seconds": round(statistics.median(walls), 2) if walls else None,
+            "mean_input_uncached": round(statistics.mean(in_unc), 1) if in_unc else None,
+            "mean_cache_read": round(statistics.mean(cache_rd), 1) if cache_rd else None,
+            "mean_total_input_tokens": round(statistics.mean(tot_in), 1) if tot_in else None,
+            "mean_cache_hit_rate": round(statistics.mean(hit_rates), 4) if hit_rates else None,
+            "mean_output_tokens": round(statistics.mean(outs), 1) if outs else None,
+            "mean_reasoning_tokens": round(statistics.mean(reas), 1) if reas else None,
             "total_compactions": sum(int(r.get("compactions") or 0) for r in judged),
         })
 
-    # Pairwise paired bootstrap on primary model
+    # Pairwise paired bootstrap on pass rate & behavioral/resource metrics
     h_ids = [h["harness_config_id"] for h in protocol["harnesses"]]
     paired = []
     for m in protocol["models"]:
@@ -360,6 +447,15 @@ def summarize_results(
             for hb in h_ids[i + 1 :]:
                 pb = paired_task_bootstrap(real_runs, ha, hb, mid)
                 if pb["shared_tasks"] > 0:
+                    pb["behavioral_diffs"] = {
+                        "steps": paired_metric_bootstrap(real_runs, ha, hb, mid, lambda r: r.get("steps") or 0),
+                        "wall_seconds": paired_metric_bootstrap(real_runs, ha, hb, mid, lambda r: r.get("wall_seconds") or 0.0),
+                        "total_input_tokens": paired_metric_bootstrap(
+                            real_runs, ha, hb, mid, lambda r: (r.get("input_uncached") or 0) + (r.get("cached_tokens") or 0)
+                        ),
+                        "input_uncached": paired_metric_bootstrap(real_runs, ha, hb, mid, lambda r: r.get("input_uncached") or 0),
+                        "output_tokens": paired_metric_bootstrap(real_runs, ha, hb, mid, lambda r: r.get("output_tokens") or 0),
+                    }
                     paired.append(pb)
 
     return {

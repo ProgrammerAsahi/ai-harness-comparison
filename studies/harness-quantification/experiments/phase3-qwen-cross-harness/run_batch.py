@@ -182,6 +182,7 @@ def main() -> int:
     ap.add_argument("--max-api-equiv-usd", type=float, default=None)
     ap.add_argument("--ids", nargs="*", default=None, help="Subset of K01..K10 or T01..T05 IDs")
     ap.add_argument("--repeats", type=int, default=1)
+    ap.add_argument("--start-repeat", type=int, default=1)
     ap.add_argument("--out-root", type=Path, default=Path("/tmp/phase3-runs"))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -235,13 +236,14 @@ def main() -> int:
             events_path = odir / "events.jsonl"
             metrics = pe.parse_probe_artifacts(events_path=events_path, summary_path=summary_path)
             verify_dir = (odir / "workspace-after") if (odir / "workspace-after").is_dir() else wdir
-            ver = tr.verify_probe(cid, verify_dir, summary_path=summary_path)
+            ver = tr.verify_probe(cid, verify_dir, summary_path=summary_path, metrics=metrics)
             h_ver = args.harness_version or metrics.get("harness_version")
             evidence = (
                 f"rc={proc.returncode}; status={metrics['exit_reason']}; steps={metrics['steps']}; "
                 f"tools={metrics['tool_calls']}; max_parallel={metrics['max_tools_in_turn']}; "
                 f"errors={metrics['tool_errors']}; compactions={metrics['compactions']}; "
-                f"tokens={metrics['input_tokens']}/{metrics['output_tokens']}/cache={metrics['cached_tokens']}; "
+                f"in_uncached={metrics['input_uncached']}; cache_read={metrics['cached_tokens']}; "
+                f"out={metrics['output_tokens']}; reasoning={metrics['reasoning_tokens']}; "
                 f"wall={metrics['wall_seconds']}s; notes={'; '.join(ver['notes']) or 'ok'}"
             )
             update_link_check_ledger(
@@ -259,7 +261,7 @@ def main() -> int:
         ids = args.ids or sorted(tr.TASK_BUILDERS)
         for tid in ids:
             caps = task_caps[tid]
-            for rep in range(1, args.repeats + 1):
+            for rep in range(args.start_repeat, args.start_repeat + args.repeats):
                 run_id = f"{args.harness}-{args.model}-{tid}-r{rep}"
                 wdir = args.out_root / run_id / "work"
                 odir = args.out_root / run_id / "out"
@@ -321,7 +323,9 @@ def main() -> int:
                     "compactions": metrics["compactions"],
                     "retries": metrics["retries"],
                     "input_tokens": metrics["input_tokens"],
+                    "input_uncached": metrics["input_uncached"],
                     "output_tokens": metrics["output_tokens"],
+                    "reasoning_tokens": metrics["reasoning_tokens"],
                     "cached_tokens": metrics["cached_tokens"],
                     "wall_seconds": metrics["wall_seconds"],
                     "cost_usd_equiv": cost_usd,

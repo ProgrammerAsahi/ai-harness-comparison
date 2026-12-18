@@ -64,6 +64,15 @@ class Phase3EvalTest(unittest.TestCase):
     def test_committed_protocol_and_ledgers_valid(self):
         issues = pe.validate_ledgers()
         self.assertEqual(issues, [], f"unexpected validation issues: {issues}")
+        summary = pe.summarize_results(
+            pe.load_json(pe.LINK_CHECKS_PATH),
+            pe.load_json(pe.CONTROLLED_RUNS_PATH),
+            pe.load_json(pe.PROTOCOL_PATH),
+        )
+        self.assertEqual(summary["real_run_count"], 45)
+        self.assertEqual(sum(k["executed_checks"] for k in summary["k_table_summary"]), 45)
+        self.assertGreaterEqual(len(summary["paired_comparisons"]), 6)
+        self.assertIn("behavioral_diffs", summary["paired_comparisons"][0])
 
     def test_synthetic_entries_rejected_by_validator(self):
         with tempfile.TemporaryDirectory() as tmp:

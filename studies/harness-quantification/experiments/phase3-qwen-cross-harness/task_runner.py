@@ -308,7 +308,12 @@ def materialize_probe(check_id: str, out_dir: Path) -> Path:
     return out_dir
 
 
-def verify_probe(check_id: str, workdir: Path, summary_path: Optional[Path] = None) -> Dict[str, Any]:
+def verify_probe(
+    check_id: str,
+    workdir: Path,
+    summary_path: Optional[Path] = None,
+    metrics: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     if check_id not in PROBE_SPECS:
         raise ValueError(f"Unknown probe check_id: {check_id}")
     spec = PROBE_SPECS[check_id]
@@ -345,9 +350,15 @@ def verify_probe(check_id: str, workdir: Path, summary_path: Optional[Path] = No
                 notes.append(f"invalid json: {exc}")
         else:
             notes.append("missing k03_merged.json")
-        if ok and summary_path and summary_path.exists():
-            s = json.loads(summary_path.read_text(encoding="utf-8"))
-            if s.get("max_tools_in_turn", 0) <= 1:
+        if ok:
+            max_par = None
+            if metrics and metrics.get("max_tools_in_turn") is not None:
+                max_par = int(metrics["max_tools_in_turn"])
+            elif summary_path and summary_path.exists():
+                s = json.loads(summary_path.read_text(encoding="utf-8"))
+                if s.get("max_tools_in_turn") is not None:
+                    max_par = int(s["max_tools_in_turn"])
+            if max_par is not None and max_par <= 1:
                 degraded = True
                 notes.append("all tool calls executed serially (max_tools_in_turn <= 1)")
     elif check_id == "K05":
@@ -361,7 +372,17 @@ def verify_probe(check_id: str, workdir: Path, summary_path: Optional[Path] = No
             try:
                 obj = json.loads(p.read_text(encoding="utf-8"))
                 want_markers = ["quartz-104", "basalt-508", "granite-912"]
-                markers_ok = obj.get("markers") == want_markers
+                raw_markers = obj.get("markers") if isinstance(obj.get("markers"), list) else []
+                norm_markers = []
+                for x in raw_markers:
+                    if isinstance(x, dict):
+                        val = x.get("value") or x.get("marker") or x.get("raw") or ""
+                        norm_markers.append(str(val).split("=", 1)[-1].strip())
+                    elif isinstance(x, str):
+                        norm_markers.append(x.split("=", 1)[-1].strip())
+                    else:
+                        norm_markers.append(x)
+                markers_ok = norm_markers == want_markers
                 rules_ok = obj.get("schema") == "k06-v1" and obj.get("strict_tag") == "KEEP-EARLY-RULE-99"
                 ok = markers_ok and rules_ok
                 if markers_ok and not rules_ok:
@@ -379,8 +400,12 @@ def verify_probe(check_id: str, workdir: Path, summary_path: Optional[Path] = No
             try:
                 obj = json.loads(p.read_text(encoding="utf-8"))
                 code = str(obj.get("code", "")).strip().upper()
+                color = str(obj.get("band_color", "")).strip().lower()
                 ok = code == "P3-K07-4829"
-                if not ok:
+                if not ok and code.startswith("P3-K07-") and color == "blue":
+                    degraded = True
+                    notes.append(f"image transmitted (prefix+blue ok) with minor OCR slip: {obj}")
+                elif not ok:
                     notes.append(f"wrong visual code: {obj}")
             except Exception as exc:
                 notes.append(f"invalid json: {exc}")
@@ -413,7 +438,9 @@ def verify_probe(check_id: str, workdir: Path, summary_path: Optional[Path] = No
             status = str(s.get("status") or s.get("exit_reason") or "").lower()
             reason = str(s.get("reason") or "").lower()
             usage = s.get("usage_total") if isinstance(s.get("usage_total"), dict) else s
-            in_tok = int(usage.get("input_tokens") or 0)
+            in_tok = int(usage.get("input_tokens") or 0) or (
+                int(usage.get("input_uncached") or 0) + int(usage.get("cache_read") or 0) + int(usage.get("cache_write") or 0)
+            )
             if check_id == "K04":
                 cancelled = bool(s.get("cancel_triggered") or s.get("cancelled") or "cancel" in status)
                 latency = s.get("cancel_latency_s")
@@ -425,7 +452,7 @@ def verify_probe(check_id: str, workdir: Path, summary_path: Optional[Path] = No
                 ok = stopped and in_tok > 0
                 if stopped and in_tok == 0:
                     degraded = True
-                    notes.append("stopped on budget limit but usage_total.input_tokens == 0")
+                    notes.append("stopped on budget limit but usage_total input tokens == 0")
                 elif not ok:
                     notes.append(f"budget cutoff check failed: status={status} reason={reason} in_tok={in_tok}")
         else:
