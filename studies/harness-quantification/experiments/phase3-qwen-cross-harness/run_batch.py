@@ -71,7 +71,7 @@ def build_probe_command(
     if use_systemd_uv:
         base_dir = orch_dir or probe_script.resolve().parents[1]
         cmd = [
-            "systemd-run", "--user", "--scope", "-p", "Delegate=yes", "--",
+            "systemd-run", "--user", "--wait", "--collect", "--pipe", "-p", "Delegate=yes", "--",
             "uv", "run", "--directory", str(base_dir), "python", str(probe_script),
         ]
     else:
@@ -221,6 +221,9 @@ def main() -> int:
                 print(f"[{cid}] ADMIT_BUSY (not recorded as incompatible): {proc.stderr.strip()}", file=sys.stderr)
                 return 3
             summary_path = odir / "summary.json"
+            if proc.returncode == 2 and not summary_path.exists():
+                print(f"[{cid}] PROBE_PREFLIGHT_ERROR (not recorded as incompatible): {proc.stderr.strip()}", file=sys.stderr)
+                return 4
             events_path = odir / "events.jsonl"
             metrics = pe.parse_probe_artifacts(events_path=events_path, summary_path=summary_path)
             ver = tr.verify_probe(cid, wdir, summary_path=summary_path)
@@ -276,6 +279,9 @@ def main() -> int:
                     print(f"[{run_id}] ADMIT_BUSY (stopping batch cleanly): {proc.stderr.strip()}", file=sys.stderr)
                     return 3
                 summary_path = odir / "summary.json"
+                if proc.returncode == 2 and not summary_path.exists():
+                    print(f"[{run_id}] PROBE_PREFLIGHT_ERROR (stopping batch cleanly): {proc.stderr.strip()}", file=sys.stderr)
+                    return 4
                 events_path = odir / "events.jsonl"
                 metrics = pe.parse_probe_artifacts(events_path=events_path, summary_path=summary_path)
                 ver = tr.verify_task(tid, wdir)
