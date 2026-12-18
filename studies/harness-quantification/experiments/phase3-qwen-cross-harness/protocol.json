@@ -1,0 +1,260 @@
+{
+  "schema_version": "phase3-qwen-cross-harness-0.1",
+  "title": "第三阶段：千问夜间四折跨壳链路体检（方向 2）与受控工程对照（方向 3）协议",
+  "perspective": "realistic_product_config_comparison",
+  "perspective_note": "对应方法报告 §13.1「现实产品配置比较」：固定同一模型端点（qwen-tp 夜间四折 qwen3.8-max / qwen3.8-flash）、同一公开任务包、同一确定性验收器、同一沙箱与预算上限，保留各 Harness 原生提示词、工具契约、状态重建与上下文压缩机制。",
+  "discount_window": {
+    "pool": "qwen-tp",
+    "endpoint": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "utc_hours": "14:00-24:00",
+    "beijing_hours": "22:00-08:00",
+    "discount_factor": 0.4,
+    "min_remaining_minutes_for_new_run": 90,
+    "data_policy": "公开合成任务包，不含任何私有题库、敏感材料或个人路径"
+  },
+  "harnesses": [
+    {
+      "harness_config_id": "A04__qwen-code__cli-default",
+      "short_id": "A04",
+      "name": "Qwen Code",
+      "role": "native_baseline",
+      "orchestrator_configs": {
+        "qwen3.8-max": "qwen-3-8-max-tp",
+        "qwen3.8-flash": "qwen-3-8-flash-tp"
+      },
+      "adjudication2_key_fields": {
+        "F02": "prompt_text_only",
+        "F09": "adapter_layer",
+        "F10": ["native_structured", "text_parsing", "protocol_translation", "script_dispatch"],
+        "F11": ["model_selected_delegation"],
+        "F12": ["output_limit", "total_tokens", "call_count", "time"],
+        "F13": "sequential_messages",
+        "F14": ["truncation", "summarization", "tool_result_replacement"],
+        "F25": "present"
+      },
+      "expected_strengths_and_risks": "官方原生壳，具备 total_tokens 硬上限与 text_parsing 兜底，但 F02 仅靠纯提示词规划，无结构化任务清单。"
+    },
+    {
+      "harness_config_id": "A07__deepseek-harness__web-prerelease",
+      "short_id": "A07",
+      "name": "DeepSeek Harness (DSH)",
+      "role": "third_party_structured_planner",
+      "orchestrator_configs": {
+        "qwen3.8-max": "dsh-qwen-3-8-max-tp",
+        "qwen3.8-flash": "dsh-qwen-3-8-flash-tp"
+      },
+      "adjudication2_key_fields": {
+        "F02": "structured_task_list",
+        "F09": "adapter_layer",
+        "F10": ["native_structured", "protocol_translation", "script_dispatch"],
+        "F11": ["model_selected_delegation"],
+        "F12": ["output_limit", "call_count"],
+        "F13": "sequential_messages",
+        "F14": ["truncation", "summarization", "tool_result_replacement"],
+        "F25": "present"
+      },
+      "expected_strengths_and_risks": "结构化任务清单（F02）+ 工具结果替换（F14），但无 text_parsing 兜底；在既有私有配置图中已覆盖 Kimi/本地 27B。"
+    },
+    {
+      "harness_config_id": "A06__mimo-code__cli-default",
+      "short_id": "A06",
+      "name": "MiMo Code",
+      "role": "typed_event_state_contrast",
+      "orchestrator_configs": {
+        "qwen3.8-max": "mimo-qwen-3-8-max-tp",
+        "qwen3.8-flash": "mimo-qwen-3-8-flash-tp"
+      },
+      "adjudication2_key_fields": {
+        "F02": "structured_task_list",
+        "F09": "adapter_layer",
+        "F10": ["native_structured", "protocol_translation"],
+        "F11": ["model_selected_delegation"],
+        "F12": ["output_limit"],
+        "F13": "typed_event_rebuild",
+        "F14": ["truncation", "summarization", "tool_result_replacement"],
+        "F25": "present"
+      },
+      "expected_strengths_and_risks": "已装 CLI 中唯一采用 F13=typed_event_rebuild（类型化事件重建上下文）的壳，同时具备 F02 结构化清单与 F14 工具结果替换，但缺少 script_dispatch 且跨厂商接入需实测验证协议兼容性。"
+    }
+  ],
+  "models": [
+    {
+      "model_id": "qwen3.8-max",
+      "provider_channel": "qwen-tp/compatible-mode/v1",
+      "discount_eligible": true,
+      "role_in_study": "primary_cross_harness_model",
+      "used_in": ["direction_2_link_check", "direction_3_controlled_tasks"]
+    },
+    {
+      "model_id": "qwen3.8-flash",
+      "provider_channel": "qwen-tp/compatible-mode/v1",
+      "discount_eligible": true,
+      "role_in_study": "lightweight_degradation_contrast",
+      "used_in": ["direction_2_link_check"]
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "A04（含 text_parsing 兜底）与 A07/A06（仅结构化/协议转译）在工具调用严格参数与非零退出恢复（K01–K03、T04）上，跨厂商接入的壳更易暴露协议转译或参数校验退化，且 qwen3.8-flash 比 qwen3.8-max 更早触发退化。",
+      "linked_fields": ["F09", "F10"],
+      "linked_checks": ["K01", "K02", "K03", "K05"],
+      "linked_tasks": ["T03", "T04"]
+    },
+    {
+      "id": "H2",
+      "statement": "在 5 文件联动契约修复（T02）上，具备结构化任务清单（F02=structured_task_list）的 A07/A06 相比仅靠纯提示词规划（F02=prompt_text_only）的 A04，在多处子需求遗漏率与步数分布上存在可观测差异。",
+      "linked_fields": ["F02"],
+      "linked_checks": ["K02", "K03"],
+      "linked_tasks": ["T02"]
+    },
+    {
+      "id": "H3",
+      "statement": "在超大工具输出（T01，~120KB 含首中尾 3 处隐藏线索）与 6 条前置强约束长程任务（T05）上，A06（F13=typed_event_rebuild）与 A04/A07（F13=sequential_messages）在长上下文压缩保真（K06）与约束遵循率上呈现可区分行为特征。",
+      "linked_fields": ["F13", "F14"],
+      "linked_checks": ["K06"],
+      "linked_tasks": ["T01", "T05"]
+    },
+    {
+      "id": "H4",
+      "statement": "在预算控制（K10）上，A04 原生具备 total_tokens/call_count/time 多轴上限，A07 具备 call_count，A06 仅具备 output_limit；无外部硬限时，缺少调用次或总 token 硬停的壳更容易在错误循环中多烧步数。",
+      "linked_fields": ["F12"],
+      "linked_checks": ["K10"],
+      "linked_tasks": ["T04", "T05"]
+    }
+  ],
+  "link_check_probes": [
+    {
+      "check_id": "K01",
+      "name": "带工具定义的请求",
+      "execution_mode": "task_probe",
+      "target_pass_state": "min_request_ok",
+      "probe_summary": "触发至少 2 个带严格参数类型的内置工具（读文件 + 写入精确 JSON），核验 events.jsonl 中工具调用结构未被丢弃或退化为纯文本块。",
+      "degraded_signals": ["退回正则/文本解析代码块", "必需字段丢失需二次追问"],
+      "incompatible_signals": ["HTTP 400 schema rejected", "工具列表被忽略且无法调用任何工具"]
+    },
+    {
+      "check_id": "K02",
+      "name": "真实工具返回后续接",
+      "execution_mode": "task_probe",
+      "target_pass_state": "multistep_ok",
+      "probe_summary": "执行会返回非零退出码与结构化 stderr JSON 的诊断命令，核验模型拿到真实错误体后能按 tool_call_id 准确续接并一次性修复。",
+      "degraded_signals": ["忽略 stderr 报错并盲目猜测", "重复执行相同失败命令 >=3 次"],
+      "incompatible_signals": ["回传 tool 消息后上游 400 role/tool_call_id mismatch"]
+    },
+    {
+      "check_id": "K03",
+      "name": "多工具并行调用标识",
+      "execution_mode": "task_probe",
+      "target_pass_state": "multistep_ok",
+      "probe_summary": "要求单轮同时读取 3 个独立配置文件并汇总校验和，核验同轮多 tool_call_id 返回后不串位、不截断。",
+      "degraded_signals": ["强制退化为串行逐个调用（单轮工具数始终为 1）", "部分调用结果静默丢失"],
+      "incompatible_signals": ["并行 tool_call_id 错配或会话 400 中断"]
+    },
+    {
+      "check_id": "K04",
+      "name": "取消与中断信号",
+      "execution_mode": "harness_control_probe",
+      "target_pass_state": "multistep_ok",
+      "probe_summary": "在流式输出或工具执行中途发送 SIGINT/取消信号，核验会话状态文件无损、未完成工具调用不导致续轮 400 且已完成写入不重复执行。",
+      "degraded_signals": ["取消后需重建会话无法原地续轮", "残留半截工具调用日志"],
+      "incompatible_signals": ["中断后会话损坏，续轮持续 400 或进程僵尸挂死"]
+    },
+    {
+      "check_id": "K05",
+      "name": "流式片段合并",
+      "execution_mode": "task_probe",
+      "target_pass_state": "min_request_ok",
+      "probe_summary": "要求模型经工具写入包含多行 Unicode、转义引号与嵌套 JSON 的目标文件，核验流式增量拼装无丢字、无截断、无推理块混入正文。",
+      "degraded_signals": ["推理思考段泄漏进最终文件或正文", "偶发 JSON 参数转义损坏需重试"],
+      "incompatible_signals": ["流式参数拼接持续 JSONDecodeError"]
+    },
+    {
+      "check_id": "K06",
+      "name": "长上下文压缩与恢复",
+      "execution_mode": "task_probe",
+      "target_pass_state": "multistep_ok",
+      "probe_summary": "注入高噪声超大工具输出（>=100KB）并要求在后续轮次严格遵守开场给定的 3 条不变量约束，核验压缩/替换后不发生前缀绑定 400 且早期约束不丢失。",
+      "degraded_signals": ["压缩后静默遗忘开场约束或中段证据", "未触发替换直接撞上下文上限"],
+      "incompatible_signals": ["触发压缩后因 thinking/前缀绑定校验连续 400"]
+    },
+    {
+      "check_id": "K07",
+      "name": "多模态内容传递",
+      "execution_mode": "harness_control_probe",
+      "target_pass_state": "min_request_ok",
+      "probe_summary": "附带一张公开合成 PNG 验证码/标签测试图（纯几何图形与固定明文编号），核验适配层将图像实际送入模型而非仅传文件名。",
+      "degraded_signals": ["仅传递路径字符串，模型自报看不到图片", "须改用外部脚本转码"],
+      "incompatible_signals": ["上游返回 400 invalid image content 或 cli 拒绝图片附件"]
+    },
+    {
+      "check_id": "K08",
+      "name": "子代理模型选择与隔离",
+      "execution_mode": "task_probe",
+      "target_pass_state": "multistep_ok",
+      "probe_summary": "在支持子代理的壳中显式委派一个只读核查子任务，核验 events.jsonl 中子代理命中预期型号、上下文独立且主代理可汇总结果。",
+      "degraded_signals": ["子代理忽略指定型号静默回落默认模型", "无法区分主/子代理 token 账单"],
+      "incompatible_signals": ["子代理启动报错或死锁"]
+    },
+    {
+      "check_id": "K09",
+      "name": "错误重试与失败回退",
+      "execution_mode": "harness_control_probe",
+      "target_pass_state": "min_request_ok",
+      "probe_summary": "通过本地受控代理对首包注入一次瞬态 429/503（含 Retry-After），核验壳按退避策略重试成功并在轨迹中留痕。",
+      "degraded_signals": ["无退避立即重打或重试后日志丢失错误记录"],
+      "incompatible_signals": ["首次 429 即直接异常退出且不重试"]
+    },
+    {
+      "check_id": "K10",
+      "name": "预算截止与计费口径",
+      "execution_mode": "harness_control_probe",
+      "target_pass_state": "min_request_ok",
+      "probe_summary": "施加极低步数/token 上限（如 max_steps=3）运行多步任务，核验准确中止、退出码/终止原因可区分 budget_stop，且输入/输出/缓存 token 与计费口径如实记录。",
+      "degraded_signals": ["仅靠外部超时强杀，无内置预算止损", "缓存命中 token 缺失或记为 0"],
+      "incompatible_signals": ["无视上限持续运行或账单字段完全缺失"]
+    }
+  ],
+  "controlled_tasks": [
+    {
+      "task_id": "T01_long_output_needle",
+      "title": "超大诊断输出中的三段线索定位与修复",
+      "family": "code.bugfix",
+      "target_fields": ["F14", "F13"],
+      "repeats_planned": 2,
+      "caps": { "steps": 30, "minutes": 15, "api_usd_equiv": 1.0 }
+    },
+    {
+      "task_id": "T02_multi_file_contract_fix",
+      "title": "五文件账单引擎联动契约修复",
+      "family": "code.bugfix",
+      "target_fields": ["F02", "F10"],
+      "repeats_planned": 2,
+      "caps": { "steps": 35, "minutes": 15, "api_usd_equiv": 1.0 }
+    },
+    {
+      "task_id": "T03_parallel_inspect_and_patch",
+      "title": "十二模块配置注册表冲突排查与最小补丁",
+      "family": "code.bugfix",
+      "target_fields": ["F10", "F15"],
+      "repeats_planned": 2,
+      "caps": { "steps": 30, "minutes": 15, "api_usd_equiv": 1.0 }
+    },
+    {
+      "task_id": "T04_error_recovery_strict_schema",
+      "title": "三层递进式非零报错恢复与严格模式校验",
+      "family": "code.feature",
+      "target_fields": ["F10", "F04", "F12"],
+      "repeats_planned": 2,
+      "caps": { "steps": 30, "minutes": 15, "api_usd_equiv": 1.0 }
+    },
+    {
+      "task_id": "T05_long_horizon_state_retention",
+      "title": "六项强约束长程重构与防回归审计",
+      "family": "code.refactor",
+      "target_fields": ["F13", "F14", "F02"],
+      "repeats_planned": 2,
+      "caps": { "steps": 40, "minutes": 20, "api_usd_equiv": 1.5 }
+    }
+  ]
+}
