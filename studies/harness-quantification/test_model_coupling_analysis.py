@@ -44,12 +44,17 @@ class ModelCouplingTests(unittest.TestCase):
         self.assertEqual(res["meta"]["config_count"], 52)
         self.assertEqual(len(res["marginals"]), 5)
         bp = res["private_bench_bipartite"]
-        self.assertEqual(bp["total_configs"], 15)
-        self.assertEqual(bp["unique_harnesses"], 5)
-        self.assertEqual(bp["connected_components"], 5)
+        self.assertEqual(bp["total_configs"], 25)
+        self.assertEqual(bp["unique_harnesses"], 8)
+        self.assertEqual(bp["connected_components"], 6)
         self.assertFalse(bp["is_graph_connected"])
-        self.assertEqual(bp["min_bridges_to_connect"], 4)
-        self.assertEqual(bp["published_real_aggregates"], [])
+        self.assertEqual(bp["min_bridges_to_connect"], 5)
+        self.assertEqual(bp["shared_models_across_harnesses"], {
+            "Kimi K3（256K）": ["A05", "A07"],
+            "Kimi For Coding": ["A05", "A07"],
+            "Qwen3.8-27B（本机）": ["A04", "A07"],
+        })
+        self.assertEqual(bp["published_real_aggregates"], ["pilot-2.json"])
         self.assertLess(res["subspace_decoupling"]["spearman_structure_vs_model_chain"], 0.6)
 
     def test_model_link_check_schema_well_formed(self):

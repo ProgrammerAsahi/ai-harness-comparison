@@ -299,8 +299,18 @@ def render(campaign, table, data=None, allow_synthetic=False):
     if data['synthetic'] and not allow_synthetic:
         raise SystemExit(f'{campaign}: synthetic data cannot be rendered into the report')
     pub = [c for c in data['configs'] if c['status'] == 'published']
+    by_model = collections.defaultdict(set)
+    for c in pub:
+        by_model[c['model']].add(c['tool'])
+    shared = sorted(m for m, tools in by_model.items() if len(tools) > 1)
+    scope_clause = (
+        f"除少数跨外壳对照型号（{'、'.join(shared)}）外，多数模型仅在单个外壳里测过，且各组合步数／时长上限不同；"
+        "数字描述的是“外壳＋模型＋配额上限”组合表现，不构成跨产品排名。"
+        if shared else
+        "每个模型只在一个外壳里测过，数字描述的是组合，不代表外壳或模型各自的高下，也不构成排名。"
+    )
     note = (f"*作者私有题库运行记录（{data['campaign']}，导出于 {data['exported_at'][:10]}）。题目、日志与评分细则不公开，外部无法复核；"
-            f"每个模型只在一个外壳里测过，数字描述的是组合，不代表外壳或模型各自的高下，也不构成排名。*\n\n")
+            f"{scope_clause}*\n\n")
     if table == 'scope':
         s = data['scope']
         cats = '、'.join(f'{k} {v} 题' for k, v in s['tasks_by_category'].items())
@@ -326,20 +336,20 @@ def render(campaign, table, data=None, allow_synthetic=False):
         if not data['category_buckets']:
             return note + '本轮数据按任务类型拆分后格子过小，只公布各组合的总数。'
         labels = ['＋'.join(b) for b in data['category_buckets']]
-        head = '| 组合 | ' + ' | '.join(labels) + ' |\n|---|' + '---:|' * len(labels) + '\n'
+        head = '| 组合 | 思考强度 | ' + ' | '.join(labels) + ' |\n|---|---|' + '---:|' * len(labels) + '\n'
         row = lambda c: ' | '.join(_rate(x) if x['judged'] else '未测' for x in c['by_category']) if c['by_category'] else ' | '.join(['不拆分'] * len(labels))
-        body = ''.join(f"| {_combo(c)} | {row(c)} |\n" for c in pub)
+        body = ''.join(f"| {_combo(c)} | {c['effort']} | {row(c)} |\n" for c in pub)
         withheld = '\n\n“不拆分”表示该组合有类别格子过小（多因部分题目未测），只看上表的总数。' if any(not c['by_category'] for c in pub) else ''
         return note + head + body.rstrip('\n') + withheld
     if table == 'resources':
-        head = '| 组合 | 上限（步／分钟／API 等价） | 每次平均 API 等价 | 用时中位数 | 外壳版本 |\n|---|---|---:|---:|---|\n'
+        head = '| 组合 | 思考强度 | 上限（步／分钟／API 等价） | 每次平均 API 等价 | 用时中位数 | 外壳版本 |\n|---|---|---|---:|---:|---|\n'
         def cap(c):
             k = c['caps']
             return f"{k['steps']}／{k['minutes']}／{'无' if k['api_usd'] is None else 'US$' + format(k['api_usd'], 'g')}"
         def usd(c):
             n, total = c['api_usd_coverage']
             return '—' if c['api_usd_mean'] is None else f"US${c['api_usd_mean']:.2f}（{n}/{total} 次有完整用量）"
-        body = ''.join(f"| {_combo(c)} | {cap(c)} | {usd(c)} | {'—' if c['minutes_median'] is None else str(c['minutes_median']) + ' 分钟'} | {'、'.join(c['harness_versions']) or '—'} |\n" for c in pub)
+        body = ''.join(f"| {_combo(c)} | {c['effort']} | {cap(c)} | {usd(c)} | {'—' if c['minutes_median'] is None else str(c['minutes_median']) + ' 分钟'} | {'、'.join(c['harness_versions']) or '—'} |\n" for c in pub)
         return note + head + body.rstrip('\n') + '\n\nAPI 等价按牌价折算，不是现金支出；订阅额度扣减另计。用量没有记全的运行不计入平均值。'
     raise SystemExit(f'Unknown private-bench table {table}')
 

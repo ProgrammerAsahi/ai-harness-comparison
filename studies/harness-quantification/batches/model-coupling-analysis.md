@@ -10,7 +10,7 @@
   python3 studies/harness-quantification/model_coupling_analysis.py --json
   ```
 - **配套链路预检协议**：`../data/schema/model-link-check-0.1.json`（对应方法报告 §12.2 K 表与 §12.4 十项链路状态机）。
-- **证据边界**：本分析基于静态架构实证与公开配置清单，**未运行任何被研究 Harness，未执行付费模型测试，不发布跨产品胜负榜**。截至目前 `research/private-bench/` 尚未入库任何真实私有题库汇总文件（`synthetic-example.json` 仅供脚本测试，严格排除在研究结论之外）。
+- **证据边界**：本分析基于静态架构实证与公开配置清单，**本脚本本身不访问私有账本，也不引用合成测试数据**（`synthetic-example.json` 仅供脚本测试，严格排除在研究结论之外）。随着作者私有题库 `pilot-2` 脱敏汇总（`research/private-bench/pilot-2.json`）入库，本文件已同步更新公共配置清单扩展至 25 组后的二部图连通性结果。
 
 ---
 
@@ -22,10 +22,10 @@
    - 仅 **`6/52`（11.5%）** 具备模型 `failover`（`A01`、`A03`、`B04`、`B06`、`B11`、`D05`），而 `23/52` 为单一固定模型无回退；
    - 仅 **`2/52`** 具备显式金额硬上限（`D03`、`D04`）、**`2/52`** 具备总 Token 硬上限（`A04`、`C01`），其余产品主要依赖单次输出上限（29）或调用次数（21），`16/52` 为明确无预算硬停（4）或未知（12）；
    - **`22/52`（42.3%）** 同时具备多代理（`F25=present`）与按角色／模型自选委派（`F11`），意味着超四成工具在实测阶段已必须按方法报告 §12.8 记为**角色图**，而不能压成单一 `(H, M)` 二元组。
-3. **现行私有题库公共配置清单（15 组）在数学上不可分离 Harness 与模型主效应（§12.7 实证）**：
-   - `research/private-bench/configs.json` 所列的 15 个配置横跨 5 个 Harness（`A01`/`A02`/`A07`/`A08`/`B12`）和 14 个模型，但 **跨 Harness 共享模型数为 `0`**，二部图裂成 **5 个完全不连通的分量**。
-   - 按 §12.7 层级模型 $\operatorname{logit}(p_{hmtr}) = \mu + \alpha_h + \beta_m + \gamma_{hm} + \dots$，在这张不连通图上，$\alpha_h$（外壳效应）与 $\beta_m$（模型效应）完全混杂，**只能按组合本身汇报表现**（与 `AGENTS.md` 现行披露纪律一致）。
-   - 若未来希望分离外壳与模型主效应，最少需要补 **`4` 组跨壳桥接配置**（利用开放多 Provider 壳 `A07 DeepSeek Harness` 或 `A08 OpenCode` 分别搭入 Claude 5.5、GPT-6 Sol、Gemini 3.x 与 Kimi K3，无需强改单厂商闭源壳）。
+3. **私有题库公共配置清单（25 组，覆盖 `pilot-2`）出现局部连通分量，但整体仍不可全图分离主效应（§12.7 实证）**：
+   - `research/private-bench/configs.json` 扩展至 25 个配置，横跨 8 个 Harness（`A01`/`A02`/`A04`/`A05`/`A06`/`A07`/`A08`/`B12`）和 19 个模型。其中 `Qwen3.8-27B（本机）` 桥接了 `A04`↔`A07`，`Kimi K3（256K）` 与 `Kimi For Coding` 桥接了 `A05`↔`A07`，使 `{A04, A05, A07}` 合并为 **1 个三壳连通分量**（但需注意 `pilot-2` 中 `A05` 的这两组因作废运行较多仅覆盖 10–11 题，真正完整同题同限额的跨壳对照为 `A04` vs `A07` 的 `Qwen3.8-27B（本机）` xhigh）。
+   - 其余 5 个 Harness（`A01`、`A02`、`A06`、`A08`、`B12`）仍是彼此隔离的单壳分量，全图共 **6 个连通分量**，按 §12.7 层级模型 $\operatorname{logit}(p_{hmtr}) = \mu + \alpha_h + \beta_m + \gamma_{hm} + \dots$ 仍无法做全图外壳／模型主效应分离，**仍须按组合本身汇报，不排跨产品胜负榜**。
+   - 若未来希望打通全部 6 个分量，最少仍需补 **`5` 组跨壳桥接配置**（利用开放多 Provider 壳 `A07 DeepSeek Harness` 或 `A08 OpenCode` 分别接通 `A01`、`A02`、`A06`、`A08`、`B12` 对应模型）。
 
 ---
 
@@ -76,31 +76,33 @@
 
 ## 三、私有题库公共配置清单（`configs.json`）的 §12.7 可识别性诊断
 
-### 1. 五个受测 Harness 的静态模型耦合特征与当前二部图连通性
+### 1. 八个受测 Harness 的静态模型耦合特征与当前二部图连通性
 
-检查 `research/private-bench/configs.json` 中的 15 项公开配置定义：
+检查 `research/private-bench/configs.json` 中的 25 项公开配置定义（涵盖 `pilot-2.json` 已入库真实汇总）：
 
 | 连通分量 | Harness（`adjudication-2` 模型链路画像） | 配置数 | 清单内对应模型 |
 |---:|---|---:|---|
 | 1 | `A01 Claude Code`（`vendor_sdk`、`per_role+failover+delegation`、有硬预算、`trunc+sum+replace`） | 2 | `Claude Opus 5.5`、`Claude Sonnet 5.5` |
 | 2 | `A02 Codex`（`vendor_sdk`、`delegation`、**CLI 无内置预算硬停**靠编排器限额兜底、`trunc+sum+replace`） | 4 | `GPT-6 Astra`、`GPT-6.1 Sol`、`GPT-6 Sol`、`GPT-6 Luna` |
-| 3 | `A07 DeepSeek Harness`（`adapter_layer`、`delegation`、有硬预算、`trunc+sum+replace`） | 4 | `Kimi K3（256K）`、`Kimi For Coding`、`Kimi K3`、`Qwen3.8-27B（本机）` |
-| 4 | `A08 OpenCode`（`adapter_layer`、`delegation`、有硬预算、`trunc+sum` 无工具结果替换） | 2 | `Step 5 Preview（免费通道）`、`MiMo V2.6 Flash（免费通道）` |
-| 5 | `B12 Google Antigravity`（`protocol_gateway`、`per_role`、预算未知、`trunc+sum+replace`） | 3 | `Gemini 3.8 Flash`（high/medium）、`Gemini 3.1 Pro` |
+| 3 | **`A04 Qwen Code` ＋ `A05 Kimi Code` ＋ `A07 DeepSeek Harness`**（三壳经 3 个共享模型连通：`A04` 含 `total_tokens` 硬停、`A05` 为 `single_fixed`、`A07` 为 `adapter_layer+delegation`） | 11 | 共享桥接：`Qwen3.8-27B（本机）`（`A04`↔`A07`）、`Kimi K3（256K）` 与 `Kimi For Coding`（`A05`↔`A07`）；其余：`Qwen3.8-Max/Flash（Token Plan）`、`Kimi K3.1 Pro`、`Kimi K3` |
+| 4 | `A06 MiMo Code`（`adapter_layer`、`delegation`、有硬预算、`trunc+sum+replace`） | 3 | `MiMo V2.6 Pro`（default/low）、`MiMo V2.6 Flash` |
+| 5 | `A08 OpenCode`（`adapter_layer`、`delegation`、有硬预算、`trunc+sum` 无工具结果替换） | 2 | `Step 5 Preview（免费通道）`、`MiMo V2.6 Flash（免费通道）` |
+| 6 | `B12 Google Antigravity`（`protocol_gateway`、`per_role`、预算未知、`trunc+sum+replace`） | 3 | `Gemini 3.8 Flash`（high/medium）、`Gemini 3.1 Pro` |
 
 **诊断结论**：
-- 5 个 Harness × 14 个模型构成 **5 个彼此完全隔离的连通分量**（`shared_models_across_harnesses = {}`）。
-- 值得注意的是，编排器在 `configs.json` 中为 `A02 Codex` 统一施加的外部限额（`steps: 60, minutes: 30, api_usd: 2–5`）恰好补齐了 `A02` 自身 `F12=known_absent` 的缺口；而在 `A08 OpenCode` 与 `A07 DSH` 之间，前者缺少 `F14=tool_result_replacement`、后者具备，这是后续对照长工具输出任务时最值得检验的结构变量之一。
+- 8 个 Harness × 19 个模型构成 **6 个连通分量**，其中 `{A04, A05, A07}` 已通过 3 个共享模型局部连通（与本仓库独立进行的第三阶段公开受控实验 `A04/A07/A06 × Qwen3.8-Max/Flash` 互为印证），而 `A01`/`A02`/`A06`/`A08`/`B12` 之间依然隔离。
+- 值得注意的是，编排器在 `configs.json` 中为 `A02 Codex` 统一施加的外部限额（`steps: 60, minutes: 30, api_usd: 2–5`）恰好补齐了 `A02` 自身 `F12=known_absent` 的缺口；在 `pilot-2` 唯一完整同题同限额的跨壳对照（`Qwen3.8-27B（本机）` xhigh，72 步 / 50 分钟）上，`A04 Qwen Code`（48/61，79%，超时 6 次）显著高于 `A07 DeepSeek Harness`（39/63，62%，超时 13 次），直观验证了同一模型权重在不同外壳下仍会出现两位数百分点差异。
 
-### 2. 打通组合图的最小桥接设计（供未来授权实验参考，本次未执行）
+### 2. 打通全图的最小桥接设计（供未来授权实验参考）
 
-在不强迫 `A01`、`A02`、`B12` 脱离各自原生厂商通道的前提下，只需利用开放多 Provider 壳 **`A08 OpenCode`**（或 `A07 DeepSeek Harness`）增加 **4 组最小桥接配置**，即可把全部 5 个分量连成 1 张连通图：
+在不强迫 `A01`、`A02`、`B12` 脱离各自原生厂商通道的前提下，利用开放多 Provider 壳 **`A07 DeepSeek Harness`**（或 `A08 OpenCode`）补齐其余 **5 组最小桥接配置**，即可把全部 6 个分量连成 1 张全连通图：
 
 | 桥接编号 | 建议桥接组合（壳 × 模型） | 连接的两个分量 | 优先通过的链路预检项（`model-link-check-0.1.json`） |
 |---:|---|---|---|
-| B-1 | `A08 OpenCode` × `Claude Sonnet 5.5` | 分量 4 ↔ 分量 1（`A01`） | `K01`、`K02`、`K05`、`K06`（对比 `A01` 的 `tool_result_replacement`） |
-| B-2 | `A08 OpenCode` × `GPT-6.1 Sol`（或现行 `GPT-6.2 Sol`） | 分量 4 ↔ 分量 2（`A02`） | `K01`、`K03`、`K06`、`K10` |
-| B-3 | `A08 OpenCode` × `Kimi K3`（或 `Kimi For Coding`） | 分量 4 ↔ 分量 3（`A07`） | `K01`、`K02`、`K06`（同为开放壳，直接检验 `A07` vs `A08` 架构差异） |
-| B-4 | `A08 OpenCode` × `Gemini 3.8 Flash`（或现行 `Gemini 4`） | 分量 4 ↔ 分量 5（`B12`） | `K01`、`K02`、`K07`、`K08` |
+| B-1 | `A07 DeepSeek Harness` × `Claude Sonnet 5.5` | 分量 3 ↔ 分量 1（`A01`） | `K01`、`K02`、`K05`、`K06`（对比 `A01` 与 `A07` 的上下文压缩路径） |
+| B-2 | `A07 DeepSeek Harness` × `GPT-6.1 Sol`（或现行 `GPT-6.2 Sol`） | 分量 3 ↔ 分量 2（`A02`） | `K01`、`K03`、`K06`、`K10` |
+| B-3 | `A07 DeepSeek Harness` × `MiMo V2.6 Pro`（或 `A06` × `Qwen3.8-Max`） | 分量 3 ↔ 分量 4（`A06`） | 已在第三阶段公开受控实验（`A04/A07/A06 × Qwen3.8-Max/Flash`）中实测贯通 |
+| B-4 | `A08 OpenCode` × `Kimi K3`（或 `Kimi For Coding`） | 分量 5 ↔ 分量 3（`A07`） | `K01`、`K02`、`K06`（直接检验 `A07` 与 `A08` 工具结果替换差异） |
+| B-5 | `A07 DeepSeek Harness` × `Gemini 3.8 Flash`（或现行 `Gemini 4`） | 分量 3 ↔ 分量 6（`B12`） | `K01`、`K02`、`K07`、`K08` |
 
 > **方法论提醒（§12.7）**：上述 4 组桥接是让线性主效应（$\alpha_h$ 与 $\beta_m$）具备**最低图连通条件**的必要前提，但仅靠单点桥接仍不足以估计任意交互项 $\gamma_{hm}$；若要检验特定壳与模型的交叉交互效应（如某模型是否对 `tool_result_replacement` 或 `script_dispatch` 更敏感），应在通过 `K01–K10` 链路预检后，对目标 2×2 组合在同一批受控任务上做重复运行。
