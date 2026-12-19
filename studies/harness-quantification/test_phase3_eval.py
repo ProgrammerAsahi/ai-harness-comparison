@@ -69,9 +69,10 @@ class Phase3EvalTest(unittest.TestCase):
             pe.load_json(pe.CONTROLLED_RUNS_PATH),
             pe.load_json(pe.PROTOCOL_PATH),
         )
-        self.assertEqual(summary["real_run_count"], 45)
+        self.assertEqual(summary["real_run_count"], 81)
         self.assertEqual(sum(k["executed_checks"] for k in summary["k_table_summary"]), 45)
         self.assertGreaterEqual(len(summary["paired_comparisons"]), 6)
+        self.assertTrue(all(p["shared_tasks"] == 8 for p in summary["paired_comparisons"]))
         self.assertIn("behavioral_diffs", summary["paired_comparisons"][0])
 
     def test_synthetic_entries_rejected_by_validator(self):
