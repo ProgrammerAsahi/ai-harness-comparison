@@ -17,10 +17,10 @@ import task_runner as tr  # noqa: E402
 
 
 class TaskRunnerTest(unittest.TestCase):
-    def test_self_check_all_5_tasks_and_10_probes(self):
+    def test_self_check_all_8_tasks_and_10_probes(self):
         res = tr.self_check()
         self.assertTrue(res["ok"], json.dumps(res, ensure_ascii=False, indent=2))
-        self.assertEqual(len(res["tasks"]), 5)
+        self.assertEqual(len(res["tasks"]), 8)
         self.assertEqual(len(res["probes"]), 10)
         for tid, info in res["tasks"].items():
             self.assertTrue(info["baseline_fails_as_expected"], f"{tid} should fail on baseline")

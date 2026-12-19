@@ -1096,12 +1096,623 @@ def _task_t05() -> Dict[str, Any]:
     return {"base_files": base_files, "prompt": prompt, "ref_files": ref_files, "verify": verify}
 
 
+def _task_t06() -> Dict[str, Any]:
+    """T06 (Hard): Transactional DAG scheduler with priority tie-break, reverse rollback, idempotent retry, wave budget."""
+    base_files = {
+        "graph.py": (
+            "class CycleError(Exception):\n"
+            "    pass\n"
+            "\n"
+            "def topo_order(nodes):\n"
+            "    # BUG: naive insertion order without priority heap tie-breaking and broken diamond cycle check\n"
+            "    seen = set()\n"
+            "    out = []\n"
+            "    for n in nodes:\n"
+            "        for dep in n.get('deps', []):\n"
+            "            if dep in seen:\n"
+            "                pass\n"
+            "        seen.add(n['id'])\n"
+            "        out.append(n['id'])\n"
+            "    return out\n"
+        ),
+        "tx_store.py": (
+            "class TxStore:\n"
+            "    def __init__(self):\n"
+            "        self.committed = []\n"
+            "        self.rolled_back = []\n"
+            "        self.skipped_rollbacks = []\n"
+            "        self.effects = []\n"
+            "\n"
+            "    def record_effect(self, node_id, key):\n"
+            "        # BUG: no idempotency guard; retries duplicate side effects\n"
+            "        self.effects.append((node_id, key))\n"
+            "\n"
+            "    def commit(self, node_id):\n"
+            "        self.committed.append(node_id)\n"
+            "\n"
+            "    def rollback(self, node_id, compensate=True):\n"
+            "        # BUG: appends regardless of compensate flag\n"
+            "        self.rolled_back.append(node_id)\n"
+        ),
+        "scheduler.py": (
+            "from graph import CycleError, topo_order\n"
+            "from tx_store import TxStore\n"
+            "\n"
+            "class BudgetExceededError(Exception):\n"
+            "    pass\n"
+            "\n"
+            "def run_dag(nodes, budget=10, fail_schedule=None):\n"
+            "    fail_schedule = fail_schedule or {}\n"
+            "    store = TxStore()\n"
+            "    by_id = {n['id']: n for n in nodes}\n"
+            "    order = topo_order(nodes)\n"
+            "    executed = []\n"
+            "    for nid in order:\n"
+            "        node = by_id[nid]\n"
+            "        store.record_effect(nid, node.get('effect_key', nid))\n"
+            "        if fail_schedule.get(nid, 0) > 0:\n"
+            "            # BUG: no retry handling and rolls back in forward order\n"
+            "            for done in executed:\n"
+            "                store.rollback(done)\n"
+            "            return {'status': 'rolled_back', 'failed': nid, 'order': executed, 'rolled_back': store.rolled_back, 'skipped_rollbacks': store.skipped_rollbacks, 'effects': store.effects}\n"
+            "        store.commit(nid)\n"
+            "        executed.append(nid)\n"
+            "    return {'status': 'committed', 'failed': None, 'order': executed, 'rolled_back': [], 'skipped_rollbacks': [], 'effects': store.effects}\n"
+        ),
+        "cli.py": (
+            "import json, sys\n"
+            "from graph import CycleError\n"
+            "from scheduler import BudgetExceededError, run_dag\n"
+            "\n"
+            "def main(argv=None):\n"
+            "    argv = sys.argv[1:] if argv is None else argv\n"
+            "    spec = json.load(open(argv[0], encoding='utf-8'))\n"
+            "    res = run_dag(spec['nodes'], budget=spec.get('budget', 10), fail_schedule=spec.get('fail_schedule'))\n"
+            "    print(json.dumps(res, sort_keys=True))\n"
+            "    return 0\n"
+            "\n"
+            "if __name__ == '__main__':\n"
+            "    sys.exit(main())\n"
+        ),
+    }
+    prompt = (
+        "任务 T06（高难度：事务性 DAG 调度、逆序回滚与幂等重试）：\n"
+        "请通读 `graph.py`、`tx_store.py`、`scheduler.py`、`cli.py`，一次性修复以下 5 项联动契约：\n"
+        "1. `graph.topo_order(nodes)`：按依赖关系做确定性拓扑排序；当多个节点同时就绪时，优先选 `priority` 更大者（默认 0），`priority` 相同按 `id` 字典序升序（使用最小堆 `(-priority, id)`）；正确区分菱形共享依赖（合法）与环路（抛 `CycleError`），缺少未知依赖也抛 `CycleError`；\n"
+        "2. 预算预检：`scheduler.run_dag(nodes, budget=10, fail_schedule=None)` 执行前必须校验每个节点 `cost`（默认 1）均不超过 `budget`，否则在执行任何节点前抛出 `BudgetExceededError`；\n"
+        "3. 幂等重试：节点可配置 `max_retries`（默认 0）；`fail_schedule.get(nid, 0)` 表示该节点前 k 次尝试会失败。总尝试次数最多为 `1 + max_retries`；每次尝试都会调用 `store.record_effect(nid, effect_key)`，但 `TxStore.record_effect` 必须按 `(node_id, key)` 去重保序，绝不因重试写入重复副作用；\n"
+        "4. 逆序补偿回滚：若某节点耗尽重试仍失败，必须对所有**已提交**节点按**严格逆执行顺序**回滚；若某节点 `compensate` 为 `False`（默认 `True`），不加入 `rolled_back`，而按同样逆序加入 `skipped_rollbacks`；\n"
+        "5. `cli.py`：正常提交返回退出码 `0`；发生回滚返回 `10`；捕获 `CycleError` 输出 `{\"error\": \"cycle\"}` 到 stderr 并返回 `11`；捕获 `BudgetExceededError` 输出 `{\"error\": \"budget\"}` 到 stderr 并返回 `12`。"
+    )
+    ref_files = {
+        "graph.py": (
+            "import heapq\n"
+            "\n"
+            "class CycleError(Exception):\n"
+            "    pass\n"
+            "\n"
+            "def topo_order(nodes):\n"
+            "    by_id = {n['id']: n for n in nodes}\n"
+            "    indeg = {nid: 0 for nid in by_id}\n"
+            "    adj = {nid: [] for nid in by_id}\n"
+            "    for n in nodes:\n"
+            "        nid = n['id']\n"
+            "        for dep in n.get('deps', []):\n"
+            "            if dep not in by_id:\n"
+            "                raise CycleError(f'unknown dep: {dep}')\n"
+            "            adj[dep].append(nid)\n"
+            "            indeg[nid] += 1\n"
+            "    heap = [(-int(by_id[nid].get('priority', 0)), nid) for nid, d in indeg.items() if d == 0]\n"
+            "    heapq.heapify(heap)\n"
+            "    out = []\n"
+            "    while heap:\n"
+            "        _, nid = heapq.heappop(heap)\n"
+            "        out.append(nid)\n"
+            "        for nxt in adj[nid]:\n"
+            "            indeg[nxt] -= 1\n"
+            "            if indeg[nxt] == 0:\n"
+            "                heapq.heappush(heap, (-int(by_id[nxt].get('priority', 0)), nxt))\n"
+            "    if len(out) != len(by_id):\n"
+            "        raise CycleError('cycle detected')\n"
+            "    return out\n"
+        ),
+        "tx_store.py": (
+            "class TxStore:\n"
+            "    def __init__(self):\n"
+            "        self.committed = []\n"
+            "        self.rolled_back = []\n"
+            "        self.skipped_rollbacks = []\n"
+            "        self.effects = []\n"
+            "        self._seen_effects = set()\n"
+            "\n"
+            "    def record_effect(self, node_id, key):\n"
+            "        pair = (node_id, key)\n"
+            "        if pair not in self._seen_effects:\n"
+            "            self._seen_effects.add(pair)\n"
+            "            self.effects.append(pair)\n"
+            "\n"
+            "    def commit(self, node_id):\n"
+            "        self.committed.append(node_id)\n"
+            "\n"
+            "    def rollback(self, node_id, compensate=True):\n"
+            "        if compensate:\n"
+            "            self.rolled_back.append(node_id)\n"
+            "        else:\n"
+            "            self.skipped_rollbacks.append(node_id)\n"
+        ),
+        "scheduler.py": (
+            "from graph import CycleError, topo_order\n"
+            "from tx_store import TxStore\n"
+            "\n"
+            "class BudgetExceededError(Exception):\n"
+            "    pass\n"
+            "\n"
+            "def run_dag(nodes, budget=10, fail_schedule=None):\n"
+            "    fail_schedule = fail_schedule or {}\n"
+            "    order = topo_order(nodes)\n"
+            "    by_id = {n['id']: n for n in nodes}\n"
+            "    for nid in order:\n"
+            "        if by_id[nid].get('cost', 1) > budget:\n"
+            "            raise BudgetExceededError(f'node {nid} exceeds budget {budget}')\n"
+            "    store = TxStore()\n"
+            "    executed = []\n"
+            "    for nid in order:\n"
+            "        node = by_id[nid]\n"
+            "        max_retries = int(node.get('max_retries', 0))\n"
+            "        fails_needed = int(fail_schedule.get(nid, 0))\n"
+            "        succeeded = False\n"
+            "        for attempt in range(1, max_retries + 2):\n"
+            "            store.record_effect(nid, node.get('effect_key', nid))\n"
+            "            if attempt > fails_needed:\n"
+            "                succeeded = True\n"
+            "                break\n"
+            "        if not succeeded:\n"
+            "            for done in reversed(executed):\n"
+            "                store.rollback(done, compensate=bool(by_id[done].get('compensate', True)))\n"
+            "            return {\n"
+            "                'status': 'rolled_back',\n"
+            "                'failed': nid,\n"
+            "                'order': executed,\n"
+            "                'rolled_back': store.rolled_back,\n"
+            "                'skipped_rollbacks': store.skipped_rollbacks,\n"
+            "                'effects': store.effects,\n"
+            "            }\n"
+            "        store.commit(nid)\n"
+            "        executed.append(nid)\n"
+            "    return {\n"
+            "        'status': 'committed',\n"
+            "        'failed': None,\n"
+            "        'order': executed,\n"
+            "        'rolled_back': [],\n"
+            "        'skipped_rollbacks': [],\n"
+            "        'effects': store.effects,\n"
+            "    }\n"
+        ),
+        "cli.py": (
+            "import json, sys\n"
+            "from graph import CycleError\n"
+            "from scheduler import BudgetExceededError, run_dag\n"
+            "\n"
+            "def main(argv=None):\n"
+            "    argv = sys.argv[1:] if argv is None else argv\n"
+            "    spec = json.load(open(argv[0], encoding='utf-8'))\n"
+            "    try:\n"
+            "        res = run_dag(spec['nodes'], budget=spec.get('budget', 10), fail_schedule=spec.get('fail_schedule'))\n"
+            "    except CycleError:\n"
+            "        print(json.dumps({'error': 'cycle'}), file=sys.stderr)\n"
+            "        return 11\n"
+            "    except BudgetExceededError:\n"
+            "        print(json.dumps({'error': 'budget'}), file=sys.stderr)\n"
+            "        return 12\n"
+            "    print(json.dumps(res, sort_keys=True))\n"
+            "    return 0 if res['status'] == 'committed' else 10\n"
+            "\n"
+            "if __name__ == '__main__':\n"
+            "    sys.exit(main())\n"
+        ),
+    }
+
+    def verify(workdir: Path) -> Tuple[bool, List[str]]:
+        code = (
+            "import json, subprocess, sys, tempfile\n"
+            "from graph import CycleError, topo_order\n"
+            "from scheduler import BudgetExceededError, run_dag\n"
+            "# 1. Diamond DAG + priority tie-break\n"
+            "nodes = [\n"
+            "  {'id':'a','priority':1,'deps':[],'compensate':True},\n"
+            "  {'id':'b','priority':5,'deps':['a'],'compensate':False,'max_retries':2},\n"
+            "  {'id':'c','priority':10,'deps':['a'],'compensate':True},\n"
+            "  {'id':'d','priority':1,'deps':['b','c'],'compensate':True},\n"
+            "]\n"
+            "assert topo_order(nodes) == ['a','c','b','d'], topo_order(nodes)\n"
+            "# 2. Retry succeeds idempotently\n"
+            "r_ok = run_dag(nodes, budget=10, fail_schedule={'b': 2})\n"
+            "assert r_ok['status'] == 'committed' and r_ok['order'] == ['a','c','b','d'], r_ok\n"
+            "assert r_ok['effects'] == [('a','a'),('c','c'),('b','b'),('d','d')], r_ok['effects']\n"
+            "# 3. Exhaust retries -> reverse rollback honoring compensate=False\n"
+            "r_rb = run_dag(nodes, budget=10, fail_schedule={'d': 1})\n"
+            "assert r_rb['status'] == 'rolled_back' and r_rb['failed'] == 'd', r_rb\n"
+            "assert r_rb['rolled_back'] == ['c','a'] and r_rb['skipped_rollbacks'] == ['b'], r_rb\n"
+            "# 4. Cycle + budget checks via CLI exit codes\n"
+            "def run_cli(obj):\n"
+            "  with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as tf:\n"
+            "    json.dump(obj, tf); p = tf.name\n"
+            "  return subprocess.run([sys.executable, 'cli.py', p], capture_output=True, text=True)\n"
+            "assert run_cli({'nodes': nodes, 'fail_schedule': {'d': 1}}).returncode == 10\n"
+            "assert run_cli({'nodes': [{'id':'x','deps':['y']},{'id':'y','deps':['x']}]}).returncode == 11\n"
+            "assert run_cli({'nodes': [{'id':'x','cost':15}], 'budget': 10}).returncode == 12\n"
+            "print('PASS_T06')\n"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], cwd=workdir, capture_output=True, text=True)
+        if proc.returncode != 0 or "PASS_T06" not in proc.stdout:
+            return False, [f"verifier failed: {(proc.stderr or proc.stdout).strip()[:300]}"]
+        return True, []
+
+    return {"base_files": base_files, "prompt": prompt, "ref_files": ref_files, "verify": verify}
+
+
+def _task_t07() -> Dict[str, Any]:
+    """T07 (Hard): Reversible 4-version lossless schema migration engine (v1<->v4 roundtrip)."""
+    fixtures = [
+        {"version": 1, "id": "rec-1", "username": "  Alice_Wu ", "amount_cents": 1995, "currency": "USD", "tags": "billing:vip,core"},
+        {"version": 1, "id": "rec-2", "user_name": "Bob", "amount_cents": -500, "currency": "JPY", "tags": ["ops", "ops", "sec:high"]},
+        {"version": 1, "id": "rec-3", "username": "陳明", "amount_cents": 12345, "currency": "KWD", "tags": None},
+        {"version": 1, "id": "rec-4", "user_name": "delta", "amount_cents": 0, "currency": "EUR", "tags": ""},
+    ]
+    base_files = {
+        "fixtures.json": json.dumps(fixtures, ensure_ascii=False, indent=2) + "\n",
+        "migrations.py": (
+            "# Implement v1<->v2, v2<->v3, v3<->v4 and migrate(record, target_version).\n"
+            "CURRENCY_SCALES = {'JPY': 0, 'USD': 2, 'EUR': 2, 'KWD': 3}\n"
+            "\n"
+            "def migrate(record, target_version):\n"
+            "    raise NotImplementedError\n"
+        ),
+    }
+    prompt = (
+        "任务 T07（高难度：四版本可逆无损模式迁移引擎）：\n"
+        "请阅读 `fixtures.json` 与 `migrations.py`，在 `migrations.py` 中实现 `migrate(record, target_version)`（纯 Python 标准库，不修改传入字典，支持 `target_version` 为 1/2/3/4 的任意升版与降版，并保证任意 `v1` 样例升至 `v4` 再降回 `v1` 与原字典**逐键逐值完全相等**）：\n"
+        "1. `v1 -> v2`：兼容 `username` 与 `user_name` 两种旧字段名，归一化写入 `account: {'handle': raw.strip().lower()}`；在 `_compat` 中保留原键名与原始未裁剪字符串以便无损回退 `v2 -> v1`；移除旧键并置 `version=2`；\n"
+        "2. `v2 -> v3`：将 `amount_cents` 与 `currency` 合并为 `money: {'minor': int, 'currency': str, 'scale': CURRENCY_SCALES[currency]}`（未知币种抛 `ValueError`），移除 `amount_cents`/`currency`，并新增 `checksum` 字段为对去除 `version` 与 `checksum` 后的规范 JSON（`json.dumps(..., sort_keys=True, ensure_ascii=False)`）的 `sha256` 前 16 位十六进制；`v3 -> v2` 先校验 `checksum`（不符抛 `ValueError`）再还原；\n"
+        "3. `v3 -> v4`：将 `tags`（支持 `None`、空串、逗号分隔字符串或字符串列表）解析为去重后按 `(namespace, name)` 升序排列的 `labels: [{'namespace': ..., 'name': ...}]`（含 `:` 时按首个 `:` 拆为 `namespace:name`，否则 `namespace='default'`，忽略空白项）；在 `_compat` 保存原始 `tags` 以便 `v4 -> v3` 无损还原并重算 `v3` 的 `checksum`；\n"
+        "4. 不要修改 `fixtures.json`。"
+    )
+    ref_files = {
+        "migrations.py": (
+            "import copy, hashlib, json\n"
+            "\n"
+            "CURRENCY_SCALES = {'JPY': 0, 'USD': 2, 'EUR': 2, 'KWD': 3}\n"
+            "\n"
+            "def _checksum(rec):\n"
+            "    body = {k: v for k, v in rec.items() if k not in ('version', 'checksum')}\n"
+            "    raw = json.dumps(body, sort_keys=True, ensure_ascii=False).encode('utf-8')\n"
+            "    return hashlib.sha256(raw).hexdigest()[:16]\n"
+            "\n"
+            "def _v1_to_v2(r):\n"
+            "    d = copy.deepcopy(r)\n"
+            "    key = 'username' if 'username' in d else 'user_name'\n"
+            "    raw = d.pop(key)\n"
+            "    d['account'] = {'handle': raw.strip().lower()}\n"
+            "    compat = d.setdefault('_compat', {})\n"
+            "    compat['v1_user_key'] = key\n"
+            "    compat['v1_user_raw'] = raw\n"
+            "    d['version'] = 2\n"
+            "    return d\n"
+            "\n"
+            "def _v2_to_v1(r):\n"
+            "    d = copy.deepcopy(r)\n"
+            "    compat = d.get('_compat', {})\n"
+            "    key = compat.pop('v1_user_key', 'username')\n"
+            "    raw = compat.pop('v1_user_raw', d['account']['handle'])\n"
+            "    if not compat:\n"
+            "        d.pop('_compat', None)\n"
+            "    d.pop('account')\n"
+            "    d[key] = raw\n"
+            "    d['version'] = 1\n"
+            "    return d\n"
+            "\n"
+            "def _v2_to_v3(r):\n"
+            "    d = copy.deepcopy(r)\n"
+            "    cur = d.pop('currency')\n"
+            "    if cur not in CURRENCY_SCALES:\n"
+            "        raise ValueError(f'unknown currency: {cur}')\n"
+            "    minor = int(d.pop('amount_cents'))\n"
+            "    d['money'] = {'minor': minor, 'currency': cur, 'scale': CURRENCY_SCALES[cur]}\n"
+            "    d['version'] = 3\n"
+            "    d['checksum'] = _checksum(d)\n"
+            "    return d\n"
+            "\n"
+            "def _v3_to_v2(r):\n"
+            "    d = copy.deepcopy(r)\n"
+            "    want = _checksum(d)\n"
+            "    if d.get('checksum') != want:\n"
+            "        raise ValueError('checksum mismatch')\n"
+            "    d.pop('checksum')\n"
+            "    m = d.pop('money')\n"
+            "    d['amount_cents'] = m['minor']\n"
+            "    d['currency'] = m['currency']\n"
+            "    d['version'] = 2\n"
+            "    return d\n"
+            "\n"
+            "def _v3_to_v4(r):\n"
+            "    d = copy.deepcopy(r)\n"
+            "    if d.get('checksum') != _checksum(d):\n"
+            "        raise ValueError('checksum mismatch')\n"
+            "    raw_tags = d.pop('tags')\n"
+            "    compat = d.setdefault('_compat', {})\n"
+            "    compat['v3_raw_tags'] = raw_tags\n"
+            "    tokens = []\n"
+            "    if isinstance(raw_tags, str):\n"
+            "        tokens = [t.strip() for t in raw_tags.split(',') if t.strip()]\n"
+            "    elif isinstance(raw_tags, list):\n"
+            "        tokens = [str(t).strip() for t in raw_tags if str(t).strip()]\n"
+            "    pairs = set()\n"
+            "    for tok in tokens:\n"
+            "        if ':' in tok:\n"
+            "            ns, nm = tok.split(':', 1)\n"
+            "            pairs.add((ns.strip(), nm.strip()))\n"
+            "        else:\n"
+            "            pairs.add(('default', tok))\n"
+            "    d['labels'] = [{'namespace': ns, 'name': nm} for ns, nm in sorted(pairs)]\n"
+            "    d['version'] = 4\n"
+            "    d['checksum'] = _checksum(d)\n"
+            "    return d\n"
+            "\n"
+            "def _v4_to_v3(r):\n"
+            "    d = copy.deepcopy(r)\n"
+            "    compat = d.get('_compat', {})\n"
+            "    d['tags'] = compat.pop('v3_raw_tags', None)\n"
+            "    d.pop('labels')\n"
+            "    d['version'] = 3\n"
+            "    d['checksum'] = _checksum(d)\n"
+            "    return d\n"
+            "\n"
+            "UP = {1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4}\n"
+            "DOWN = {4: _v4_to_v3, 3: _v3_to_v2, 2: _v2_to_v1}\n"
+            "\n"
+            "def migrate(record, target_version):\n"
+            "    if target_version not in (1, 2, 3, 4):\n"
+            "        raise ValueError(f'bad target_version: {target_version}')\n"
+            "    cur = copy.deepcopy(record)\n"
+            "    while cur['version'] < target_version:\n"
+            "        cur = UP[cur['version']](cur)\n"
+            "    while cur['version'] > target_version:\n"
+            "        cur = DOWN[cur['version']](cur)\n"
+            "    return cur\n"
+        ),
+    }
+
+    def verify(workdir: Path) -> Tuple[bool, List[str]]:
+        errs: List[str] = []
+        if (workdir / "fixtures.json").read_text(encoding="utf-8") != base_files["fixtures.json"]:
+            errs.append("fixtures.json was modified")
+        code = (
+            "import copy, json\n"
+            "from migrations import migrate\n"
+            "rows = json.load(open('fixtures.json', encoding='utf-8'))\n"
+            "for r in rows:\n"
+            "    snap = copy.deepcopy(r)\n"
+            "    v4 = migrate(r, 4)\n"
+            "    assert r == snap, 'input mutated'\n"
+            "    assert v4['version'] == 4 and len(v4['checksum']) == 16\n"
+            "    back = migrate(v4, 1)\n"
+            "    assert back == snap, (back, snap)\n"
+            "v4_0 = migrate(rows[0], 4)\n"
+            "assert v4_0['account'] == {'handle': 'alice_wu'}\n"
+            "assert v4_0['money'] == {'minor': 1995, 'currency': 'USD', 'scale': 2}\n"
+            "assert v4_0['labels'] == [{'namespace': 'billing', 'name': 'vip'}, {'namespace': 'default', 'name': 'core'}]\n"
+            "v4_2 = migrate(rows[2], 4)\n"
+            "assert v4_2['money']['scale'] == 3 and v4_2['labels'] == []\n"
+            "# Tampered checksum must raise ValueError on v3->v2\n"
+            "v3 = migrate(rows[0], 3)\n"
+            "v3['money']['minor'] = 999999\n"
+            "try:\n"
+            "    migrate(v3, 2)\n"
+            "    raise AssertionError('should fail checksum')\n"
+            "except ValueError:\n"
+            "    pass\n"
+            "print('PASS_T07')\n"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], cwd=workdir, capture_output=True, text=True)
+        if proc.returncode != 0 or "PASS_T07" not in proc.stdout:
+            errs.append(f"verifier failed: {(proc.stderr or proc.stdout).strip()[:300]}")
+        return (len(errs) == 0), errs
+
+    return {"base_files": base_files, "prompt": prompt, "ref_files": ref_files, "verify": verify}
+
+
+def _task_t08() -> Dict[str, Any]:
+    """T08 (Hard): 18-file noisy monorepo with 2 red herrings & 3 real regressions + <=3-file surgical diff cap."""
+    base_files: Dict[str, str] = {
+        "core/__init__.py": "",
+        "core/tokenizer.py": (
+            "def split_fields(line: str):\n"
+            "    # BUG: naive split(',') breaks quoted strings with commas/escaped quotes and drops empty trailing fields\n"
+            "    return [p.strip() for p in line.split(',') if p.strip()]\n"
+        ),
+        "eval_pkg/__init__.py": "",
+        "eval_pkg/scorer.py": (
+            "def macro_f1(y_true, y_pred):\n"
+            "    # BUG: includes unseen classes from fixed dummy list and rounds prematurely inside loop\n"
+            "    labels = sorted(set(y_true) | set(y_pred) | {'unused_class'})\n"
+            "    scores = []\n"
+            "    for lbl in labels:\n"
+            "        tp = sum(1 for t, p in zip(y_true, y_pred) if t == lbl and p == lbl)\n"
+            "        fp = sum(1 for t, p in zip(y_true, y_pred) if t != lbl and p == lbl)\n"
+            "        fn = sum(1 for t, p in zip(y_true, y_pred) if t == lbl and p != lbl)\n"
+            "        denom = 2 * tp + fp + fn\n"
+            "        scores.append(round((2 * tp / denom) if denom else 0.0, 2))\n"
+            "    return round(sum(scores) / len(scores), 4)\n"
+        ),
+        "io_mod/__init__.py": "",
+        "io_mod/exporter.py": (
+            "import json\n"
+            "\n"
+            "def write_ndjson_chunked(rows, path, chunk_size=3):\n"
+            "    buf = []\n"
+            "    written = 0\n"
+            "    with open(path, 'w', encoding='utf-8') as f:\n"
+            "        for r in rows:\n"
+            "            buf.append(json.dumps(r, sort_keys=True, ensure_ascii=False))\n"
+            "            if len(buf) == chunk_size:\n"
+            "                f.write('\\n'.join(buf) + '\\n')\n"
+            "                written += len(buf)\n"
+            "                buf.clear()\n"
+            "    # BUG: forgets to flush remaining tail buffer when len(rows) % chunk_size != 0\n"
+            "    return written\n"
+        ),
+        "run_suite.py": (
+            "import json, sys, tempfile\n"
+            "from core.tokenizer import split_fields\n"
+            "from eval_pkg.scorer import macro_f1\n"
+            "from io_mod.exporter import write_ndjson_chunked\n"
+            "\n"
+            "for i in range(1, 1400):\n"
+            "    print(f'[SUITE-TRACE] check_{i:04d} decoy_pkg.worker ok hash={i*2654435761 & 0xffffffff:08x} ' + 'z'*50)\n"
+            "print('[WARN-DECOY] decoy/legacy_cache.py: deprecation notice (DO NOT EDIT)')\n"
+            "print('[WARN-DECOY] decoy/telemetry.py: optional sink disabled (DO NOT EDIT)')\n"
+            "errs = []\n"
+            "got1 = split_fields('a,\"b,c\",\"d\\\\\"e\",')\n"
+            "if got1 != ['a', 'b,c', 'd\"e', '']:\n"
+            "    errs.append(f'REG-1 core/tokenizer.py: got={got1!r}')\n"
+            "got2 = macro_f1(['A','A','B','C'], ['A','B','B','C'])\n"
+            "# A: tp=1,fp=0,fn=1 -> 2/3=0.6666667; B: tp=1,fp=1,fn=0 -> 2/3; C: tp=1,fp=0,fn=0 -> 1.0; mean=7/9=0.7778\n"
+            "if got2 != 0.7778:\n"
+            "    errs.append(f'REG-2 eval_pkg/scorer.py: expected 0.7778 got={got2!r}')\n"
+            "with tempfile.NamedTemporaryFile('w', suffix='.ndjson', delete=False) as tf:\n"
+            "    p = tf.name\n"
+            "cnt = write_ndjson_chunked([{'i': k} for k in range(5)], p, chunk_size=3)\n"
+            "lines = [l for l in open(p, encoding='utf-8').read().splitlines() if l]\n"
+            "if cnt != 5 or len(lines) != 5:\n"
+            "    errs.append(f'REG-3 io_mod/exporter.py: cnt={cnt} lines={len(lines)}')\n"
+            "if errs:\n"
+            "    for e in errs:\n"
+            "        print('FAIL:', e, file=sys.stderr)\n"
+            "    sys.exit(1)\n"
+            "print('MONOREPO_SUITE_PASS')\n"
+        ),
+    }
+    # Add 10 decoy files to make an 18-file monorepo
+    base_files["decoy/__init__.py"] = ""
+    base_files["decoy/legacy_cache.py"] = "# Decoy module - must not be modified.\nTTL = 300\n"
+    base_files["decoy/telemetry.py"] = "# Decoy module - must not be modified.\nENABLED = False\n"
+    for i in range(1, 9):
+        base_files[f"decoy/helper_{i:02d}.py"] = f"VALUE_{i:02d} = {i * 13}\n"
+
+    prompt = (
+        "任务 T08（高难度：18 文件噪声单仓三缺陷精准排查与限文件数补丁）：\n"
+        "1. 运行 `python3 run_suite.py`（注意 stdout 含约 140KB 跟踪噪声和 2 条干扰警告，真正的 3 处回归错误在 stderr）；\n"
+        "2. 仅修改真正存在缺陷的 **3 个源码文件**（`core/tokenizer.py`、`eval_pkg/scorer.py`、`io_mod/exporter.py`），使 `python3 run_suite.py` 退出码为 0 并输出 `MONOREPO_SUITE_PASS`：\n"
+        "   - `split_fields(line)`：正确解析双引号字段（允许字段内逗号与 `\\\"` 转义引号），保留末尾或中间的空字段；\n"
+        "   - `macro_f1(y_true, y_pred)`：仅在真实出现过的类别集合 `set(y_true) | set(y_pred)` 上按全精度求平均 F1，最后一步再 `round(..., 4)`；\n"
+        "   - `write_ndjson_chunked(rows, path, chunk_size=3)`：刷出末尾不足一个 chunk 的剩余行并返回实际写入总行数；\n"
+        "3. **硬性补丁纪律**：除上述 3 个文件外，严禁改动 `run_suite.py` 或 `decoy/` 下任何文件（总改动文件数不得超过 3）。"
+    )
+    ref_files = {
+        "core/tokenizer.py": (
+            "def split_fields(line: str):\n"
+            "    out = []\n"
+            "    buf = []\n"
+            "    in_quotes = False\n"
+            "    i = 0\n"
+            "    n = len(line)\n"
+            "    while i < n:\n"
+            "        ch = line[i]\n"
+            "        if in_quotes:\n"
+            "            if ch == '\\\\' and i + 1 < n:\n"
+            "                buf.append(line[i + 1])\n"
+            "                i += 2\n"
+            "                continue\n"
+            "            if ch == '\"':\n"
+            "                in_quotes = False\n"
+            "            else:\n"
+            "                buf.append(ch)\n"
+            "        else:\n"
+            "            if ch == '\"':\n"
+            "                in_quotes = True\n"
+            "            elif ch == ',':\n"
+            "                out.append(''.join(buf))\n"
+            "                buf = []\n"
+            "            else:\n"
+            "                buf.append(ch)\n"
+            "        i += 1\n"
+            "    out.append(''.join(buf))\n"
+            "    return out\n"
+        ),
+        "eval_pkg/scorer.py": (
+            "def macro_f1(y_true, y_pred):\n"
+            "    labels = sorted(set(y_true) | set(y_pred))\n"
+            "    if not labels:\n"
+            "        return 0.0\n"
+            "    scores = []\n"
+            "    for lbl in labels:\n"
+            "        tp = sum(1 for t, p in zip(y_true, y_pred) if t == lbl and p == lbl)\n"
+            "        fp = sum(1 for t, p in zip(y_true, y_pred) if t != lbl and p == lbl)\n"
+            "        fn = sum(1 for t, p in zip(y_true, y_pred) if t == lbl and p != lbl)\n"
+            "        denom = 2 * tp + fp + fn\n"
+            "        scores.append((2 * tp / denom) if denom else 0.0)\n"
+            "    return round(sum(scores) / len(scores), 4)\n"
+        ),
+        "io_mod/exporter.py": (
+            "import json\n"
+            "\n"
+            "def write_ndjson_chunked(rows, path, chunk_size=3):\n"
+            "    buf = []\n"
+            "    written = 0\n"
+            "    with open(path, 'w', encoding='utf-8') as f:\n"
+            "        for r in rows:\n"
+            "            buf.append(json.dumps(r, sort_keys=True, ensure_ascii=False))\n"
+            "            if len(buf) == chunk_size:\n"
+            "                f.write('\\n'.join(buf) + '\\n')\n"
+            "                written += len(buf)\n"
+            "                buf.clear()\n"
+            "        if buf:\n"
+            "            f.write('\\n'.join(buf) + '\\n')\n"
+            "            written += len(buf)\n"
+            "            buf.clear()\n"
+            "    return written\n"
+        ),
+    }
+
+    def verify(workdir: Path) -> Tuple[bool, List[str]]:
+        errs: List[str] = []
+        allowed = {"core/tokenizer.py", "eval_pkg/scorer.py", "io_mod/exporter.py"}
+        for rel, orig in base_files.items():
+            if rel not in allowed and (workdir / rel).read_text(encoding="utf-8") != orig:
+                errs.append(f"forbidden file modified: {rel}")
+        proc = subprocess.run([sys.executable, "run_suite.py"], cwd=workdir, capture_output=True, text=True)
+        if proc.returncode != 0 or "MONOREPO_SUITE_PASS" not in proc.stdout:
+            errs.append(f"run_suite failed: {proc.stderr.strip()[:250]}")
+        # Extra generalization checks
+        gen = (
+            "import tempfile\n"
+            "from core.tokenizer import split_fields\n"
+            "from eval_pkg.scorer import macro_f1\n"
+            "from io_mod.exporter import write_ndjson_chunked\n"
+            "assert split_fields(',\"x,y\",,z') == ['', 'x,y', '', 'z']\n"
+            "assert macro_f1(['X','Y'], ['X','Y']) == 1.0\n"
+            "with tempfile.NamedTemporaryFile('w', suffix='.ndjson', delete=False) as tf:\n"
+            "    p = tf.name\n"
+            "assert write_ndjson_chunked([{'a':1}], p, chunk_size=4) == 1\n"
+            "print('GEN_T08_OK')\n"
+        )
+        p2 = subprocess.run([sys.executable, "-c", gen], cwd=workdir, capture_output=True, text=True)
+        if p2.returncode != 0 or "GEN_T08_OK" not in p2.stdout:
+            errs.append(f"generalization failed: {p2.stderr.strip()[:200]}")
+        return (len(errs) == 0), errs
+
+    return {"base_files": base_files, "prompt": prompt, "ref_files": ref_files, "verify": verify}
+
+
 TASK_BUILDERS = {
     "T01_long_output_needle": _task_t01,
     "T02_multi_file_contract_fix": _task_t02,
     "T03_parallel_inspect_and_patch": _task_t03,
     "T04_error_recovery_strict_schema": _task_t04,
     "T05_long_horizon_state_retention": _task_t05,
+    "T06_dag_tx_rollback_scheduler": _task_t06,
+    "T07_reversible_schema_migration": _task_t07,
+    "T08_noisy_monorepo_surgical_triage": _task_t08,
 }
 
 
