@@ -86,7 +86,7 @@ def check_html(page, root, profile_ids=()):
     if special:issues.append('Vendor-specific comparison headings remain')
     if any(s in page for s in ['Step 新增专题','Step 专项','增补条目','9 月 23 日','09-23']):issues.append('Editorial addition banner/date remains')
     if duplicates or missing or parser.assets:issues.append('Duplicate IDs, broken anchors, or remote asset dependency')
-    expected_diagrams=5+sum(len(expected_figures(k)) for k in DETAIL)
+    expected_diagrams=6+sum(len(expected_figures(k)) for k in DETAIL)
     if parser.chapters!=13 or parser.diagrams!=expected_diagrams:issues.append('Unexpected chapter/diagram count')
     if re.search(r'\{\{(?:doc|src|repo):',page):issues.append('Unresolved source reference')
     if re.search(r'\{\{(?:m|date|table):',page):issues.append('Unresolved volatile-fact placeholder')

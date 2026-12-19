@@ -38,11 +38,14 @@ for(const f of files){
  });
  const renderer=new marked.Renderer();
  renderer.image=function(t){
-  if(!/^figures\/profiles\/[ABCDH]\d{2}(?:-[a-z-]+)?\.svg$/.test(t.href))throw Error('Unexpected report image '+t.href);
+  const isProfile=/^figures\/profiles\/[ABCDH]\d{2}(?:-[a-z-]+)?\.svg$/.test(t.href);
+  const isGeneral=/^figures\/\d{2}-[a-z0-9-]+\.svg$/.test(t.href);
+  if(!isProfile&&!isGeneral)throw Error('Unexpected report image '+t.href);
   const file=path.join(root,'report',t.href);
   let svg=fs.readFileSync(file,'utf8');
   const marker=`profile-arrow-${++profileFigIndex}`;
   svg=svg.replaceAll('id="arrow"',`id="${marker}"`).replaceAll('url(#arrow)',`url(#${marker})`);
+  if(isGeneral)return `<figure class="diagram" tabindex="0">${svg}<figcaption>${escape(t.text)}。</figcaption></figure>`;
   return `<figure class="diagram profile-diagram${t.href.includes('-')?' detail-diagram':''}" tabindex="0">${svg}<figcaption>${escape(t.text)}。图示依据与适用边界见相邻正文。</figcaption></figure>`;
  };
  renderer.paragraph=function(t){

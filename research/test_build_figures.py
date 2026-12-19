@@ -6,7 +6,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 FIGURES = pathlib.Path(__file__).resolve().parent.parent / 'report' / 'figures'
-NAMES = ['01-task-loop.svg', '02-layers.svg', '03-context.svg', '04-agents.svg', '05-data-flow.svg']
+NAMES = ['01-task-loop.svg', '02-layers.svg', '03-context.svg', '04-agents.svg', '05-data-flow.svg', '06-cross-harness-qwen.svg']
 HELPERS = {'frame', 'box', 'arrow', 'title', 'main'}
 
 # Importing must not create directories, write files or print; guard it so a module that
@@ -132,9 +132,9 @@ class FrameAndTitle(Guarded):
 
 
 class Figures(Guarded):
-    def test_five_figure_functions_match_the_committed_svgs(self):
+    def test_six_figure_functions_match_the_committed_svgs(self):
         found = figure_functions()
-        self.assertEqual(len(found), 5, f'expected five figure functions, found {sorted(found)}')
+        self.assertEqual(len(found), 6, f'expected six figure functions, found {sorted(found)}')
         texts = {name: committed(name) for name in NAMES}
         matched = {}
         for fn_name, out in found.items():
@@ -173,7 +173,7 @@ class Main(Guarded):
 
     def test_main_prints_summary(self):
         _, _, printed = self.run_main()
-        self.assertIn('Authored 5 general SVG diagrams', printed)
+        self.assertIn('Authored 6 general SVG diagrams', printed)
 
 
 if __name__ == '__main__':

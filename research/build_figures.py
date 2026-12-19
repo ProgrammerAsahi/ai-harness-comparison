@@ -59,6 +59,56 @@ def data_flow():
  b+='<text class="small" x="28" y="410">每条路径都可能位于本机、内网或云端。自托管 Harness 只回答了其中一个位置问题。</text>'
  return frame('数据流向',975,442,b)
 
+def cross_harness_qwen():
+ b=title('同模型换外壳实测：Qwen3.8 三壳 126 次受控对比')
+ b+='<text class="small" x="24" y="56">固定模型（qwen3.8-max / flash）、沙箱与验收器；左侧为全 8 题（T01–T08，81 次）每题等权均值，右侧为 45 次链路探针与难任务分化。</text>'
+ # Left panel: Token & step bars
+ b+='<rect x="24" y="72" width="520" height="398" rx="12" fill="#edf4f0" stroke="#cadbd8"/>'
+ b+='<text class="label" x="42" y="100" font-weight="600">全 8 题平均总输入 Token（T01–T08，81 次运行 · 含通过数）</text>'
+ groups=[
+  ('qwen3.8-max（每壳 16 次）',124,[
+   ('A07 DSH','131.8K · 9.6步 · 16/16',131.8,True),
+   ('A04 Qwen Code','191.9K · 11.4步 · 16/16',191.9,False),
+   ('A06 MiMo Code','303.1K · 15.6步 · 15/16',303.1,False),
+  ]),
+  ('qwen3.8-flash（每壳 11 次）',296,[
+   ('A07 DSH','202.8K · 12.6步 · 11/11',202.8,True),
+   ('A04 Qwen Code','244.0K · 13.9步 · 11/11',244.0,False),
+   ('A06 MiMo Code','504.1K · 17.6步 · 11/11',504.1,False),
+  ]),
+ ]
+ max_k=520.0
+ bar_x,bar_max_w=172,350
+ for gtitle,gy,rows in groups:
+  b+=f'<text class="small" x="42" y="{gy}" font-weight="600">{html.escape(gtitle)}</text>'
+  for idx,(name,stat,val,accent) in enumerate(rows):
+   ry=gy+14+idx*46
+   bw=max(44,round(bar_max_w*val/max_k))
+   fill='#dceee9' if accent else '#fff'
+   stroke='#85b8aa' if accent else '#cadbd8'
+   b+=f'<text class="label" x="42" y="{ry+23}">{html.escape(name)}</text>'
+   b+=f'<rect x="{bar_x}" y="{ry}" width="{bar_max_w}" height="34" rx="7" fill="#f3f7f6" stroke="#cadbd8"/>'
+   b+=f'<rect x="{bar_x}" y="{ry}" width="{bw}" height="34" rx="7" fill="{fill}" stroke="{stroke}"/>'
+   tx=bar_x+10 if bw>=175 else bar_x+bw+8
+   b+=f'<text class="small" x="{tx}" y="{ry+22}">{html.escape(stat)}</text>'
+ # Right panel: Link-check & hard-task behavioral divergence
+ b+='<rect x="564" y="72" width="392" height="398" rx="12" fill="#edf4f0" stroke="#cadbd8"/>'
+ b+='<text class="label" x="582" y="100" font-weight="600">链路与高难任务暴露的结构分化</text>'
+ cards=[
+  (116,['K08 无头子代理（源码三壳均有）','仅 A07 真实调用 subagent 委派；','A04 / A06 在无头沙箱静默退回主代理直算'],True),
+  (204,['K07 多模态传图与前缀缓存','仅 A04 保住前缀缓存且两模型全准；','A07 / A06 当轮缓存失效（cache_read=0）'],False),
+  (292,['K06 / T07 噪声与长程尾部膨胀','A06×flash 达 1.10M（K06）与 2.42M（T07）；','A06×max 在 T07 r2 漏保 checksum 失败'],False),
+  (380,['模型档位交叉（T06–T08 高难切片）','高难任务上三壳 flash 均反超 max：','步数多 54%–65%，总输入多 1.8×–2.1×'],True),
+ ]
+ for cy,lines,acc in cards:
+  fill='#dceee9' if acc else '#fff';stroke='#85b8aa' if acc else '#cadbd8'
+  b+=f'<rect x="582" y="{cy}" width="356" height="76" rx="10" fill="{fill}" stroke="{stroke}"/>'
+  b+=f'<text class="label" x="596" y="{cy+24}" font-weight="600">{html.escape(lines[0])}</text>'
+  b+=f'<text class="small" x="596" y="{cy+46}">{html.escape(lines[1])}</text>'
+  b+=f'<text class="small" x="596" y="{cy+65}">{html.escape(lines[2])}</text>'
+ b+='<text class="small" x="24" y="494">注：仅反映 2026-12-18/19 于 qwen-tp 夜间四折窗对 3 壳 × 8 道公开 Python 任务的实测行为，不构成跨产品综合排名；K09 未测。</text>'
+ return frame('同模型跨三壳受控实测对比',980,512,b)
+
 def main():
  D.mkdir(exist_ok=True)
  for filename, draw in [
@@ -67,9 +117,10 @@ def main():
   ('03-context.svg', context),
   ('04-agents.svg', agents),
   ('05-data-flow.svg', data_flow),
+  ('06-cross-harness-qwen.svg', cross_harness_qwen),
  ]:
   (D/filename).write_text(draw())
- print('Authored 5 general SVG diagrams; profile diagrams are built by build_profiles.py')
+ print('Authored 6 general SVG diagrams; profile diagrams are built by build_profiles.py')
 
 
 if __name__ == "__main__":

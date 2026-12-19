@@ -279,6 +279,9 @@ class Chapter06(ChapterCase):
         self.assertNotIn('| 家族与已核实的当前例子', out)
         self.assertIn('\n## 6.8 从规格表到可用能力：用同一套问题读所有模型\n', out)
         self.assertIn('\n## 6.10 模型分数怎样还原成一套完整系统\n', out)
+        self.assertIn('\n## 6.11 同模型换外壳实测：千问三壳 126 次受控实验观察\n', out)
+        self.assertIn('\n## 6.12 作者私有题库运行记录（pilot-2）\n', out)
+        self.assertIn('{{bench:pilot-2.totals}}', out)
 
     def test_truncation_and_replacements(self):
         out = self.run_fn(self.SAMPLE)

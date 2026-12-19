@@ -165,6 +165,52 @@ print(reply.choices[0].message.content)
 例如 Step 官方发布页给出的 DeepSWE v1.1 为 67.7%，注明采用 SWE-agent；内部 StepCodeBench 为 49.0%（avg@4），FrontierFinance 为 66.4%。这些数字能帮助理解厂商定位，却不能直接当作 Step Code 外壳胜过其他工具的证明，也不能把不同统计口径拼成总排名。[官方成绩与设置](https://www.stepfun.com/step-5-preview)
 
 同理，mini-SWE-agent 的基准主张、IDE 厂商的任务分数和模型厂商的发布图，都需要还原为模型、工具、环境与预算组合。读者真正要选的是日常可用系统，应再用第七章的任务集验证结果、成本和人工负担。[mini 项目说明](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/README.md)、[试用与验收](07-试用迁移与验收.md)
+
+## 6.11 同模型换外壳实测：千问三壳 126 次受控实验观察
+
+上一节强调「分数必须还原成完整系统」。为了在真实运行中验证**同一份模型权重换不同外壳**究竟会带来多大差别，我们在作者授权下，于 2026-12-18 与 2026-12-19 的 `qwen-tp` 夜间四折窗内，在统一的 Linux 沙箱中对三个开源命令行 Harness——[A04 Qwen Code](03A-终端与开放编程代理.md#a04)（`0.25.3`）、[A07 DeepSeek Harness](03A-终端与开放编程代理.md#a07)（`0.1.7-rc.2`）和 [A06 MiMo Code](03A-终端与开放编程代理.md#a06)（`0.1.15`）——接入完全相同的两个千问模型（`qwen3.8-max` 与 `qwen3.8-flash`），累计完成 **126 次公开受控运行**：包括 **45 次链路探针（`K01–K10`）** 与 **81 次工程任务全因子对照（`T01–T05` 中等任务 45 次 ＋ `T06–T08` 高难任务 36 次）**。
+
+![同模型（Qwen3.8-Max / Flash）跨三壳受控实测对比：总输入 Token、步数与链路分化](figures/06-cross-harness-qwen.svg)
+
+| 组合（外壳 × 模型） | 公开 8 题通过 | 全 8 题平均步数 | 全 8 题平均耗时 | 全 8 题平均总输入（非缓存） | 高难 3 题平均总输入 | 链路探针关键分化 |
+|---|---:|---:|---:|---:|---:|---|
+| [A07 DeepSeek Harness](03A-终端与开放编程代理.md#a07) × `qwen3.8-max` | 16 / 16 | 9.6 步 | 157.9 秒 | 131.8K（18.6K） | 180.7K | 无头唯一真调子代理（`K08`）；传图当轮缓存失效（`K07`） |
+| [A04 Qwen Code](03A-终端与开放编程代理.md#a04) × `qwen3.8-max` | 16 / 16 | 11.4 步 | 164.1 秒 | 191.9K（21.0K） | 220.0K | 传图唯一保住前缀缓存且全准（`K07`）；无头子代理退回直算 |
+| [A06 MiMo Code](03A-终端与开放编程代理.md#a06) × `qwen3.8-max` | 15 / 16 | 15.6 步 | 206.8 秒 | 303.1K（24.6K） | 499.3K | `T07 r2` 漏保 `checksum` 失败；传图缓存失效；无头子代理退回 |
+| [A07 DeepSeek Harness](03A-终端与开放编程代理.md#a07) × `qwen3.8-flash` | 11 / 11 | 12.6 步 | 121.4 秒 | 202.8K（20.0K） | 366.8K | 各项资源消耗最低；遥测把推理并入总输出（`reasoning=0`） |
+| [A04 Qwen Code](03A-终端与开放编程代理.md#a04) × `qwen3.8-flash` | 11 / 11 | 13.9 步 | 139.1 秒 | 244.0K（23.6K） | 397.2K | 在 `T01`/`T05`/`T07 flash` 表现稳健；单轮缓存保持稳定 |
+| [A06 MiMo Code](03A-终端与开放编程代理.md#a06) × `qwen3.8-flash` | 11 / 11 | 16.1 步 | 162.8 秒 | 504.1K（35.0K） | 1,036.6K | `K06` 110KB 日志飙至 1.10M；`T07` 飙至 2.42M 总输入 |
+
+*(说明：表中「全 8 题平均」先对每道题取题内均值、再对 8 道题等权平均，避免重复次数不同的题目拉偏权重；`K09` 上游 429/503 故障注入因当前探针无人工故障代理留作未核验。完整账本、配对自助法 95% 置信区间与复算脚本见[第三阶段千问三壳实证报告](../studies/harness-quantification/batches/phase3-qwen-cross-harness.md)与[量化方法研究](../studies/harness-quantification/index.html)。)*
+
+对日常选型最有用的四条发现：
+
+1. **源码里有这项功能，不等于你的运行通道里真能用。** 三个外壳的源码都实现了子代理，但在统一的无头沙箱里，只有 A07 真正调用了子代理工具，A04 和 A06 都静默退回主代理自己算完。
+2. **传图和长日志最容易拉开隐性账单。** 同样给模型看一张 PNG，只有 A04 保住了前缀缓存，A07 和 A06 在传图那一轮触发了整轮缓存失效；而在 110KB 日志噪声（`K06`）和长程模式迁移（`T07`）里，A06 搭配 `flash` 分别冲到 **1.10M** 与 **2.42M** 总输入，比同模型另两壳高出 3 倍以上。
+3. **轻量模型并不一定更省 token。** 在较简单的 `T01–T05` 上，`qwen3.8-flash` 确实更快更省；但在高难多约束的 `T06–T08` 上，三个壳里的 `flash` 都因为试错步数多出 54%–65%，反而消耗了比 `max` 多 **1.8×–2.1×** 的总输入。
+4. **看分项用量表前，先核对遥测口径。** A07 的分项日志里 `reasoning` 始终记为 `0`，乍看像关闭了推理；但把全部 8 题总输出拉齐后，A07（`10,331.5`）与拆出推理的 A04（`10,333.7`）几乎一模一样，说明它只是把推理 token 合并计入了 `output`。同时，这一实验只覆盖 3 壳 × 8 道公开 Python 题，**不构成跨产品总排名**——正如紧接着的私有题库记录所示，换到本机 27B 模型与不同上限时，同一对壳的相对结果也会反转。
+
+## 6.12 作者私有题库运行记录（pilot-2）
+
+下面一组表格由 `research/private_bench.py` 从作者私有评测账本只读导出并固化在 [pilot-2.json](../research/private-bench/pilot-2.json)（22 题、25 组配置中 22 组达到公开门槛、3 组样本不足仅列名称）。按照本报告的披露规则，题目内容、日志、代码产出和评分细则全部留在本地不公开，过小的类别格子自动合并，表行按配置清单固定顺序排列、**不按成绩排序，也不构成跨产品排名**。
+
+解读这批数字时，先看清三个事实：第一，大多数模型只在各自原生或单一外壳里测过，且步数、时长和 API 等价上限并不相同，数字反映的是「外壳＋模型＋配额上限」整套组合的表现；第二，唯一完整同题、同思考强度（`xhigh`）、同上限（72 步／50 分钟）的跨壳对照是 `Qwen3.8-27B（本机）`，在这一本机小参数组合上 A04（48/61，79%，超时 6 次）高于 A07（39/63，62%，超时 13 次），与 6.11 节云端 `qwen3.8-max/flash` 的步数方向不同，再次印证「外壳效应会与模型能力、推理速度和超时阈值交互」；第三，`Kimi Code` 下的 `Kimi K3（256K）` 与 `Kimi For Coding` 因环境作废较多仅覆盖 10–11 题（类别表标注「不拆分」），不能直接与覆盖 21 题的组合做差值比较。
+
+### 测试范围与判定口径
+
+{{bench:pilot-2.scope}}
+
+### 各组合总体完成情况
+
+{{bench:pilot-2.totals}}
+
+### 按任务类型拆分
+
+{{bench:pilot-2.by-category}}
+
+### 资源上限、等价费用与用时
+
+{{bench:pilot-2.resources}}
 '''
 
 ACCEPTANCE_GUIDANCE = '''## 7.8 按能力选验收项：同一张卡适用于不同产品
@@ -305,7 +351,8 @@ def integrate_chapter_08(t: str) -> str:
     assert t.count(ext_row)==1
     t = t.replace(ext_row,ext_row+'| [volatile-facts.json](../research/volatile-facts.json) | 型号、价格、套餐、维护状态与近期变化的集中表，正文通过占位符引用，并附核实日期 |\n'
      '| [fact-refresh-sources.json](../research/fact-refresh-sources.json) | 各轮易变事实复查读取的官方页面、读取时间与内容哈希，按轮次分组 |\n'
-     '| [repository-status.json](../research/repository-status.json) | GitHub 当前星数、最近推送、归档与最新发行版；不改变上面的固定提交快照 |\n')
+     '| [repository-status.json](../research/repository-status.json) | GitHub 当前星数、最近推送、归档与最新发行版；不改变上面的固定提交快照 |\n'
+     '| [pilot-2.json](../research/private-bench/pilot-2.json) | 作者私有题库 `pilot-2` 脱敏汇总（第 06 章 6.12 节数据来源；不含题目、日志与评分细则） |\n')
     for old, new in [('| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands |','| Cline、Kilo、Goose、Crush、Vibe、Grok、OpenHands、Paradev |'),('| Hermes、OpenClaw、Agent Zero |','| Hermes、OpenClaw、NanoClaw、Agent Zero |')]:
         assert t.count(old) == 1, old
         t = t.replace(old, new)
@@ -315,7 +362,7 @@ def integrate_chapter_08(t: str) -> str:
 
     row = '| 本报告分析 | 架构取舍、潜在适用性、试用方案 | 没有做过的实测结果 |\n'
     assert t.count(row)==1 and t.count('## 8.2 来源分成四种，不混为一种结论')==1
-    t = t.replace(row,row+'| 作者私有题库运行记录 | 那批题、那组配置下的汇总表现 | 跨产品排名、其他任务上的表现；题目与日志不公开，外部无法复核；本版正文尚未引用这类记录 |\n')
+    t = t.replace(row,row+'| 作者私有题库运行记录 | 那批题、那组配置下的汇总表现 | 跨产品排名、其他任务上的表现；题目与日志不公开，外部无法复核；见第 06 章 6.12 节（`pilot-2` 汇总，公开受控跨壳实测见 6.11 节） |\n')
     t = t.replace('## 8.2 来源分成四种，不混为一种结论','## 8.2 来源分成五种，不混为一种结论')
     return t
 
