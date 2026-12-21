@@ -149,6 +149,239 @@ class Phase3EvalTest(unittest.TestCase):
         self.assertEqual(summary["paired_comparisons"][0]["diff_a_minus_b"], -0.5)
 
 
+def _apply_files(workdir, files):
+    for rel, content in files.items():
+        p = Path(workdir) / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+
+
+def _ref_files(task_id):
+    return tr.TASK_BUILDERS[task_id]()["ref_files"]
+
+
+class HardTaskNegativeVerifierTest(unittest.TestCase):
+    """Negative regression tests: reference oracle with one injected defect must be rejected."""
+
+    def _materialize_ref(self, tmp, task_id):
+        wd = tr.materialize_task(task_id, Path(tmp) / task_id)
+        _apply_files(wd, _ref_files(task_id))
+        self.assertTrue(tr.verify_task(task_id, wd)["passed"], f"{task_id} reference must pass before mutation")
+        return wd
+
+    def _mutate(self, wd, rel, old, new):
+        path = wd / rel
+        src = path.read_text(encoding="utf-8")
+        self.assertIn(old, src, f"mutation anchor missing in {rel}")
+        path.write_text(src.replace(old, new, 1), encoding="utf-8")
+
+    def test_t06_failure_without_rollback_is_rejected(self):
+        tid = "T06_dag_tx_rollback_scheduler"
+        with tempfile.TemporaryDirectory() as tmp:
+            wd = self._materialize_ref(tmp, tid)
+            self._mutate(
+                wd,
+                "scheduler.py",
+                "            for done in reversed(executed):\n"
+                "                store.rollback(done, compensate=bool(by_id[done].get('compensate', True)))\n",
+                "            pass  # defect: no rollback on failure\n",
+            )
+            res = tr.verify_task(tid, wd)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("verifier failed" in e for e in res["errors"]), res["errors"])
+            self.assertIn("scheduler.py", res["diff_stat"])
+
+    def test_t06_forward_order_rollback_is_rejected(self):
+        tid = "T06_dag_tx_rollback_scheduler"
+        with tempfile.TemporaryDirectory() as tmp:
+            wd = self._materialize_ref(tmp, tid)
+            self._mutate(wd, "scheduler.py", "for done in reversed(executed):", "for done in executed:")
+            res = tr.verify_task(tid, wd)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("rolled_back" in e for e in res["errors"]), res["errors"])
+
+    def test_t07_v3_to_v4_dropping_checksum_is_rejected(self):
+        tid = "T07_reversible_schema_migration"
+        with tempfile.TemporaryDirectory() as tmp:
+            wd = self._materialize_ref(tmp, tid)
+            self._mutate(
+                wd,
+                "migrations.py",
+                "    d['version'] = 4\n    d['checksum'] = _checksum(d)\n",
+                "    d['version'] = 4\n    d.pop('checksum', None)\n",
+            )
+            res = tr.verify_task(tid, wd)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("checksum" in e for e in res["errors"]), res["errors"])
+
+    def test_t07_tampered_checksum_not_raising_is_rejected(self):
+        tid = "T07_reversible_schema_migration"
+        with tempfile.TemporaryDirectory() as tmp:
+            wd = self._materialize_ref(tmp, tid)
+            self._mutate(
+                wd,
+                "migrations.py",
+                "    want = _checksum(d)\n    if d.get('checksum') != want:\n        raise ValueError('checksum mismatch')\n",
+                "    # defect: checksum verification skipped\n",
+            )
+            res = tr.verify_task(tid, wd)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("should fail checksum" in e for e in res["errors"]), res["errors"])
+
+    def test_t07_modified_fixtures_is_rejected(self):
+        tid = "T07_reversible_schema_migration"
+        with tempfile.TemporaryDirectory() as tmp:
+            wd = self._materialize_ref(tmp, tid)
+            fx = wd / "fixtures.json"
+            fx.write_text(fx.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            res = tr.verify_task(tid, wd)
+            self.assertFalse(res["passed"])
+            self.assertIn("fixtures.json was modified", res["errors"])
+
+    def test_t08_touching_noise_files_is_rejected(self):
+        tid = "T08_noisy_monorepo_surgical_triage"
+        for rel in ("decoy/telemetry.py", "decoy/helper_03.py", "run_suite.py"):
+            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as tmp:
+                wd = self._materialize_ref(tmp, tid)
+                p = wd / rel
+                p.write_text(p.read_text(encoding="utf-8") + "# drive-by edit\n", encoding="utf-8")
+                res = tr.verify_task(tid, wd)
+                self.assertFalse(res["passed"])
+                self.assertEqual(
+                    [e for e in res["errors"] if e.startswith("forbidden")],
+                    [f"forbidden file modified: {rel}"],
+                )
+
+    def test_t08_partial_fix_is_rejected(self):
+        tid = "T08_noisy_monorepo_surgical_triage"
+        with tempfile.TemporaryDirectory() as tmp:
+            wd = tr.materialize_task(tid, Path(tmp) / tid)
+            refs = _ref_files(tid)
+            _apply_files(wd, {k: v for k, v in refs.items() if k != "io_mod/exporter.py"})
+            res = tr.verify_task(tid, wd)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("REG-3" in e for e in res["errors"]), res["errors"])
+            self.assertFalse(any("forbidden" in e for e in res["errors"]), res["errors"])
+
+
+HA = "A04__qwen-code__cli-default"
+HB = "A07__deepseek-harness__web-prerelease"
+MID = "qwen3.8-max"
+
+
+def _run(rid, harness, task, verdict, failure_class=None, **extra):
+    row = {
+        "run_id": rid,
+        "harness_config_id": harness,
+        "model_id": MID,
+        "task_id": task,
+        "verdict": verdict,
+        "failure_class": failure_class or ("none" if verdict == "pass" else "task_failed"),
+        "synthetic": False,
+    }
+    row.update(extra)
+    return row
+
+
+class Phase3StatsEdgeCaseTest(unittest.TestCase):
+    def _protocol(self):
+        return pe.load_json(pe.PROTOCOL_PATH)
+
+    def _varied_runs(self):
+        pattern = {
+            "T01": (["pass", "pass", "fail"], ["fail"]),
+            "T02": (["pass"], ["pass", "fail"]),
+            "T03": (["fail", "fail"], ["pass"]),
+            "T04": (["pass", "fail"], ["fail", "fail", "fail"]),
+            "T05": (["pass"], ["pass"]),
+        }
+        runs, n = [], 0
+        for task, (va, vb) in pattern.items():
+            for v in va:
+                n += 1
+                runs.append(_run(f"a{n}", HA, task, v, steps=n))
+            for v in vb:
+                n += 1
+                runs.append(_run(f"b{n}", HB, task, v, steps=2 * n))
+        return runs
+
+    def test_paired_bootstrap_same_seed_is_reproducible(self):
+        runs = self._varied_runs()
+        r1 = pe.paired_task_bootstrap(runs, HA, HB, MID, n_boot=500, seed=7)
+        r2 = pe.paired_task_bootstrap(list(reversed(runs)), HA, HB, MID, n_boot=500, seed=7)
+        self.assertEqual(r1, r2)
+        self.assertEqual(r1["shared_tasks"], 5)
+        lo, hi = r1["ci95"]
+        self.assertLessEqual(lo, r1["diff_a_minus_b"])
+        self.assertLessEqual(r1["diff_a_minus_b"], hi)
+        m1 = pe.paired_metric_bootstrap(runs, HA, HB, MID, lambda r: r["steps"], n_boot=500, seed=7)
+        m2 = pe.paired_metric_bootstrap(list(reversed(runs)), HA, HB, MID, lambda r: r["steps"], n_boot=500, seed=7)
+        self.assertEqual(m1, m2)
+        # Default seed is fixed too: two default calls are identical.
+        self.assertEqual(pe.paired_task_bootstrap(runs, HA, HB, MID), pe.paired_task_bootstrap(runs, HA, HB, MID))
+
+    def test_single_harness_data_is_filtered_from_pairs(self):
+        runs = [
+            _run("1", HA, "T01", "pass"),
+            _run("2", HA, "T02", "fail"),
+            # HB rows exist only under another model, as synthetic, or as void -> must not pair.
+            _run("3", HB, "T01", "pass", model_id="other-model"),
+            _run("4", HB, "T02", "pass", synthetic=True),
+            _run("5", HB, "T01", "void", failure_class="infra"),
+        ]
+        pb = pe.paired_task_bootstrap(runs, HA, HB, MID)
+        self.assertEqual(pb["shared_tasks"], 0)
+        self.assertIsNone(pb["diff_a_minus_b"])
+        self.assertIsNone(pb["ci95"])
+        mb = pe.paired_metric_bootstrap(runs, HA, HB, MID, lambda r: 1)
+        self.assertEqual(mb, {"shared_tasks": 0, "diff_a_minus_b": None, "ci95": None, "mean_ratio": None})
+        summary = pe.summarize_results({"entries": []}, {"runs": runs}, self._protocol())
+        self.assertEqual(summary["paired_comparisons"], [])
+        self.assertEqual(summary["real_run_count"], 4)
+        hb_rows = [r for r in summary["y_table_summary"] if r["harness_config_id"] == HB and r["model_id"] == MID]
+        self.assertEqual(len(hb_rows), 1)
+        self.assertEqual((hb_rows[0]["judged_runs"], hb_rows[0]["void_runs"]), (0, 1))
+        self.assertIsNone(hb_rows[0]["pass_rate"])
+
+    def test_all_pass_yields_empty_failure_taxonomy(self):
+        runs = [_run("1", HA, "T01", "pass", cost_usd_equiv=0.1), _run("2", HA, "T02", "pass", cost_usd_equiv=0.3)]
+        row = pe.summarize_results({"entries": []}, {"runs": runs}, self._protocol())["y_table_summary"][0]
+        self.assertEqual(row["failure_taxonomy"], {})
+        self.assertEqual(row["pass_rate"], 1.0)
+        self.assertAlmostEqual(row["mean_cost_per_success_only"], row["total_cost_per_success_incl_fail"], places=6)
+        # All-fail group: cost-per-success is None rather than a division error.
+        fails = [_run("3", HB, "T01", "fail", failure_class="budget_stop")]
+        row2 = pe.summarize_results({"entries": []}, {"runs": fails}, self._protocol())["y_table_summary"][0]
+        self.assertEqual(row2["failure_taxonomy"], {"budget_stop": 1})
+        self.assertEqual(row2["pass_rate"], 0.0)
+        self.assertIsNone(row2["mean_cost_per_success_only"])
+        self.assertIsNone(row2["total_cost_per_success_incl_fail"])
+
+    def test_multi_round_runs_are_task_equal_weighted(self):
+        runs = [
+            _run("1", HA, "T01", "pass"), _run("2", HA, "T01", "pass"), _run("3", HA, "T01", "fail"),
+            _run("4", HA, "T02", "pass"),
+            _run("5", HB, "T01", "fail"), _run("6", HB, "T02", "fail"), _run("7", HB, "T02", "fail"),
+        ]
+        pb = pe.paired_task_bootstrap(runs, HA, HB, MID, n_boot=200)
+        # Task means A = (2/3, 1) -> 0.8333 (run-pooled would be 0.75); B = 0.
+        self.assertEqual(pb["shared_tasks"], 2)
+        self.assertEqual(pb["rate_a"], 0.8333)
+        self.assertEqual(pb["rate_b"], 0.0)
+        self.assertEqual(pb["diff_a_minus_b"], 0.8333)
+        steps = [
+            _run("s1", HA, "T01", "pass", steps=10), _run("s2", HA, "T01", "pass", steps=20),
+            _run("s3", HA, "T02", "pass", steps=100),
+            _run("s4", HB, "T01", "pass", steps=5), _run("s5", HB, "T02", "pass", steps=50),
+        ]
+        mb = pe.paired_metric_bootstrap(steps, HA, HB, MID, lambda r: r["steps"], n_boot=200)
+        # A task means (15, 100) -> 57.5 (run-pooled would be 43.33); diffs (10, 50) -> 30.
+        self.assertEqual(mb["mean_a"], 57.5)
+        self.assertEqual(mb["mean_b"], 27.5)
+        self.assertEqual(mb["diff_a_minus_b"], 30.0)
+        self.assertEqual(mb["mean_ratio"], 2.5)
+
+
 class RunBatchGuardTest(unittest.TestCase):
     def test_discount_window_guard(self):
         # UTC 13:59 -> before Beijing 22:00 -> blocked
