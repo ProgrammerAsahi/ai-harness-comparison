@@ -98,7 +98,7 @@ def cross_harness_qwen():
   (116,['K08 无头子代理（源码三壳均有）','仅 A07 真实调用 subagent 委派；','A04 / A06 在无头沙箱静默退回主代理直算'],True),
   (204,['K07 多模态传图与前缀缓存','仅 A04 保住前缀缓存且两模型全准；','A07 / A06 当轮缓存失效（cache_read=0）'],False),
   (292,['K06 / T07 噪声与长程尾部膨胀','A06×flash 达 1.10M（K06）与 2.42M（T07）；','A06×max 在 T07 r2 漏保 checksum 失败'],False),
-  (380,['模型档位交叉（T06–T08 高难切片）','高难任务上三壳 flash 均反超 max：','步数多 54%–65%，总输入多 1.8×–2.1×'],True),
+  (380,['模型档位交叉（T06–T08 高难切片）','高难任务上三壳 flash 总输入均反超 max：','总输入多 1.8×–2.1×（A04/A07 步数+54%–65%）'],True),
  ]
  for cy,lines,acc in cards:
   fill='#dceee9' if acc else '#fff';stroke='#85b8aa' if acc else '#cadbd8'
