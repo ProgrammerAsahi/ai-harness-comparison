@@ -16,6 +16,11 @@
   const fieldById = Object.fromEntries(schema.fields.map(f => [f.id, f]));
   const groupById = Object.fromEntries(schema.groups.map(g => [g.id, g]));
   const recordByCode = Object.fromEntries(records.map(r => [r.code, r]));
+  // Own-property lookups only: IDs may come from the URL hash (e.g. "constructor", "__proto__")
+  const getOwn = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : undefined);
+  const getRecord = code => getOwn(recordByCode, code);
+  const getField = fid => getOwn(fieldById, fid);
+  const getGroup = gid => getOwn(groupById, gid);
   const relatedMap = new Map();
   for (const rp of (schema.related_pairs || [])) {
     relatedMap.set(`${rp.a}|${rp.b}`, rp.why);
@@ -97,6 +102,8 @@
     gate: DEFAULT_GATE_COST,
     diffFilter: 'diff',
     expandedFields: new Set(),
+    openDetails: new Set(),
+    pendingFocus: null,
     // Scenario view state
     scPreset: 'equal',
     scConstraints: new Set(),
@@ -110,17 +117,17 @@
   // Lazy JSONP evidence loader (works identically on file:// and HTTPS)
   const evPromises = new Map();
   function loadEvidence(code) {
-    if (window.__QUANT_EV__ && window.__QUANT_EV__[code]) {
-      return Promise.resolve(window.__QUANT_EV__[code]);
-    }
+    const cached = getOwn(window.__QUANT_EV__, code);
+    if (cached) return Promise.resolve(cached);
     if (evPromises.has(code)) return evPromises.get(code);
     const p = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = `explorer-data/${code.toLowerCase()}.js`;
       s.async = true;
       s.onload = () => {
-        if (window.__QUANT_EV__ && window.__QUANT_EV__[code]) {
-          resolve(window.__QUANT_EV__[code]);
+        const loaded = getOwn(window.__QUANT_EV__, code);
+        if (loaded) {
+          resolve(loaded);
         } else {
           evPromises.delete(code);
           reject(new Error(`证据文件已加载，但未注册 ${code} 数据`));
@@ -314,12 +321,16 @@
     return `<span class="chip ${cls}">${esc(label)}</span>`;
   }
 
-  function renderGlossaryBox(rawText) {
+  function detailsKeyAttr(key) {
+    return key ? ` data-details-key="${esc(key)}"` : '';
+  }
+
+  function renderGlossaryBox(rawText, detailsKey = '') {
     const text = String(rawText || '');
     const hits = PLAIN_TERMS.filter(item => item.re.test(text));
     const linkFoot = `<div class="term-foot">更多基础概念见：<a href="../../read/basics.html">主报告《从零理解》↗</a> · <a href="index.html#study-h2">方法报告术语表 ↗</a></div>`;
     if (!hits.length) return '';
-    return `<details class="term-box">
+    return `<details class="term-box"${detailsKeyAttr(detailsKey)}>
       <summary>看不懂里面的专有名词？点看本条涉及的 ${hits.length} 个通俗解释</summary>
       <ul class="term-list">
         ${hits.map(h => `<li><strong>${esc(h.term)}：</strong>${esc(h.desc)}</li>`).join('')}
@@ -352,7 +363,7 @@
 
   function collectEvidenceText(entry, evBundle, fid) {
     const chunks = [entry && entry.r, entry && entry.ae];
-    const ev = evBundle && evBundle.fields && evBundle.fields[fid];
+    const ev = evBundle && getOwn(evBundle.fields, fid);
     if (ev) {
       chunks.push(ev.n, ev.n_gpt, ev.n_gem);
       for (const c of (ev.ev || [])) chunks.push(c.nt, c.l);
@@ -361,11 +372,11 @@
     return chunks.filter(Boolean).join('\n');
   }
 
-  function renderEvidenceBlock(entry, evBundle, fid, compact = false) {
-    if (!evBundle || !evBundle.fields || !evBundle.fields[fid]) {
+  function renderEvidenceBlock(entry, evBundle, fid, compact = false, detailsKey = '') {
+    const ev = evBundle && getOwn(evBundle.fields, fid);
+    if (!ev) {
       return '<div style="color:var(--muted);font-size:12.5px">未找到该字段的原始证据条目。</div>';
     }
-    const ev = evBundle.fields[fid];
     const prefixes = evBundle.prefixes || [];
 
     if (compact) {
@@ -397,7 +408,7 @@
         }
       }
       if (detailParts.length) {
-        parts.push(`<details class="ev-more">
+        parts.push(`<details class="ev-more"${detailsKeyAttr(detailsKey)}>
           <summary>展开完整技术编码笔记与全部 ${allCards.length} 条源码／文档定位</summary>
           ${detailParts.join('')}
         </details>`);
@@ -428,6 +439,9 @@
 
   // DOM References
   const el = {
+    skip: document.querySelector('.skip'),
+    topbar: document.querySelector('.topbar'),
+    main: document.getElementById('app-main'),
     tabMatrix: document.getElementById('tab-matrix'),
     tabCompare: document.getElementById('tab-compare'),
     tabScenario: document.getElementById('tab-scenario'),
@@ -486,6 +500,52 @@
     }
   }
 
+  // ---- Focus and <details> state across innerHTML re-renders ----
+  // Stable selector: id, else parent details key (for <summary>), else data-* attributes, else link target.
+  function focusSelector(node) {
+    if (node.id) return `#${CSS.escape(node.id)}`;
+    const keyed = node.localName === 'summary' && node.parentElement && node.parentElement.dataset.detailsKey;
+    if (keyed) return `details[data-details-key="${CSS.escape(keyed)}"] > summary`;
+    const attrs = Array.from(node.attributes).filter(a => a.name.startsWith('data-'));
+    if (attrs.length) return node.localName + attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+    const href = node.localName === 'a' && node.getAttribute('href');
+    return href ? `a[href="${CSS.escape(href)}"]` : null;
+  }
+
+  // Call before replacing innerHTML inside root; pass the result to restoreUiState afterwards.
+  function captureUiState(root) {
+    root.querySelectorAll('details[data-details-key]').forEach(d => {
+      if (d.open) state.openDetails.add(d.dataset.detailsKey);
+      else state.openDetails.delete(d.dataset.detailsKey);
+    });
+    const node = document.activeElement;
+    if (!node || !root.contains(node)) return null;
+    const region = node.parentElement && node.parentElement.closest('[id]');
+    return { node, selector: focusSelector(node), regionId: region ? region.id : null };
+  }
+
+  function restoreUiState(root, saved) {
+    root.querySelectorAll('details[data-details-key]').forEach(d => {
+      d.open = state.openDetails.has(d.dataset.detailsKey);
+    });
+    if (!saved || saved.node.isConnected) return;
+    const target = saved.selector && root.querySelector(saved.selector);
+    if (target) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+    if (saved.selector && saved.selector.startsWith('details[')) {
+      // Evidence rows are hydrated asynchronously; retry once their content is back.
+      state.pendingFocus = saved;
+      return;
+    }
+    // The control itself is gone (e.g. a one-shot button): stay in the same region.
+    const region = saved.regionId && document.getElementById(saved.regionId);
+    const next = region && root.contains(region)
+      && (region.querySelector('[aria-pressed="true"]') || region.querySelector('button, input, select, a[href]'));
+    if (next) next.focus({ preventScroll: true });
+  }
+
   function populateSelects() {
     for (const g of schema.groups) {
       const opt = document.createElement('option');
@@ -539,6 +599,8 @@
       cell: state.drawerCell ? `${state.drawerCell.code}.${state.drawerCell.fid}` : null,
       preset: state.scPreset,
       ref: state.scRef || null,
+      constraints: state.scConstraints,
+      weights: state.scWeights,
     });
     if (window.location.hash !== hash) {
       try {
@@ -561,23 +623,29 @@
   function applyHash() {
     const parsed = parseRouteHash(window.location.hash);
     state.view = parsed.view;
-    if (parsed.a && recordByCode[parsed.a]) state.a = parsed.a;
-    if (parsed.b && recordByCode[parsed.b]) state.b = parsed.b;
+    if (parsed.a && getRecord(parsed.a)) state.a = parsed.a;
+    if (parsed.b && getRecord(parsed.b)) state.b = parsed.b;
     if (ALLOWED_GATE_COSTS.includes(parsed.gate)) state.gate = parsed.gate;
-    if (parsed.group && (parsed.group === 'ALL' || groupById[parsed.group])) {
+    if (parsed.group && (parsed.group === 'ALL' || getGroup(parsed.group))) {
       state.group = parsed.group;
       el.mxGroup.value = state.group;
     }
-    if (parsed.preset && SCENARIO_PRESETS.some(p => p.id === parsed.preset)) {
-      applyScenarioPreset(parsed.preset);
-    }
-    if (parsed.ref && recordByCode[parsed.ref]) {
-      state.scRef = parsed.ref;
+    if (parsed.view === 'scenario') {
+      // The hash fully describes this view: anything missing or invalid means the default.
+      if (parsed.preset === 'custom') {
+        state.scPreset = 'custom';
+        state.scConstraints = new Set(parsed.constraints);
+        state.scWeights = { ...parsed.weights };
+      } else {
+        const known = SCENARIO_PRESETS.some(p => p.id === parsed.preset);
+        applyScenarioPreset(known ? parsed.preset : 'equal');
+      }
+      state.scRef = parsed.ref && getRecord(parsed.ref) ? parsed.ref : '';
     }
     renderActiveView();
     if (parsed.cell) {
       const [code, fid] = parsed.cell.split('.');
-      if (recordByCode[code] && fieldById[fid]) {
+      if (getRecord(code) && getField(fid)) {
         openDrawer(code, fid, false);
         return;
       }
@@ -587,8 +655,9 @@
 
   function switchView(view, push = true) {
     state.view = view;
-    if (view !== 'matrix' && state.drawerCell) closeDrawer(false);
     renderActiveView();
+    // Close after the view swap so focus is not returned to a control that is about to be hidden
+    if (view !== 'matrix' && state.drawerCell) closeDrawer(false);
     syncHash(push);
     window.scrollTo({ top: 0, left: 0 });
   }
@@ -616,8 +685,8 @@
       ? schema.groups
       : schema.groups.filter(g => g.id === state.group);
     const exactField = /^f\d{2}$/i.test(query) ? query.toUpperCase() : null;
-    if (exactField && fieldById[exactField]) {
-      const f = fieldById[exactField];
+    if (exactField && getField(exactField)) {
+      const f = getField(exactField);
       const g = groupById[f.group];
       return {
         groups: [{ id: g.id, name: g.name, fields: [exactField] }],
@@ -671,9 +740,9 @@
     const refMetrics = new Map();
     if (state.sort.startsWith('ref:')) {
       const candidate = state.sort.slice(4);
-      if (recordByCode[candidate]) {
+      if (getRecord(candidate)) {
         refCode = candidate;
-        const refRec = recordByCode[refCode];
+        const refRec = getRecord(refCode);
         for (const rec of rows) {
           if (rec.code === refCode) {
             refMetrics.set(rec.code, { self: true, d_obs: -1 });
@@ -815,14 +884,43 @@
     </details>`;
   }
 
+  function setBackgroundInert(on) {
+    for (const node of [el.skip, el.topbar, el.main]) {
+      if (node) node.inert = on;
+    }
+  }
+
+  function isFocusTarget(node) {
+    return Boolean(node) && node !== document.body && node !== document.documentElement
+      && typeof node.focus === 'function' && node.isConnected && node.getClientRects().length > 0;
+  }
+
+  // Previous focus if still usable, else the control for that cell, else the active view's tab.
+  function returnFocus(prev, cell) {
+    const candidates = [prev];
+    if (cell) {
+      candidates.push(
+        el.mxTable.querySelector(`.cell-btn[data-code="${cell.code}"][data-fid="${cell.fid}"]`),
+        el.scBuckets && el.scBuckets.querySelector(`[data-sc-inspect="${cell.code}.${cell.fid}"]`),
+      );
+    }
+    candidates.push(document.querySelector('.tab-btn[aria-selected="true"]'));
+    for (const node of candidates) {
+      if (!isFocusTarget(node)) continue;
+      node.focus();
+      if (document.activeElement === node) return;
+    }
+  }
+
   function openDrawer(code, fid, updateHash = true) {
-    const rec = recordByCode[code];
-    const field = fieldById[fid];
+    const rec = getRecord(code);
+    const field = getField(fid);
     if (!rec || !field) return;
-    const entry = rec.fields[fid];
+    const entry = getOwn(rec.fields, fid);
     if (!entry) return;
 
-    state.lastFocus = document.activeElement;
+    // Already open (hash changed underneath): keep the original return target
+    if (el.drawer.hidden) state.lastFocus = document.activeElement;
     state.drawerCell = { code, fid };
     const token = ++state.drawerToken;
 
@@ -937,13 +1035,13 @@
           const nbs = nearestNeighbours(code, records, schema, state.gate, 1);
           if (nbs.length) state.b = nbs[0].code;
         }
-        closeDrawer(false);
         switchView('compare', true);
       });
     }
 
     el.drawerBackdrop.hidden = false;
     el.drawer.hidden = false;
+    setBackgroundInert(true);
     el.drawerClose.focus();
     if (updateHash) syncHash(false);
 
@@ -959,16 +1057,17 @@
   }
 
   function closeDrawer(updateHash = true) {
+    const cell = state.drawerCell;
+    const prev = state.lastFocus;
     state.drawerCell = null;
+    state.lastFocus = null;
     state.drawerToken++;
     el.drawer.hidden = true;
     el.drawerBackdrop.hidden = true;
     el.mxTable.querySelectorAll('.cell-btn.is-active').forEach(b => b.classList.remove('is-active'));
     if (updateHash) syncHash(false);
-    if (state.lastFocus && typeof state.lastFocus.focus === 'function') {
-      try { state.lastFocus.focus(); } catch {}
-    }
-    state.lastFocus = null;
+    setBackgroundInert(false);
+    returnFocus(prev, cell);
   }
 
   // ==================== VIEW 2: PAIRWISE COMPARE ====================
@@ -999,8 +1098,10 @@
   }
 
   function renderCompare() {
-    const recA = recordByCode[state.a] || records[0];
-    const recB = recordByCode[state.b] || records[1] || records[0];
+    state.pendingFocus = null;
+    const uiState = captureUiState(el.viewCompare);
+    const recA = getRecord(state.a) || records[0];
+    const recB = getRecord(state.b) || records[1] || records[0];
     state.a = recA.code;
     state.b = recB.code;
     el.cmpA.value = recA.code;
@@ -1208,6 +1309,8 @@
       });
     }
 
+    restoreUiState(el.viewCompare, uiState);
+
     for (const fid of state.expandedFields) {
       hydrateExpandedCompareRow(recA, recB, fid);
     }
@@ -1227,7 +1330,7 @@
       }
       const body = err
         ? `<div class="lint-box">${esc(err.message)}</div>`
-        : renderEvidenceBlock(entry, evBundle, fid, true);
+        : renderEvidenceBlock(entry, evBundle, fid, true, `cmp-ev:${fid}:${rec.code}`);
       return `<div class="ev-col">
         <h4><span>${esc(rec.code)} · ${esc(rec.product)}</span><span class="ev-ver" title="${esc(rec.ver)}">${esc(shortSummary(rec.ver, 40))}</span></h4>
         <div class="ev-summary-box">${summaryLines.join('')}</div>
@@ -1247,7 +1350,8 @@
         collectEvidenceText(recA.fields[fid], ra.d, fid),
         collectEvidenceText(recB.fields[fid], rb.d, fid),
       ].join('\n');
-      const glossaryHtml = renderGlossaryBox(combinedText);
+      const glossaryHtml = renderGlossaryBox(combinedText, `cmp-term:${fid}`);
+      const uiState = captureUiState(currentWrap);
       currentWrap.innerHTML = `
         <div class="ev-split" id="cmp-ev-${esc(fid)}">
           ${renderOneCol(recA, ra.d, ra.e)}
@@ -1255,6 +1359,14 @@
         </div>
         ${glossaryHtml}
       `;
+      restoreUiState(currentWrap, uiState);
+      const pending = state.pendingFocus;
+      const pendingTarget = pending && currentWrap.querySelector(pending.selector);
+      if (pendingTarget) {
+        state.pendingFocus = null;
+        // Only if the reader has not moved focus elsewhere while evidence was loading
+        if (document.activeElement === document.body) pendingTarget.focus({ preventScroll: true });
+      }
     });
   }
 
@@ -1263,6 +1375,7 @@
 
   function renderScenario() {
     if (!el.viewScenario) return;
+    const uiState = captureUiState(el.viewScenario);
     if (el.scRef) el.scRef.value = state.scRef;
 
     // 1. Presets bar
@@ -1314,7 +1427,7 @@
 
     // 4. Evaluate all 52 configs against active constraints + optional weighted distance to reference
     const activeConstraints = SCENARIO_CONSTRAINTS.filter(c => state.scConstraints.has(c.id));
-    const refRec = state.scRef && recordByCode[state.scRef] ? recordByCode[state.scRef] : null;
+    const refRec = (state.scRef && getRecord(state.scRef)) || null;
     const buckets = { pass: [], unknown: [], fail: [] };
 
     for (const rec of records) {
@@ -1499,13 +1612,14 @@
     }
 
     if (buckets.fail.length > 0) {
-      parts.push(`<details class="sc-bucket">
+      parts.push(`<details class="sc-bucket" data-details-key="sc-fail">
         <summary>明确不满足（${buckets.fail.length} 个配置）— 点此展开查看具体未通过的硬约束</summary>
         <div class="sc-cards-grid">${buckets.fail.map(renderCard).join('')}</div>
       </details>`);
     }
 
     el.scBuckets.innerHTML = parts.join('');
+    restoreUiState(el.viewScenario, uiState);
   }
 
   function exportScenarioJson() {
@@ -1522,6 +1636,13 @@
   }
 
   // ==================== EVENT BINDINGS ====================
+  // The hash is the view router, so the skip link moves focus without touching location.hash
+  if (el.skip && el.main) {
+    el.skip.addEventListener('click', ev => {
+      ev.preventDefault();
+      el.main.focus();
+    });
+  }
   el.tabMatrix.addEventListener('click', () => switchView('matrix', true));
   el.tabCompare.addEventListener('click', () => switchView('compare', true));
   if (el.tabScenario) el.tabScenario.addEventListener('click', () => switchView('scenario', true));
@@ -1719,7 +1840,7 @@
       const inspectBtn = ev.target.closest('[data-sc-inspect]');
       if (inspectBtn) {
         const [code, fid] = inspectBtn.dataset.scInspect.split('.');
-        if (recordByCode[code] && fieldById[fid]) {
+        if (getRecord(code) && getField(fid)) {
           openDrawer(code, fid, false);
         }
         return;
@@ -1734,7 +1855,7 @@
       const cmpBtn = ev.target.closest('[data-sc-cmp]');
       if (cmpBtn) {
         const [a, b] = cmpBtn.dataset.scCmp.split(',');
-        if (recordByCode[a] && recordByCode[b]) {
+        if (getRecord(a) && getRecord(b)) {
           state.a = a;
           state.b = b;
           state.expandedFields.clear();

@@ -6,6 +6,8 @@ export const GATE_FIELD = 'F25';
 export const GATE_DEPENDENTS = ['F26', 'F27', 'F28'];
 export const DEFAULT_GATE_COST = 0.75;
 export const ALLOWED_GATE_COSTS = [0.5, 0.75, 1.0];
+export const WEIGHT_GROUP_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+export const MAX_GROUP_WEIGHT = 5;
 
 // Hard constraints backed directly by fields-0.11 vocabularies (plus config open/closed metadata).
 export const SCENARIO_CONSTRAINTS = [
@@ -373,7 +375,7 @@ export function evaluateSingleConstraint(record, constraint) {
       ? { id: constraint.id, status: 'fail', reason: '纯闭源官方文档推断' }
       : { id: constraint.id, status: 'pass', reason: '具备开源源码快照' };
   }
-  const entry = record.fields && record.fields[constraint.field];
+  const entry = record.fields && Object.hasOwn(record.fields, constraint.field) ? record.fields[constraint.field] : null;
   if (!entry) {
     return { id: constraint.id, status: 'unknown', reason: '字段缺失' };
   }
@@ -450,23 +452,60 @@ export function nearestNeighbours(targetCode, records, schema, gateCost = DEFAUL
   return limit > 0 ? rows.slice(0, limit) : rows;
 }
 
+/** Keep only whitelisted constraint IDs, de-duplicated and in canonical order. */
+function cleanConstraintIds(ids) {
+  const wanted = new Set(ids || []);
+  return SCENARIO_CONSTRAINTS.map(c => c.id).filter(id => wanted.has(id));
+}
+
+/** Complete A..I weight map; missing or out-of-range ([0, 5]) values fall back to 1. */
+function cleanGroupWeights(raw) {
+  const out = {};
+  for (const gid of WEIGHT_GROUP_IDS) {
+    const v = raw && Object.hasOwn(raw, gid) ? raw[gid] : 1;
+    out[gid] = typeof v === 'number' && v >= 0 && v <= MAX_GROUP_WEIGHT ? v : 1;
+  }
+  return out;
+}
+
+function parseWeightParam(text) {
+  const raw = {};
+  for (const item of text.split(',')) {
+    const m = item.trim().match(/^([A-I]):(\d+(?:\.\d+)?)$/i);
+    if (m) raw[m[1].toUpperCase()] = Number(m[2]);
+  }
+  return cleanGroupWeights(raw);
+}
+
 /**
  * Parse URL hash for explorer routing:
  *   #matrix&group=F
  *   #compare=A01,A02&gate=0.75
  *   #scenario&preset=safe_repo&ref=A01
+ *   #scenario&preset=custom&constraints=hard_isolation,mcp_ext&w=A:1,B:3,...,I:1
+ * `constraints` and `weights` are only present on the result when preset is 'custom'.
+ * A parameter whose value is not valid percent-encoding is ignored; this never throws.
  */
 export function parseRouteHash(hash) {
   const raw = String(hash || '').replace(/^#/, '').trim();
   const out = { view: 'matrix', a: null, b: null, gate: DEFAULT_GATE_COST, group: 'ALL', cell: null, preset: null, ref: null };
   if (!raw) return out;
+  let constraintsParam = '';
+  let weightsParam = '';
   const parts = raw.split('&');
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
     if (!part) continue;
     const eq = part.indexOf('=');
     const k = eq === -1 ? part : part.slice(0, eq);
-    const v = eq === -1 ? '' : decodeURIComponent(part.slice(eq + 1));
+    let v = '';
+    if (eq !== -1) {
+      try {
+        v = decodeURIComponent(part.slice(eq + 1));
+      } catch {
+        continue;
+      }
+    }
     if (i === 0 && (k === 'matrix' || k === 'compare' || k === 'scenario')) {
       out.view = k;
       if (k === 'compare' && v) {
@@ -492,7 +531,15 @@ export function parseRouteHash(hash) {
       out.preset = v;
     } else if (k === 'ref' && v) {
       out.ref = v.toUpperCase();
+    } else if (k === 'constraints') {
+      constraintsParam = v;
+    } else if (k === 'w') {
+      weightsParam = v;
     }
+  }
+  if (out.preset === 'custom') {
+    out.constraints = cleanConstraintIds(constraintsParam.split(',').map(s => s.trim()));
+    out.weights = parseWeightParam(weightsParam);
   }
   return out;
 }
@@ -507,6 +554,14 @@ export function formatRouteHash(state) {
   if (state.view === 'scenario') {
     const params = ['scenario'];
     if (state.preset && state.preset !== 'equal') params.push(`preset=${encodeURIComponent(state.preset)}`);
+    if (state.preset === 'custom') {
+      const ids = cleanConstraintIds(state.constraints);
+      if (ids.length) params.push(`constraints=${ids.join(',')}`);
+      if (state.weights) {
+        const weights = cleanGroupWeights(state.weights);
+        params.push(`w=${WEIGHT_GROUP_IDS.map(gid => `${gid}:${weights[gid]}`).join(',')}`);
+      }
+    }
     if (state.ref) params.push(`ref=${encodeURIComponent(state.ref)}`);
     if (state.gate && state.gate !== DEFAULT_GATE_COST) params.push(`gate=${state.gate}`);
     return `#${params.join('&')}`;

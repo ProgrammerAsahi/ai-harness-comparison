@@ -188,3 +188,32 @@ test('route hash parser and formatter round-trip matrix, compare, and scenario s
   assert.equal(formatRouteHash({ view: 'scenario', preset: 'safe_repo', ref: 'A01', gate: 0.5 }), '#scenario&preset=safe_repo&ref=A01&gate=0.5');
   assert.equal(formatRouteHash({ view: 'scenario', preset: 'equal', ref: null, gate: 0.75 }), '#scenario');
 });
+
+test('custom scenario hash round-trips constraints/weights and tolerates malformed encodings', () => {
+  const weights = { A: 1, B: 3, C: 0, D: 2, E: 5, F: 1, G: 4, H: 1, I: 2 };
+  const h = formatRouteHash({
+    view: 'scenario',
+    preset: 'custom',
+    constraints: ['hard_isolation', 'mcp_ext', 'not_a_real_constraint'],
+    weights,
+    ref: 'A01',
+    gate: 1,
+  });
+  assert.equal(h, '#scenario&preset=custom&constraints=hard_isolation,mcp_ext&w=A:1,B:3,C:0,D:2,E:5,F:1,G:4,H:1,I:2&ref=A01&gate=1');
+  const parsed = parseRouteHash(h);
+  assert.equal(parsed.view, 'scenario');
+  assert.equal(parsed.preset, 'custom');
+  assert.deepEqual(parsed.constraints, ['hard_isolation', 'mcp_ext']);
+  assert.deepEqual(parsed.weights, weights);
+  assert.equal(parsed.ref, 'A01');
+  assert.equal(parsed.gate, 1);
+
+  // Malformed percent encoding never throws; out-of-range weights fall back to 1
+  assert.doesNotThrow(() => parseRouteHash('#matrix&group=%'));
+  assert.equal(parseRouteHash('#matrix&group=%').group, 'ALL');
+  const clamped = parseRouteHash('#scenario&preset=custom&constraints=bad_id&w=A:99,B:-1,C:2');
+  assert.deepEqual(clamped.constraints, []);
+  assert.equal(clamped.weights.A, 1);
+  assert.equal(clamped.weights.B, 1);
+  assert.equal(clamped.weights.C, 2);
+});

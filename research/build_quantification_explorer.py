@@ -223,7 +223,8 @@ def build_records(ctx: vd.Context):
                 "v": mv.get("value"),
                 "c": choice,
                 "sb": settled,
-                "cf": src_e.get("confidence"),
+                # 'neither' settles on a value no coder gave, so no coder confidence applies to it
+                "cf": None if choice == "neither" else src_e.get("confidence"),
             }
             if ur:
                 entry_core["ur"] = ur
@@ -347,7 +348,7 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
   </div>
 </header>
 
-<main class="container" id="app-main">
+<main class="container" id="app-main" tabindex="-1">
   <div class="notice" role="note">
     <strong>阅读边界（非产品评分、非推荐排行榜）：</strong>本页面展示 52 个固定版本本地配置在 <code>{meta["codebook_version"]}</code> 下的架构机制核对结果（开源读固定提交源码快照，闭源读官方文档推断；未安装或运行任何产品）。所有结构差异度 <code>d_obs</code> 必须连同<strong>证据覆盖率</strong>与<strong>理论上下界 [d_min, d_max]</strong> 一起阅读。
     <div class="meta-row">
