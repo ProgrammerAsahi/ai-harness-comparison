@@ -150,6 +150,12 @@ class Figures(Guarded):
                 self.assertEqual(root.tag, '{http://www.w3.org/2000/svg}svg')
                 self.assertTrue(root.get('viewBox').startswith('0 0 '))
 
+    def test_cross_harness_qwen_steps_and_visible_bars(self):
+        out = bf.cross_harness_qwen()
+        self.assertIn('504.1K · 16.1步 · 11/11', out)
+        self.assertNotIn('17.6步', out)
+        self.assertIn('fill="#b9cdc7" stroke="#7f9f97"', out)
+
 
 class Main(Guarded):
     def run_main(self):

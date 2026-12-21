@@ -74,22 +74,22 @@ def cross_harness_qwen():
   ('qwen3.8-flash（每壳 11 次）',296,[
    ('A07 DSH','202.8K · 12.6步 · 11/11',202.8,True),
    ('A04 Qwen Code','244.0K · 13.9步 · 11/11',244.0,False),
-   ('A06 MiMo Code','504.1K · 17.6步 · 11/11',504.1,False),
+   ('A06 MiMo Code','504.1K · 16.1步 · 11/11',504.1,False),
   ]),
  ]
  max_k=520.0
- bar_x,bar_max_w=172,350
+ bar_x,bar_max_w=168,356
  for gtitle,gy,rows in groups:
   b+=f'<text class="small" x="42" y="{gy}" font-weight="600">{html.escape(gtitle)}</text>'
   for idx,(name,stat,val,accent) in enumerate(rows):
    ry=gy+14+idx*46
    bw=max(44,round(bar_max_w*val/max_k))
-   fill='#dceee9' if accent else '#fff'
-   stroke='#85b8aa' if accent else '#cadbd8'
+   fill='#dceee9' if accent else '#b9cdc7'
+   stroke='#85b8aa' if accent else '#7f9f97'
    b+=f'<text class="label" x="42" y="{ry+23}">{html.escape(name)}</text>'
    b+=f'<rect x="{bar_x}" y="{ry}" width="{bar_max_w}" height="34" rx="7" fill="#f3f7f6" stroke="#cadbd8"/>'
    b+=f'<rect x="{bar_x}" y="{ry}" width="{bw}" height="34" rx="7" fill="{fill}" stroke="{stroke}"/>'
-   tx=bar_x+10 if bw>=175 else bar_x+bw+8
+   tx=bar_x+10 if bw>=160 else bar_x+bw+8
    b+=f'<text class="small" x="{tx}" y="{ry+22}">{html.escape(stat)}</text>'
  # Right panel: Link-check & hard-task behavioral divergence
  b+='<rect x="564" y="72" width="392" height="398" rx="12" fill="#edf4f0" stroke="#cadbd8"/>'

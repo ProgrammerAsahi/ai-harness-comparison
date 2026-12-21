@@ -40,7 +40,7 @@ WRITE_ORDER = ['00', '04', '05', '06', '07', '01', '08']
 # A heading or row that only the chapter's own integration step adds.
 SIGNATURES = {
     '01': '| Turn / Step / Run |', '04': '## 4.12 同源核心、不同产品', '05': '## 5.7 同一任务怎样在两个候选之间决定',
-    '06': '## 6.8 从规格表到可用能力', '07': '## 7.8 按能力选验收项', '08': '## 8.2 来源分成五种',
+    '06': '## 6.8 从规格表到可用能力', '07': '## 7.8 按能力选验收项', '08': '## 8.2 来源分成六种',
 }
 
 
@@ -422,7 +422,7 @@ Step 官方发布页的初始 HTML 仅为空壳。
         self.assertNotIn('**9 月 23 日增补：**', out)
         self.assertNotIn('Step 官方发布页的初始 HTML', out)
         self.assertIsNone(re.search(r'(?m)^\| Step Code／Step-5-Preview', out))
-        self.assertIn('\n## 8.2 来源分成五种，不混为一种结论\n', out)
+        self.assertIn('\n## 8.2 来源分成六种，不混为一种结论\n', out)
         self.assertIn('54 个主要编号档案的产品分类与章节映射；另有 H01—H04 四份维护观察档案', out)
 
     def test_replacements(self):
@@ -443,8 +443,9 @@ Step 官方发布页的初始 HTML 仅为空壳。
         out = self.run_fn(self.SAMPLE)
         self.assertNotIn('| Step Code／Step-5-Preview（增补） |', out)
         self.assertIn('|---|---|---|\n| 其他 | 丙 | 丁 |\n', out)
-        self.assertIn('## 8.2 来源分成五种，不混为一种结论', out)
-        self.assertIn('| 没有做过的实测结果 |\n| 作者私有题库运行记录 |', out)
+        self.assertIn('## 8.2 来源分成六种，不混为一种结论', out)
+        self.assertIn('| 没有做过的实测结果 |\n| 本报告公开受控运行 |', out)
+        self.assertIn('\n| 作者私有题库运行记录 |', out)
         self.assertIn('| [profile-coverage.json](../research/profile-coverage.json) | 58 份档案的结构覆盖与篇幅记录 |\n'
                       '| `research/review-core*.txt`', out)
         self.assertIn('包括手动添加的官方链接 |\n| [volatile-facts.json](../research/volatile-facts.json) |', out)

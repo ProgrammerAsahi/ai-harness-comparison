@@ -36,3 +36,8 @@ test('published HTML contains the exact controller early in head and one accessi
  assert.equal((html.match(/id="theme-toggle"/g)||[]).length,1);
  assert.match(html,/<button id="theme-toggle" type="button" aria-pressed="false">/);
 });
+test('dark diagram overrides stay scoped to screen media so dark-mode printing keeps light SVG colors',()=>{
+ const css=fs.readFileSync(new URL('./report-theme.css',import.meta.url),'utf8');
+ assert.match(css,/@media screen\{[\s\S]*?:root\[data-theme="dark"\] \.diagram svg rect\[fill="#b9cdc7"\][\s\S]*?\}/);
+ assert.doesNotMatch(css,/@media print\{[^}]*\.diagram svg rect/);
+});
