@@ -89,6 +89,15 @@ class PrivateBench(unittest.TestCase):
         self.assertIn('样本不足', totals)
         self.assertIn('不拆分', pb.render('synthetic-example', 'by-category', self.data, allow_synthetic=True))
         self.assertIn('不是现金', pb.render('synthetic-example', 'resources', self.data, allow_synthetic=True))
+        self.assertIn('| 组合 | 思考强度 |', pb.render('synthetic-example', 'by-category', self.data, allow_synthetic=True))
+        self.assertIn('| 组合 | 思考强度 | 上限', pb.render('synthetic-example', 'resources', self.data, allow_synthetic=True))
+
+    def test_render_notes_cross_harness_shared_models_when_present(self):
+        pilot2 = json.loads((pb.DATA / 'pilot-2.json').read_text())
+        scope = pb.render('pilot-2', 'scope', pilot2)
+        self.assertIn('除少数跨外壳对照型号', scope)
+        self.assertIn('Qwen3.8-27B（本机）', scope)
+        self.assertNotIn('每个模型只在一个外壳里测过', scope)
 
     def test_committed_aggregates_validate(self):
         files = sorted(f for f in pb.DATA.glob('*.json') if f.name != 'configs.json')
