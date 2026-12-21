@@ -28,9 +28,12 @@ function setup({blocked=false,hash='',stored=null,routes=null,index=null}={}) {
  return {elements,button,group,document,writes,redirects,context,flush(){for(const fn of timers.splice(0))fn?.();}};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-test('known old home anchors redirect, unknown and malformed anchors stay readable',()=>{
+test('known old home anchors redirect, unknown, prototype, and malformed anchors stay readable',()=>{
  assert.deepEqual(setup({hash:'#a01',routes:{a01:'read/a01.html#a01'}}).redirects,['../read/a01.html#a01']);
  assert.equal(setup({hash:'#%zz',routes:{}}).redirects.length,0);assert.equal(setup({hash:'#unknown',routes:{}}).redirects.length,0);
+ assert.equal(setup({hash:'#toString',routes:{a01:'read/a01.html#a01'}}).redirects.length,0);
+ assert.equal(setup({hash:'#constructor',routes:{a01:'read/a01.html#a01'}}).redirects.length,0);
+ assert.equal(setup({hash:'#__proto__',routes:{a01:'read/a01.html#a01'}}).redirects.length,0);
 });
 test('anchors missing from the page load the route table first, present anchors stay put',()=>{
  const s=setup({hash:'#chapter-3-h29'});const script=s.document.head.children[0];

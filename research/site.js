@@ -4,7 +4,7 @@
  // An anchor missing from this page may be an old single-page or positional ID: look it up in the route table.
  if(location.hash) {
   let anchor;try{anchor=decodeURIComponent(location.hash.slice(1));}catch{}
-  const go=()=>{const target=globalThis.HARNESS_ROUTES?.[anchor];if(target)location.replace(base+target);};
+  const go=()=>{const routes=globalThis.HARNESS_ROUTES;if(routes&&Object.hasOwn(routes,anchor)&&typeof routes[anchor]==='string')location.replace(base+routes[anchor]);};
   if(anchor&&!document.getElementById(anchor)) {
    if(globalThis.HARNESS_ROUTES)go();
    else {const script=document.createElement('script');script.src=base+'site-assets/legacy-routes.js';script.addEventListener('load',go);document.head.append(script);}

@@ -126,11 +126,19 @@
     toggle.setAttribute('aria-expanded', String(open));
     schedule({ layout: true, reveal: open });
   });
-  for (const entry of entries) {
-    entry.link.addEventListener('click', () => {
+  for (const link of nav.querySelectorAll('a[href^="#"]')) {
+    link.addEventListener('click', () => {
       if (window.innerWidth <= 740) {
         sidebar.classList.remove('expanded');
         toggle.setAttribute('aria-expanded', 'false');
+        // The clicked link is now hidden: hand focus on without overriding the anchor scroll.
+        const heading = document.getElementById(link.hash.slice(1));
+        if (heading?.focus) {
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+        } else {
+          toggle.focus?.();
+        }
         schedule({ layout: true });
       }
     });
