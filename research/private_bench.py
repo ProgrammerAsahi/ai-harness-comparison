@@ -321,7 +321,7 @@ def render(campaign, table, data=None, allow_synthetic=False):
             lines.append(f"- 运行时间：{s['period']['from']} 至 {s['period']['to']}。")
         r = data['runs']
         lines.append(f"- 登记 {r['registered']} 次；作废 {r['void']} 次（越界读取或环境故障，不进分母）；待人工评审 {r['pending_review']} 次、未跑完 {r['unfinished']} 次，都不计入“判过”。")
-        lines.append('- 判定：自动验收通过算做对；文档类还要通过盲评；超时、超步数、超预算都算没做对。')
+        lines.append('- 判定：自动验收通过算做对；文档类还要通过盲评；超时、超步数、超预算都算没做对。唯一的文档类题目在绝大多数组合中仍待盲评、未计入判过，因此下表多数组合覆盖 21 题（而非 22 题），按任务类型拆分时的“新增功能＋更新文档”列除已完成盲评的个别组合外实际仅含新增功能题。')
         lines.append(f"- 公开粒度：某组合判过的运行覆盖不足 {data['min_cell']['tasks']} 题或 {data['min_cell']['judged']} 次时，只列名称不给结果；"
                      '按任务类型拆分时，过小的类别并入相邻类别。')
         lines.append('- 资源上限各组合不同，“一步”在不同外壳里含义也不同，所以数字是各自默认上限下的结果，不是等资源比较。')
@@ -350,7 +350,7 @@ def render(campaign, table, data=None, allow_synthetic=False):
             n, total = c['api_usd_coverage']
             return '—' if c['api_usd_mean'] is None else f"US${c['api_usd_mean']:.2f}（{n}/{total} 次有完整用量）"
         body = ''.join(f"| {_combo(c)} | {c['effort']} | {cap(c)} | {usd(c)} | {'—' if c['minutes_median'] is None else str(c['minutes_median']) + ' 分钟'} | {'、'.join(c['harness_versions']) or '—'} |\n" for c in pub)
-        return note + head + body.rstrip('\n') + '\n\nAPI 等价按牌价折算，不是现金支出；订阅额度扣减另计。用量没有记全的运行不计入平均值。'
+        return note + head + body.rstrip('\n') + '\n\nAPI 等价按牌价折算，不是现金支出；订阅额度扣减另计。用量没有记全的运行不计入平均值；记全率较低的行，均值未必代表全部运行（尤其是超时运行）。'
     raise SystemExit(f'Unknown private-bench table {table}')
 
 

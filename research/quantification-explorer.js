@@ -48,6 +48,7 @@
     release_note: '发布说明',
     config_schema: '配置定义',
     issue_or_pr: '议题 / PR',
+    default_release: '当前发行默认',
     inferred: '公开文档推断',
   };
 
@@ -774,10 +775,10 @@
 
     el.mxCount.textContent = `显示 ${rows.length} / ${records.length} 个配置 · ${fields.length} / ${schema.fields.length} 个字段`;
 
-    const grpCells = groups.map(g => `<th colspan="${g.fields.length}">${esc(g.id)} · ${esc(g.name)}</th>`).join('');
+    const grpCells = groups.map(g => `<th scope="colgroup" colspan="${g.fields.length}">${esc(g.id)} · ${esc(g.name)}</th>`).join('');
     const fldCells = fields.map(f => {
       const shortQ = f.question.length > 26 ? `${f.question.slice(0, 25)}…` : f.question;
-      return `<th title="${esc(f.id + '：' + f.question)}"><div><code>${esc(f.id)}</code></div><div style="font-weight:500;color:var(--muted);margin-top:2px">${esc(shortQ)}</div></th>`;
+      return `<th scope="col" title="${esc(f.id + '：' + f.question)}"><div><code>${esc(f.id)}</code></div><div style="font-weight:500;color:var(--muted);margin-top:2px">${esc(shortQ)}</div></th>`;
     }).join('');
 
     const bodyRows = rows.map(rec => {
@@ -793,7 +794,7 @@
           refLine = `<div class="cfg-ref-metric">d=${fmtNum(m.d_obs)} · 覆 ${fmtPct(m.coverage)} · [${fmtNum(m.bounds[0], 2)},${fmtNum(m.bounds[1], 2)}]</div>`;
         }
       }
-      const sticky = `<td class="sticky-col">
+      const sticky = `<th scope="row" class="sticky-col">
         <div class="sticky-inner">
           <div class="cfg-title">
             <span class="cfg-code">${esc(rec.code)}</span>
@@ -808,7 +809,7 @@
           </div>
           ${refLine}
         </div>
-      </td>`;
+      </th>`;
 
       const cells = fields.map(f => {
         const entry = rec.fields[f.id];
@@ -1151,7 +1152,7 @@
           <div class="stat-label">理论上下界 [d_min, d_max]</div>
           <div class="stat-val">[${fmtNum(cmp.bounds[0], 2)}, ${fmtNum(cmp.bounds[1], 2)}]</div>
         </div>
-        <div class="stat-sub">区间宽度 ${fmtNum(width, 3)}（全部未知字段同取 0 或全取 1 时的最窄／最宽可能）</div>
+        <div class="stat-sub">区间宽度 ${fmtNum(width, 3)}（全部未知字段同取 0 或全取 1 时的最小／最大可能差异）</div>
       </div>
       <div class="stat-card ${gAffects ? 'gate-active' : ''}">
         <div>
@@ -1547,7 +1548,9 @@
         }
       }
       for (const u of evalRes.unknown) {
-        const ur = (schema.unknown_reasons && schema.unknown_reasons[u.unknown_reason]) || u.unknown_reason || '未知';
+        const ur = u.unknown_reason === 'unresolved_member'
+          ? '仅见疑似成员（证据未确认）'
+          : ((schema.unknown_reasons && schema.unknown_reasons[u.unknown_reason]) || u.unknown_reason || '未知');
         if (u.field) {
           reasonChips.push(`<button type="button" class="sc-reason-btn chip-unk" data-sc-inspect="${esc(rec.code)}.${esc(u.field)}" title="点击查看 ${esc(rec.code)} ${esc(u.field)} 证据">? ${esc(u.constraint.short)}：${esc(ur)}（${esc(u.field)}）</button>`);
         } else {

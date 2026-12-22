@@ -13,6 +13,7 @@ import {
   comparePair,
   comparePairWeighted,
   evaluateConstraints,
+  evaluateSingleConstraint,
   formatRouteHash,
   nearestNeighbours,
   normalizeGroupWeights,
@@ -216,4 +217,34 @@ test('custom scenario hash round-trips constraints/weights and tolerates malform
   assert.equal(clamped.weights.A, 1);
   assert.equal(clamped.weights.B, 1);
   assert.equal(clamped.weights.C, 2);
+});
+
+test('includes_any hard constraint treats unresolved set members as unknown rather than fail', () => {
+  const recUnresolved = {
+    code: 'B05',
+    closed: true,
+    fields: {
+      F20: { s: 'known', v: ['git_diff_only'], f: { unresolved: ['workspace_snapshot'] } },
+    },
+  };
+  const recAbsent = {
+    code: 'A09',
+    closed: false,
+    fields: {
+      F20: { s: 'known', v: ['git_diff_only'] },
+    },
+  };
+  const constraint = { id: 'snapshot', field: 'F20', op: 'includes_any', values: ['workspace_snapshot'] };
+  const resUnres = evaluateSingleConstraint(recUnresolved, constraint);
+  assert.equal(resUnres.status, 'unknown');
+  assert.equal(resUnres.unknown_reason, 'unresolved_member');
+  assert.deepEqual(resUnres.unresolved_matched, ['workspace_snapshot']);
+
+  const resAbsent = evaluateSingleConstraint(recAbsent, constraint);
+  assert.equal(resAbsent.status, 'fail');
+
+  const ev = evaluateConstraints(recUnresolved, [constraint]);
+  assert.equal(ev.overall, 'unknown');
+  assert.equal(ev.failed.length, 0);
+  assert.equal(ev.unknown.length, 1);
 });

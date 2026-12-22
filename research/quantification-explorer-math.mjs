@@ -395,9 +395,22 @@ export function evaluateSingleConstraint(record, constraint) {
   if (constraint.op === 'includes_any') {
     const arr = Array.isArray(val) ? val : [];
     const matched = arr.filter(x => constraint.values.includes(x));
-    return matched.length > 0
-      ? { id: constraint.id, status: 'pass', field: constraint.field, matched }
-      : { id: constraint.id, status: 'fail', field: constraint.field };
+    if (matched.length > 0) {
+      return { id: constraint.id, status: 'pass', field: constraint.field, matched };
+    }
+    const facets = entry.f || entry.facets;
+    const unres = facets && Array.isArray(facets.unresolved) ? facets.unresolved : [];
+    const matchedUnresolved = unres.filter(x => constraint.values.includes(x));
+    if (matchedUnresolved.length > 0) {
+      return {
+        id: constraint.id,
+        status: 'unknown',
+        unknown_reason: 'unresolved_member',
+        field: constraint.field,
+        unresolved_matched: matchedUnresolved,
+      };
+    }
+    return { id: constraint.id, status: 'fail', field: constraint.field };
   }
   return { id: constraint.id, status: 'unknown', field: constraint.field };
 }
