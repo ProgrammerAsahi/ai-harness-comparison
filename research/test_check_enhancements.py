@@ -186,6 +186,20 @@ class ContrastTest(unittest.TestCase):
         self.assertAlmostEqual(ce.contrast('#ffffff', '#000000'), 21.0)
         self.assertAlmostEqual(ce.contrast('#123456', '#123456'), 1.0)
 
+    def test_theme_roles_are_read_from_their_own_rules(self):
+        css = (pathlib.Path(__file__).resolve().parent / 'report-theme.css').read_text(encoding='utf-8')
+        self.assertEqual(ce.check_contrast(ce.CONTRAST_PAIRS, css)[1], [])
+        for old, new, role in (
+                ('--ink:#dce7e3', '--ink:#333f3b', '正文'),
+                ('svg text{fill:#d1e8d9}', 'svg text{fill:#40584a}', '图中强调模块')):
+            self.assertIn(old, css)
+            issues = ce.check_contrast(ce.CONTRAST_PAIRS, css.replace(old, new, 1))[1]
+            self.assertIn(role + ': insufficient dark text contrast', issues)
+        self.assertIn('color:#dce7e3', css)  # the old --ink colour is still used elsewhere
+        dim = ':root[data-theme="dark"] th{color:#25362d}'
+        self.assertIn('表头: insufficient dark text contrast', ce.check_contrast(ce.CONTRAST_PAIRS, css + dim)[1])
+        self.assertEqual(ce.check_contrast(ce.CONTRAST_PAIRS, css + '@media print{' + dim + '}')[1], [])
+
     def test_good_pair_in_css_passes(self):
         records, issues = check_contrast([('正文', '#ffffff', '#000000')], 'body{color:#ffffff;background:#000000}')
         self.assertEqual(issues, [])

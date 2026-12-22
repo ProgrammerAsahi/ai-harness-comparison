@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check report Markdown and its pinned source references."""
 
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
@@ -8,6 +9,87 @@ import sys
 from urllib.parse import unquote
 
 ROOT = Path(__file__).parent.parent
+
+
+class Ids(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        self.ids.update(value for key, value in attrs if key == 'id' and value)
+
+
+def markdown_anchors(text, anchor_ids):
+    """Explicit HTML ids plus heading anchors (GitHub slugs and build_report.mjs IDs).
+
+    anchor_ids is the content of anchor-ids.json. Its fixed headings are matched by heading
+    text alone, without the chapter part of the key.
+    """
+    text = re.sub(r'^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$', '', text, flags=re.M | re.S)
+    parser = Ids()
+    parser.feed(re.sub(r'`[^`\n]*`', '', text))
+    anchors = parser.ids
+    sections = anchor_ids.get('profile_sections', {})
+    fixed = {}
+    for key, value in anchor_ids.get('headings', {}).items():
+        fixed.setdefault(key.split('|', 1)[-1], []).append(value)
+
+    slugs = {}
+    h2 = h3 = tool = None
+    children = grandchildren = 0
+    for marks, title in re.findall(r'^(#{1,6})[ \t]+(.+?)[ \t#]*$', text, re.M):
+        title = re.sub(r'\[([^\]]*)\]\([^)]*\)|<[^>]+>', r'\1', title)
+        title = ' '.join(title.replace('`', '').replace('*', '').split())
+        slug = re.sub(r'[^\w\- ]', '', title.lower()).replace(' ', '-')
+        seen = slugs.get(slug, 0)
+        slugs[slug] = seen + 1
+        anchors.add(f'{slug}-{seen}' if seen else slug)
+
+        depth = len(marks)
+        ident = None
+        if depth == 2:
+            match = re.match(r'([ABCDH]\d{2}) ', title)
+            tool = match.group(1).lower() if match else None
+            number = re.match(r'(\d+)\.(\d+) ', title)
+            if tool:
+                ident = 'tool-' + tool
+            elif number:
+                ident = f's{number.group(1)}-{number.group(2)}'
+            else:
+                anchors.update(fixed.get(title, []))
+                ident = next(iter(fixed.get(title, [])), None)
+            h2, h3, children = ident, None, 0
+        elif depth >= 3:
+            if depth == 3:
+                if tool:
+                    ident = f'{tool}-{sections[title]}' if title in sections else None
+                elif title.isascii():
+                    ident = 'repo-' + re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
+                elif h2:
+                    children += 1
+                    ident = f'{h2}-{children}'
+                h3, grandchildren = ident, 0
+            elif h3:
+                grandchildren += 1
+                ident = f'{h3}-{grandchildren}'
+        if ident:
+            anchors.add(ident)
+    return anchors
+
+
+def target_anchors(target, root):
+    """Anchors of an HTML or Markdown file; None for other targets, which are not checked."""
+    suffix = target.suffix.lower()
+    if suffix in ('.html', '.htm'):
+        parser = Ids()
+        parser.feed(target.read_text(encoding='utf-8'))
+        return parser.ids
+    if suffix == '.md':
+        table = root / 'research/anchor-ids.json'
+        anchor_ids = json.loads(table.read_text(encoding='utf-8')) if table.exists() else {}
+        return markdown_anchors(target.read_text(encoding='utf-8'), anchor_ids)
+    return None
 
 
 def check_markdown(path, text, root=None):
@@ -34,6 +116,12 @@ def check_markdown(path, text, root=None):
             continue
         if not target.exists():
             issues.append(f'{path.name}: missing {url}')
+            continue
+        fragment = unquote(url.partition('#')[2])
+        if fragment:
+            anchors = target_anchors(target, root)
+            if anchors is not None and fragment not in anchors:
+                issues.append(f'{path.name}: missing anchor {url}')
 
     product_ids = re.findall(r'^## ([ABCD]\d{2}) ', text, re.M)
     if len(product_ids) != len(set(product_ids)):

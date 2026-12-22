@@ -185,7 +185,7 @@ class MarkdownCheckTest(unittest.TestCase):
         self.assertNotIn(f'{page}: unclosed code fence', issues)
 
     def test_missing_and_existing_local_links(self):
-        (self.tmp / 'there.md').write_text('x')
+        (self.tmp / 'there.md').write_text('## part\n')
         (self.tmp / 'sub').mkdir()
         (self.tmp / 'sub/img.svg').write_text('<svg/>')
         text = '[有](there.md) [图](sub/img.svg) [带锚点](there.md#part) [缺](gone.md)\n'
@@ -213,6 +213,21 @@ class MarkdownCheckTest(unittest.TestCase):
         self.assertIn('page.md: duplicate product ids', issues)
         issues, _ = self.run_check('## A01 甲\n\n## B02 乙\n\n## D01 丁\n')
         self.assertNotIn('page.md: duplicate product ids', issues)
+
+
+class FragmentTest(unittest.TestCase):
+    def test_cross_file_fragments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / 'b.md').write_text('<a id="a03"></a>\n## 6.11 实测\n## 小节 标题\n```\n# 代码注释\n```\n',
+                                      encoding='utf-8')
+            (tmp / 'c.html').write_text('<h2 id="s1-1">x</h2>', encoding='utf-8')
+            good = ['b.md#a03', 'b.md#s6-11', 'b.md#小节-标题', 'c.html#s1-1']
+            bad = ['b.md#no-such-id', 'c.html#no-such-id', 'b.md#代码注释']
+            text = ' '.join(f'[x]({url})' for url in good + bad)
+            issues, checked = cr.check_markdown(tmp / 'a.md', text)
+        self.assertEqual(checked, len(good + bad))
+        self.assertEqual(issues, [f'a.md: missing anchor {url}' for url in bad])
 
 
 class SourceCheckTest(unittest.TestCase):

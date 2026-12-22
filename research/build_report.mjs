@@ -11,6 +11,11 @@ const { marked }=process.env.HARNESS_NODE_MODULES
  : require('marked');
 const files=fs.readdirSync(path.join(root,'report')).filter(x=>x.endsWith('.md')).sort((a,b)=>a==='参考资料索引.md'?1:b==='参考资料索引.md'?-1:a.localeCompare(b,'en'));
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+// Raw HTML is limited to the profile anchors and comments. Anything else fails the build:
+// escaping alone is not enough, since an inline <pre> or <script> also stops Marked escaping the text after it.
+// The comment pattern rejects `<!-->` and `--!>`, which browsers treat as the end of a comment.
+const ANCHOR_OPEN=/^<a id="[abcdh]\d{2}">$/;
+const SAFE_HTML=/^(?:<a id="[abcdh]\d{2}"><\/a>|<!--(?!-?>)(?:(?!--!?>)[\s\S])*-->)$/;
 // The quick-selection page comes first but keeps its own ID, so numbered chapter anchors stay stable.
 const ENTRY='00-五分钟选型.md';let chapterNo=0;
 const chapterIds=new Map(files.map(f=>[f,f===ENTRY?'quick-start':`chapter-${++chapterNo}`]));
@@ -27,6 +32,11 @@ for(const f of files){
  const cid=chapterIds.get(f);const headings=[];let h2=null,h3=null,tool=null,childNo=0,grandNo=0;
  const tokens=marked.lexer(fs.readFileSync(path.join(root,'report',f),'utf8'));
  marked.walkTokens(tokens,t=>{
+  // Marked splits an inline anchor into two tokens; allow them only as an adjacent pair.
+  t.tokens?.forEach((open,i)=>{
+   const close=t.tokens[i+1];
+   if(open.type==='html' && ANCHOR_OPEN.test(open.raw) && close?.type==='html' && close.raw==='</a>')open.anchor=close.anchor=true;
+  });
   // Pipe-delimited rows parsed as prose usually mean a broken table boundary.
   if(t.type==='paragraph' && /^\s*\|[^\n]+\|\s*$/m.test(t.text)){
    throw Error(`Unrendered Markdown table rows in ${f}: ${t.text.split('\n')[0]}`);
@@ -38,6 +48,10 @@ for(const f of files){
   }
  });
  const renderer=new marked.Renderer();
+ renderer.html=function(t){
+  if(t.anchor||SAFE_HTML.test(t.raw.trim()))return t.text;
+  throw Error(`Unexpected raw HTML in ${f}: ${t.raw.trim().slice(0,80)}`);
+ };
  renderer.image=function(t){
   const isProfile=/^figures\/profiles\/[ABCDH]\d{2}(?:-[a-z-]+)?\.svg$/.test(t.href);
   const isGeneral=/^figures\/\d{2}-[a-z0-9-]+\.svg$/.test(t.href);

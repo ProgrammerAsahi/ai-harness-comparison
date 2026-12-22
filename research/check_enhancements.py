@@ -27,6 +27,22 @@ CONTRAST_PAIRS = [
     ('图注', '#a9c0b1', '#17231f'),
 ]
 
+DARK = ':root[data-theme="dark"]'
+# Role -> (foreground declarations, background declaration) in report-theme.css.
+# A declaration is (selector after DARK, property); a '--name' property is read from DARK itself.
+CONTRAST_BINDINGS = {
+    '正文': ([('', '--ink')], ('', '--paper')),
+    '次要文字': ([('', '--muted'), ('.nav-foot', 'color')], ('.sidebar', 'background')),
+    '链接': ([('', '--teal')], ('', '--paper')),
+    '已访问链接': ([('a:visited', 'color')], ('', '--paper')),
+    '表头': ([('th', 'color')], ('thead', 'background')),
+    '代码': ([('pre code', 'color')], ('pre', 'background')),
+    '目录当前项': ([('.sidebar nav a[aria-current="location"]', 'color')],
+              ('.sidebar nav a[aria-current="location"]', 'background')),
+    '图中强调模块': ([('.diagram svg text', 'fill')], ('.diagram svg rect[fill="#dceee9"]', 'fill')),
+    '图注': ([('.diagram figcaption', 'color')], ('.diagram', 'background')),
+}
+
 
 class Headings(HTMLParser):
     def __init__(self):
@@ -132,13 +148,86 @@ def contrast(a, b):
     return (y + .05) / (x + .05)
 
 
+def screen_declarations(css):
+    """Map (selector, property) to the winning value of unconditional and screen rules.
+
+    Print and other conditional at-rules are skipped. Cascade is resolved per identical
+    selector (source order and !important), not across different selectors.
+    """
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    found = {}
+    stack = []  # open blocks: (prelude, applies on screen)
+    start = 0
+    for match in re.finditer(r'[{}]', css):
+        chunk = css[start:match.start()]
+        start = match.end()
+        if match.group() == '{':
+            prelude = ' '.join(chunk.rsplit(';', 1)[-1].split())
+            applies = not stack or stack[-1][1]
+            if prelude.startswith('@'):
+                applies = applies and prelude.replace(' ', '') == '@mediascreen'
+            stack.append((prelude, applies))
+            continue
+        if not stack:
+            continue
+        prelude, applies = stack.pop()
+        if not applies or prelude.startswith('@'):
+            continue
+        for declaration in chunk.split(';'):
+            prop, colon, value = declaration.partition(':')
+            if not colon:
+                continue
+            prop, value = prop.strip().lower(), value.strip()
+            important = value.lower().endswith('!important')
+            if important:
+                value = value[:-len('!important')].strip()
+            if prop == 'background-color':
+                prop = 'background'
+            for selector in prelude.split(','):
+                key = (selector.strip().replace("'", '"'), prop)
+                if important or not found.get(key, ('', False))[1]:
+                    found[key] = (value, important)
+    return {key: value for key, (value, _) in found.items()}
+
+
+def theme_colour(declarations, selector, prop):
+    """Return the dark-theme colour as #rrggbb, or None if it is absent or not a plain colour."""
+    key = DARK if prop.startswith('--') else (DARK + ' ' + selector).strip()
+    value = declarations.get((key, prop), '')
+    variable = re.fullmatch(r'var\(\s*(--[\w-]+)\s*\)', value)
+    if variable:
+        value = declarations.get((DARK, variable.group(1)), '')
+    value = value.lower()
+    if re.fullmatch('#[0-9a-f]{3}', value):
+        value = '#' + ''.join(char * 2 for char in value[1:])
+    return value if re.fullmatch('#[0-9a-f]{6}', value) else None
+
+
 def check_contrast(pairs, css):
+    """Check each (role, foreground, background) pair against the stylesheet.
+
+    Pairs listed in CONTRAST_PAIRS are measured on the colours their bound rules declare.
+    Any other pair is measured as given and only needs both colours to occur in the CSS.
+    """
     ratios = []
     issues = []
+    declarations = screen_declarations(css)
     for name, fg, bg in pairs:
-        ratio = contrast(fg, bg)
+        if (name, fg, bg) in CONTRAST_PAIRS:
+            foregrounds, background = CONTRAST_BINDINGS[name]
+            actual_bg = theme_colour(declarations, *background)
+            actual = [theme_colour(declarations, *item) for item in foregrounds]
+            if actual_bg is None or None in actual:
+                issues.append(name + ': theme rule colour not found')
+                continue
+            differs = actual_bg != bg or any(colour != fg for colour in actual)
+            ratio, fg = min((contrast(colour, actual_bg), colour) for colour in actual)
+            bg = actual_bg
+        else:
+            differs = fg not in css or bg not in css
+            ratio = contrast(fg, bg)
         ratios.append(dict(element=name, foreground=fg, background=bg, ratio=round(ratio, 2)))
-        if fg not in css or bg not in css:
+        if differs:
             issues.append(name + ': contrast test color differs from theme')
         if ratio < 4.5:
             issues.append(name + ': insufficient dark text contrast')

@@ -271,6 +271,21 @@ class ContentCheckTest(Base):
         self.assert_found(html, md, self.fx.manifest(html, md), "Unrendered source reference")
 
 
+class FragmentTest(unittest.TestCase):
+    def test_cross_file_fragments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp) / "page.html"
+            explorer = pathlib.Path(tmp) / "explorer.html"
+            page.write_text('<p id="s6-11">x</p>', encoding="utf-8")
+            explorer.write_text("<p>x</p>", encoding="utf-8")
+            self.assertTrue(cq.missing_fragment(page, "no-such-id"))
+            self.assertTrue(cq.missing_fragment(explorer, "no-such-id"))
+            self.assertTrue(cq.missing_fragment(page, "matrix"))
+            self.assertFalse(cq.missing_fragment(page, "s6-11"))
+            for route in ("matrix", "compare=A01,A02", "scenario&gate=1"):
+                self.assertFalse(cq.missing_fragment(explorer, route))
+
+
 class SourceCheckTest(Base):
     COMMIT = "0123456789abcdef0123456789abcdef01234567"
 

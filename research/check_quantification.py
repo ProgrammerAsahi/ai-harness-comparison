@@ -55,6 +55,16 @@ def parse_html(page):
     return parser
 
 
+def missing_fragment(target, fragment):
+    """True if a link to an existing HTML file names an id that the file does not have."""
+    if not fragment or target.suffix.lower() != ".html" or not target.is_file():
+        return False
+    # The explorer's hash is its view router (parseRouteHash), not a DOM id.
+    if target.name == "explorer.html" and re.match(r"(matrix|compare|scenario)($|[&=])", fragment):
+        return False
+    return fragment not in parse_html(target.read_text(encoding="utf-8")).ids
+
+
 def candidate_fields(markdown):
     body = markdown.split("<!-- REFERENCES:GENERATED -->")[0]
     return re.findall(r"^\| (F\d{2}) \|", body, re.M)
@@ -147,7 +157,9 @@ def check_explorer(dir_path, root):
         parsed = urlsplit(link)
         if parsed.scheme or parsed.netloc or not parsed.path:
             continue
-        check(issues, (dir_path / unquote(parsed.path)).resolve().exists(), f"Missing explorer local link: {link}")
+        target = (dir_path / unquote(parsed.path)).resolve()
+        check(issues, target.exists(), f"Missing explorer local link: {link}")
+        check(issues, not missing_fragment(target, unquote(parsed.fragment)), f"Missing explorer anchor: {link}")
 
     personal_re = re.compile(
         r"(?:^|[\s\"'`(\[])/(?:home|Users)/(?!(?:node|dify|user|ubuntu|runner|app|workspace|sandbox)/)[a-zA-Z0-9._-]+/"
@@ -207,7 +219,9 @@ def main():
         if not parsed.path:
             check(issues, unquote(parsed.fragment) in parser.ids, f"Missing anchor: {link}")
         else:
-            check(issues, (DIR / unquote(parsed.path)).resolve().exists(), f"Missing local target: {link}")
+            target = (DIR / unquote(parsed.path)).resolve()
+            check(issues, target.exists(), f"Missing local target: {link}")
+            check(issues, not missing_fragment(target, unquote(parsed.fragment)), f"Missing anchor: {link}")
         local_links += 1
 
     for record in manifest["figures"]:
