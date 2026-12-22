@@ -4,7 +4,8 @@ and bipartite identifiability audit of public research/private-bench/configs.jso
 
 Strictly read-only on committed data:
 - Uses real adjudication-2 52-config dataset (fields-0.11).
-- Inspects only public configuration metadata in research/private-bench/configs.json
+- Inspects only public configuration metadata in research/private-bench/configs.json and, to tell the
+  design graph from the published-data graph, the per-config status of the public aggregates beside it
   (never reads private ledgers and never uses synthetic benchmark results).
 
 Usage:
@@ -13,6 +14,7 @@ Usage:
 """
 import argparse
 import json
+import random
 import statistics
 import sys
 from collections import Counter, defaultdict
@@ -46,6 +48,174 @@ def model_chain_distance(left, right, fmap):
     cov = len(diffs) / len(MODEL_CHAIN_FIELDS)
     d_obs = sum(diffs) / len(diffs) if diffs else None
     return d_obs, cov
+
+
+def _spearman(xs, ys):
+    return td.spearman(xs, ys) if len(xs) > 1 else None
+
+
+def random_field_reference(records, schema, full_dist, observed_rho, subset_size=len(MODEL_CHAIN_FIELDS),
+                           n_draws=200, seed=42, min_coverage=0.8):
+    """Where does the model-coupling rho fall among random field subsets of the same size?
+
+    Each draw samples `subset_size` main fields and correlates their sub-distance with D_structure under
+    the same rules as D_model_chain: plain mean of field differences, pairs below `min_coverage` skipped.
+    The percentile is the share of draws below `observed_rho`, counting ties as half."""
+    if n_draws < 1:
+        raise ValueError("n_draws must be >= 1")
+    n = len(records)
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    full = [full_dist[i][j] for i, j in pairs]
+    columns = {f["id"]: [td.field_diff(f, records[i]["fields"][f["id"]], records[j]["fields"][f["id"]])
+                         for i, j in pairs] for f in schema["fields"]}
+    field_ids = list(columns)
+    rng = random.Random(seed)
+    rhos, pair_counts = [], []
+    for _ in range(n_draws):
+        subset = rng.sample(field_ids, subset_size)
+        xs, ys = [], []
+        for d_full, *diffs in zip(full, *(columns[fid] for fid in subset)):
+            known = [d for d in diffs if d is not None]
+            if known and len(known) / subset_size >= min_coverage:
+                xs.append(d_full)
+                ys.append(sum(known) / len(known))
+        pair_counts.append(len(xs))
+        rho = _spearman(xs, ys)
+        if rho is not None:
+            rhos.append(rho)
+    percentile = None
+    if rhos and observed_rho is not None:
+        below = sum(r < observed_rho - 1e-12 for r in rhos)
+        ties = sum(abs(r - observed_rho) <= 1e-12 for r in rhos)
+        percentile = (below + 0.5 * ties) / len(rhos)
+    return {
+        "draws": n_draws,
+        "defined_draws": len(rhos),
+        "seed": seed,
+        "subset_size": subset_size,
+        "field_pool_size": len(field_ids),
+        "median_evaluated_pairs": statistics.median(pair_counts),
+        "spearman_median": sa.round4(statistics.median(rhos)) if rhos else None,
+        "spearman_p05": sa.round4(sa.quantile(rhos, 0.05)),
+        "spearman_p95": sa.round4(sa.quantile(rhos, 0.95)),
+        "observed_model_chain_spearman": sa.round4(observed_rho),
+        "observed_percentile": sa.round4(percentile),
+    }
+
+
+def chain_vs_remaining_fields(records, schema, min_coverage=0.8):
+    """Spearman of D_model_chain vs D_structure rebuilt without the 5 coupling fields.
+
+    Removes the part-whole overlap built into the D_structure comparison. The remaining fields keep the
+    structural rules: equal weight per surviving group (group C disappears entirely), equal weight per
+    surviving field inside a group, and the F25 gate."""
+    fmap = {f["id"]: f for f in schema["fields"]}
+    groups = []
+    for g in schema.get("groups", ()):
+        kept = [fid for fid in g["fields"] if fid not in MODEL_CHAIN_FIELDS]
+        if kept:
+            groups.append({**g, "fields": kept})
+    reduced = {"fields": [f for f in schema["fields"] if f["id"] not in MODEL_CHAIN_FIELDS], "groups": groups}
+    chain, rest = [], []
+    for i in range(len(records) if groups else 0):
+        for j in range(i + 1, len(records)):
+            left, right = records[i]["fields"], records[j]["fields"]
+            dc, cov = model_chain_distance(left, right, fmap)
+            dr = sa.pair_distance(left, right, reduced)["d_obs"]
+            if dc is None or cov < min_coverage or dr is None:
+                continue
+            chain.append(dc)
+            rest.append(dr)
+    return {
+        "excluded_fields": list(MODEL_CHAIN_FIELDS),
+        "remaining_field_count": len(reduced["fields"]),
+        "remaining_groups": [g["id"] for g in groups],
+        "evaluated_pairs": len(chain),
+        "spearman_model_chain_vs_remaining": sa.round4(_spearman(chain, rest)),
+    }
+
+
+def _graph_components(edges):
+    """Connected components of (harness, model) edges as (harness set, model set, edge set) triples."""
+    comps = []
+    for h, m in sorted(edges):
+        hs, ms, es = {h}, {m}, {(h, m)}
+        apart = []
+        for comp in comps:
+            if h in comp[0] or m in comp[1]:
+                hs, ms, es = hs | comp[0], ms | comp[1], es | comp[2]
+            else:
+                apart.append(comp)
+        comps = apart + [(hs, ms, es)]
+    return sorted(comps, key=lambda c: min(c[0]))
+
+
+def _cyclic_subgraphs(edges):
+    """What is left of a connected graph, component by component, once every bridge edge is removed."""
+    def on_cycle(h, m):
+        return any(h in hs and m in ms for hs, ms, _ in _graph_components(edges - {(h, m)}))
+    return _graph_components({e for e in edges if on_cycle(*e)})
+
+
+def summarize_bipartite_graph(config_edges):
+    """Size, components, independent cycles (E - V + C) and local identifiability of a harness x model graph.
+
+    `config_edges` holds one (harness code, model) per config; configs that differ only in effort collapse
+    into one edge. `structure` is a necessary-condition label, not proof of identifiability:
+      single_harness - harness and model effects cannot be separated at all;
+      tree           - several harnesses joined without a cycle: additive effects only, no spare contrast;
+      cyclic         - has an independent cycle, so additivity can be checked on `cycle_subgraphs`."""
+    counts = Counter(config_edges)
+    edges = set(counts)
+    harnesses, models = {h for h, _ in edges}, {m for _, m in edges}
+    comps = _graph_components(edges)
+    rows = []
+    for hs, ms, es in comps:
+        cycles = len(es) - len(hs) - len(ms) + 1
+        rows.append({
+            "harness_codes": sorted(hs),
+            "models": sorted(ms),
+            "config_count": sum(counts[e] for e in es),
+            "edge_count": len(es),
+            "independent_cycles": cycles,
+            "structure": "cyclic" if cycles else ("tree" if len(hs) > 1 else "single_harness"),
+            "cycle_subgraphs": [{
+                "harness_codes": sorted(ch),
+                "models": sorted(cm),
+                "edge_count": len(ce),
+                "independent_cycles": len(ce) - len(ch) - len(cm) + 1,
+            } for ch, cm, ce in _cyclic_subgraphs(es)],
+        })
+    return {
+        "config_count": sum(counts.values()),
+        "harness_count": len(harnesses),
+        "model_count": len(models),
+        "node_count": len(harnesses) + len(models),
+        "edge_count": len(edges),
+        "connected_components": len(comps),
+        "independent_cycles": len(edges) - len(harnesses) - len(models) + len(comps),
+        "components": rows,
+    }
+
+
+def design_and_published_graphs(config_edges, published_ids):
+    """Graph of every listed config vs graph of the configs whose results are published.
+
+    `config_edges` maps config id -> (harness code, model). Nodes left without a published edge are not in
+    the published graph; they are listed separately so that they do not vanish unnoticed."""
+    published = {cid: e for cid, e in config_edges.items() if cid in published_ids}
+    published_edges = set(published.values())
+    design_graph = summarize_bipartite_graph(config_edges.values())
+    published_graph = summarize_bipartite_graph(published.values())
+    for comp in design_graph["components"]:
+        comp["published_config_count"] = sum(h in comp["harness_codes"] for h, _ in published.values())
+        comp["published_edge_count"] = sum(h in comp["harness_codes"] for h, _ in published_edges)
+    published_graph["unpublished_configs"] = sorted(set(config_edges) - set(published))
+    for key, side in (("harnesses_without_published_edges", 0), ("models_without_published_edges", 1)):
+        published_graph[key] = sorted({e[side] for e in config_edges.values()} - {e[side] for e in published_edges})
+    published_graph["design_components_without_published_edges"] = [
+        c["harness_codes"] for c in design_graph["components"] if not c["published_edge_count"]]
+    return {"design_graph": design_graph, "published_data_graph": published_graph}
 
 
 def analyze_bipartite_configs(configs_path: Path):
@@ -103,12 +273,14 @@ def analyze_bipartite_configs(configs_path: Path):
     shared_models = {m: sorted(hs) for m, hs in m_to_h.items() if len(hs) > 1}
     # Check whether any non-synthetic aggregate JSON exists alongside configs.json
     real_aggregates = []
+    published_ids = set()
     for p in sorted(configs_path.parent.glob("*.json")):
         if p.name == "configs.json":
             continue
         obj = json.loads(p.read_text(encoding="utf-8"))
         if obj.get("synthetic") is not True:
             real_aggregates.append(p.name)
+            published_ids.update(c["id"] for c in obj.get("configs", []) if c.get("status") == "published")
 
     return {
         "total_configs": len(edges),
@@ -120,10 +292,11 @@ def analyze_bipartite_configs(configs_path: Path):
         "min_bridges_to_connect": max(0, len(components) - 1),
         "components": components,
         "published_real_aggregates": real_aggregates,
+        **design_and_published_graphs({e["config"]: (e["tool"], e["model"]) for e in edges}, published_ids),
     }
 
 
-def run_analysis(root: Path = HERE, repo_root: Path = ROOT):
+def run_analysis(root: Path = HERE, repo_root: Path = ROOT, reference_draws: int = 200, reference_seed: int = 42):
     schema, records = sa.load_adjudicated_dataset(root)
     fmap = {f["id"]: f for f in schema["fields"]}
     n = len(records)
@@ -252,6 +425,9 @@ def run_analysis(root: Path = HERE, repo_root: Path = ROOT):
             "median_d_model_chain": round(statistics.median(pair_chain), 4),
             "structurally_close_but_chain_far": divergent_pairs[:10],
             "structurally_far_but_chain_close": convergent_chain[:10],
+            "random_field_reference": random_field_reference(
+                records, schema, full_dist, rho_struct_vs_chain, n_draws=reference_draws, seed=reference_seed),
+            "chain_vs_remaining_fields": chain_vs_remaining_fields(records, schema),
         },
         "private_bench_bipartite": bipartite,
         "private_bench_harness_profiles": bench_harness_profiles,
@@ -276,8 +452,15 @@ def main():
     print(f"Structure vs Model-Chain (n={sd['evaluated_pairs_cov_ge_80pct']} pairs): spearman={sd['spearman_structure_vs_model_chain']}, med_struct={sd['median_d_structure']}, med_chain={sd['median_d_model_chain']}")
     print("Structurally close but chain far (top 5):", sd["structurally_close_but_chain_far"][:5])
     print("Structurally far but chain close (top 5):", sd["structurally_far_but_chain_close"][:5])
+    print("Random 5-field reference:", json.dumps(sd["random_field_reference"], ensure_ascii=False))
+    print("Model-chain vs remaining fields:", json.dumps(sd["chain_vs_remaining_fields"], ensure_ascii=False))
     bp = res["private_bench_bipartite"]
     print(f"Private-bench bipartite: {bp['total_configs']} configs, {bp['unique_harnesses']} harnesses, {bp['unique_models']} models, components={bp['connected_components']}, shared_models={bp['shared_models_across_harnesses']}, real_aggregates={bp['published_real_aggregates']}")
+    for name in ("design_graph", "published_data_graph"):
+        g = bp[name]
+        cyclic = [s["harness_codes"] for c in g["components"] for s in c["cycle_subgraphs"]]
+        print(f"  {name}: {g['config_count']} configs, {g['harness_count']} harnesses, {g['model_count']} models, edges={g['edge_count']}, components={g['connected_components']}, independent_cycles={g['independent_cycles']}, cyclic={cyclic}")
+    print(f"  design components without published edges: {bp['published_data_graph']['design_components_without_published_edges']}")
 
 
 if __name__ == "__main__":

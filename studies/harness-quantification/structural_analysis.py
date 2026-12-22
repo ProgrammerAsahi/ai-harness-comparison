@@ -2,7 +2,8 @@
 """MIT. Empirical structural lineage, clustering, and 4-perturbation robustness analysis on adjudication-2 (52 configs).
 
 Implements methodology report §9.6 (four perturbation families) and §10.1-§10.4
-(interpretable structural families, lineage vs convergence, cluster validation)
+(interpretable structural families, lineage vs convergence, cluster validation), plus
+coding-dispute resampling, a quarter-weight gate scenario and closed-source missingness controls,
 using pure Python standard library (zero external numeric packages).
 
 Usage:
@@ -22,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import adjudicate as adj  # noqa: E402
+import compare_codings as cc  # noqa: E402
 import trial_distance as td  # noqa: E402
 import validate_data as vd  # noqa: E402
 
@@ -29,6 +31,12 @@ KNOWN = td.KNOWN
 GATE = td.GATE
 DEPENDENTS = td.DEPENDENTS
 DEFAULT_GATE = 0.75
+F25_QUARTER_GATE = "f25_quarter_gate"
+GATE_MODES = (None, F25_QUARTER_GATE)
+DISPUTE_ROUND = "recode-2"
+DISPUTE_CODERS = ("gpt", "gemini")
+DISPUTE_OUTCOMES = ("value_differs", "status_differs")
+ROBUSTNESS_K = 4
 RELATED_MAP = {(a, b): why for a, b, why in td.RELATED}
 RELATED_MAP.update({(b, a): why for a, b, why in td.RELATED})
 
@@ -101,8 +109,16 @@ def field_diff_with_facets(field, x, y, facet_mode=None):
     return base
 
 
-def pair_distance(left, right, schema, group_weights=None, gate_cost=DEFAULT_GATE, facet_mode=None):
-    """Weighted pairwise Gower-family distance matching trial_distance.distance() when equal-weighted."""
+def pair_distance(left, right, schema, group_weights=None, gate_cost=DEFAULT_GATE, facet_mode=None, gate_mode=None):
+    """Weighted pairwise Gower-family distance matching trial_distance.distance() when equal-weighted.
+
+    gate_mode=F25_QUARTER_GATE replaces the gate-cost rule: F25 always carries one field share (1/4) of
+    group G with an ordinary 0/1 difference, and F26-F28 count only when both sides have the capability.
+    Otherwise their 3/4 share is not applicable: it leaves the denominator of d_obs, coverage and bounds
+    instead of counting as unknown. gate_cost is unused in that mode. An unknown F25 still leaves the
+    whole group unknown."""
+    if gate_mode not in GATE_MODES:
+        raise ValueError(f"Unknown gate_mode {gate_mode!r}")
     fmap = {f["id"]: f for f in schema["fields"]}
     groups = schema["groups"]
     if group_weights is None:
@@ -115,6 +131,7 @@ def pair_distance(left, right, schema, group_weights=None, gate_cost=DEFAULT_GAT
 
     known = 0.0
     contrib = 0.0
+    applicable = 1.0
     for g in groups:
         gw = gw_map[g["id"]]
         if gw == 0.0:
@@ -126,7 +143,10 @@ def pair_distance(left, right, schema, group_weights=None, gate_cost=DEFAULT_GAT
             gx, gy = left[GATE], right[GATE]
             if gx["status"] in KNOWN and gy["status"] in KNOWN:
                 px, py = gx["value"] == "present", gy["value"] == "present"
-                if px != py:
+                if gate_mode == F25_QUARTER_GATE and not (px and py):
+                    gk, gc = fw, fw * float(px != py)
+                    applicable -= gw - fw
+                elif px != py:
                     gk, gc = gw, gw * gate_cost
                 elif not px:
                     gk, gc = gw, 0.0
@@ -147,10 +167,13 @@ def pair_distance(left, right, schema, group_weights=None, gate_cost=DEFAULT_GAT
         contrib += gc
 
     d_obs = contrib / known if known > 0 else None
+    if applicable != 1.0:
+        known, contrib = known / applicable, contrib / applicable
     return {"d_obs": d_obs, "coverage": known, "bounds": (contrib, min(1.0, contrib + (1.0 - known)))}
 
 
-def build_distance_matrix(records, schema, group_weights=None, gate_cost=DEFAULT_GATE, facet_mode=None):
+def build_distance_matrix(records, schema, group_weights=None, gate_cost=DEFAULT_GATE, facet_mode=None,
+                          gate_mode=None):
     """Compute full symmetric N x N distance, coverage, and bounds tables."""
     n = len(records)
     dist = [[0.0] * n for _ in range(n)]
@@ -159,7 +182,8 @@ def build_distance_matrix(records, schema, group_weights=None, gate_cost=DEFAULT
     bmax = [[0.0] * n for _ in range(n)]
     for i in range(n):
         for j in range(i + 1, n):
-            r = pair_distance(records[i]["fields"], records[j]["fields"], schema, group_weights, gate_cost, facet_mode)
+            r = pair_distance(records[i]["fields"], records[j]["fields"], schema, group_weights, gate_cost, facet_mode,
+                              gate_mode)
             d = r["d_obs"] if r["d_obs"] is not None else 1.0
             dist[i][j] = dist[j][i] = d
             cov[i][j] = cov[j][i] = r["coverage"]
@@ -355,7 +379,279 @@ def cluster_signature(group_indices, all_records, schema, top_n=5):
     return scored[:top_n]
 
 
-def run_analysis(root: Path = HERE, mc_draws: int = 1000, seed: int = 20261218):
+class FieldCodeKernel:
+    """Repeated default-weight distance matrices over records whose entries are swapped between draws.
+
+    Every distinct (field, value) becomes a small integer code and each per-field difference is looked up
+    instead of recomputed. The arithmetic follows pair_distance() step by step, so the matrices are
+    exactly those of build_distance_matrix() with default arguments."""
+
+    UNKNOWN = 0
+
+    def __init__(self, schema):
+        self.schema = schema
+        self.fields = {f["id"]: f for f in schema["fields"]}
+        self.entries = {fid: [None] for fid in self.fields}
+        self.index = {fid: {} for fid in self.fields}
+        self.tables = {fid: [[None]] for fid in self.fields}
+        self.present = set()
+
+    def code(self, fid, entry):
+        if entry["status"] not in KNOWN:
+            return self.UNKNOWN
+        value = entry.get("value")
+        key = tuple(sorted(value)) if isinstance(value, list) else value
+        if key in self.index[fid]:
+            return self.index[fid][key]
+        entries, table = self.entries[fid], self.tables[fid]
+        new = len(entries)
+        self.index[fid][key] = new
+        entries.append({"status": entry["status"], "value": value})
+        row = [None] + [td.field_diff(self.fields[fid], entries[new], e) for e in entries[1:]]
+        for old in range(new):
+            table[old].append(row[old])
+        table.append(row)
+        if fid == GATE and value == "present":
+            self.present.add(new)
+        return new
+
+    def encode(self, records):
+        """field id -> list of codes, one per record."""
+        return {fid: [self.code(fid, r["fields"][fid]) for r in records] for fid in self.fields}
+
+    def matrices(self, columns):
+        """(distance, coverage) matrices; pairs without any comparable field get distance 1.0."""
+        n = len(next(iter(columns.values())))
+        gw = 1.0 / len(self.schema["groups"])
+        plan = []
+        for g in self.schema["groups"]:
+            gated = GATE in g["fields"]
+            fids = DEPENDENTS if gated else g["fields"]
+            plan.append((gated, gw / len(g["fields"]), [(self.tables[f], columns[f]) for f in fids]))
+        gate = columns.get(GATE)
+        dist = [[0.0] * n for _ in range(n)]
+        cov = [[1.0] * n for _ in range(n)]
+        for i in range(n):
+            rows = [(gated, fw, [(table[col[i]], col) for table, col in cols]) for gated, fw, cols in plan]
+            for j in range(i + 1, n):
+                known = contrib = 0.0
+                for gated, fw, cols in rows:
+                    gk = gc = 0.0
+                    if gated:
+                        if not gate[i] or not gate[j]:
+                            continue
+                        px, py = gate[i] in self.present, gate[j] in self.present
+                        if px != py:
+                            known += gw
+                            contrib += gw * DEFAULT_GATE
+                            continue
+                        if not px:
+                            known += gw
+                            continue
+                        gk = fw
+                    for row, col in cols:
+                        d = row[col[j]]
+                        if d is not None:
+                            gk += fw
+                            gc += fw * d
+                    known += gk
+                    contrib += gc
+                dist[i][j] = dist[j][i] = contrib / known if known > 0 else 1.0
+                cov[i][j] = cov[j][i] = known
+        return dist, cov
+
+
+def quantile(values, q):
+    """Lower empirical quantile, the same index rule as the weight Monte Carlo summary."""
+    xs = sorted(values)
+    return xs[int(q * (len(xs) - 1))] if xs else None
+
+
+def round4(x):
+    return None if x is None else round(x, 4)
+
+
+def neighbour_agreement(base_top3, other_top3):
+    """(share of configs keeping their Top-1 neighbour, mean share of Top-3 neighbours kept)."""
+    n = len(base_top3)
+    top1 = sum(a[:1] == b[:1] for a, b in zip(base_top3, other_top3)) / n
+    top3 = sum(len(set(a) & set(b)) / max(1, len(a)) for a, b in zip(base_top3, other_top3)) / n
+    return top1, top3
+
+
+def partition_labels(dist, k=ROBUSTNESS_K):
+    """UPGMA labels cut at k clusters (at n when there are fewer than k points)."""
+    n = len(dist)
+    return cut_upgma(n, upgma_clustering(dist)[0], min(k, n))[0]
+
+
+def load_coder_disputes(root, records, schema, round_name=DISPUTE_ROUND):
+    """Main fields on which the two raw codings of a round differ in status or value (facets ignored)."""
+    codings = td.codings_for_round(round_name, root)
+    ca, cb = DISPUTE_CODERS
+    disputes = []
+    for idx, r in enumerate(records):
+        pair = codings.get(r["id"], {})
+        if ca not in pair or cb not in pair:
+            raise RuntimeError(f"{r['id']}: missing {ca}/{cb} coding of {round_name}")
+        for f in schema["fields"]:
+            a, b = pair[ca]["fields"][f["id"]], pair[cb]["fields"][f["id"]]
+            outcome = cc.compare_entry(f, a, b)["outcome"]
+            if outcome in DISPUTE_OUTCOMES:
+                disputes.append({"index": idx, "field": f["id"], "outcome": outcome, "a": a, "b": b})
+    return disputes
+
+
+def coding_dispute_resampling(records, schema, disputes, n_draws=200, seed=42, k=ROBUSTNESS_K):
+    """Monte Carlo over coding error: every disputed field independently takes coder A's or coder B's raw
+    entry with probability 1/2; undisputed fields keep the adjudicated reading. Each draw is compared
+    with the adjudicated baseline."""
+    if n_draws < 1:
+        raise ValueError("n_draws must be >= 1")
+    kernel = FieldCodeKernel(schema)
+    base_cols = kernel.encode(records)
+    options = [(d["index"], d["field"], kernel.code(d["field"], d["a"]), kernel.code(d["field"], d["b"]))
+               for d in disputes]
+    base, _ = kernel.matrices(base_cols)
+    base_vec, base_top3, base_labels = upper_triangle(base), top_k_neighbours(base, 3), partition_labels(base, k)
+    rng = random.Random(seed)
+    rhos, top1s, top3s, aris = [], [], [], []
+    for _ in range(n_draws):
+        cols = {fid: list(col) for fid, col in base_cols.items()}
+        for idx, fid, a, b in options:
+            cols[fid][idx] = a if rng.random() < 0.5 else b
+        dist, _ = kernel.matrices(cols)
+        rho = td.spearman(base_vec, upper_triangle(dist))
+        if rho is not None:
+            rhos.append(rho)
+        top1, top3 = neighbour_agreement(base_top3, top_k_neighbours(dist, 3))
+        top1s.append(top1)
+        top3s.append(top3)
+        aris.append(adjusted_rand_index(base_labels, partition_labels(dist, k)))
+    outcomes = Counter(d["outcome"] for d in disputes)
+    return {
+        "round": DISPUTE_ROUND,
+        "coders": list(DISPUTE_CODERS),
+        "draws": n_draws,
+        "seed": seed,
+        "disputed_field_count": len(disputes),
+        "disputed_by_outcome": {o: outcomes[o] for o in DISPUTE_OUTCOMES},
+        "configs_with_disputes": len({d["index"] for d in disputes}),
+        "spearman_median": round4(statistics.median(rhos)) if rhos else None,
+        "spearman_p05": round4(quantile(rhos, 0.05)),
+        "spearman_min": round4(min(rhos, default=None)),
+        "mean_top1_retention": round4(statistics.mean(top1s)),
+        "mean_top3_retention": round4(statistics.mean(top3s)),
+        "cluster_k": k,
+        "cluster_ari_median": round4(statistics.median(aris)),
+        "cluster_ari_p05": round4(quantile(aris, 0.05)),
+        "cluster_ari_min": round4(min(aris)),
+    }
+
+
+def quarter_gate_sensitivity(records, schema, k=ROBUSTNESS_K):
+    """Compare the f25_quarter_gate scenario (see pair_distance) with the baseline gate rule."""
+    base = build_distance_matrix(records, schema)[0]
+    alt = build_distance_matrix(records, schema, gate_mode=F25_QUARTER_GATE)[0]
+    top1, top3 = neighbour_agreement(top_k_neighbours(base, 3), top_k_neighbours(alt, 3))
+    gates = [r["fields"][GATE]["value"] for r in records if r["fields"][GATE]["status"] in KNOWN]
+    comb2 = lambda m: m * (m - 1) // 2
+    return {
+        "scenario": F25_QUARTER_GATE,
+        "pairs_with_dependents_removed": comb2(len(gates)) - comb2(gates.count("present")),
+        "spearman_vs_baseline": round4(td.spearman(upper_triangle(base), upper_triangle(alt))),
+        "top1_retention": round4(top1),
+        "top3_retention": round4(top3),
+        "cluster_k": k,
+        "cluster_ari": round4(adjusted_rand_index(partition_labels(base, k), partition_labels(alt, k))),
+    }
+
+
+def closed_mask_transplant(records, schema, n_draws=100, seed=42):
+    """Does the closed-source missingness pattern alone pull distances down or reshuffle neighbours?
+
+    Each draw gives every open config the unknown-field mask of a random closed config (drawn with
+    replacement) on top of its own unknowns, then recomputes distances among the open configs only.
+    Returns None without at least two open configs and one closed config."""
+    if n_draws < 1:
+        raise ValueError("n_draws must be >= 1")
+    opened = [r for r in records if not r["closed"]]
+    masks = [[f["id"] for f in schema["fields"] if r["fields"][f["id"]]["status"] == "unknown"]
+             for r in records if r["closed"]]
+    if len(opened) < 2 or not masks:
+        return None
+    kernel = FieldCodeKernel(schema)
+    base_cols = kernel.encode(opened)
+    base, base_cov = kernel.matrices(base_cols)
+    base_vec, base_top3 = upper_triangle(base), top_k_neighbours(base, 3)
+    base_median = statistics.median(base_vec)
+    rng = random.Random(seed)
+    medians, covs, rhos, top1s, top3s, empty = [], [], [], [], [], 0
+    for _ in range(n_draws):
+        cols = {fid: list(col) for fid, col in base_cols.items()}
+        for i in range(len(opened)):
+            for fid in rng.choice(masks):
+                cols[fid][i] = kernel.UNKNOWN
+        dist, cov = kernel.matrices(cols)
+        vec, cov_vec = upper_triangle(dist), upper_triangle(cov)
+        medians.append(statistics.median(vec))
+        covs.append(statistics.median(cov_vec))
+        empty += sum(c == 0 for c in cov_vec)
+        rho = td.spearman(base_vec, vec)
+        if rho is not None:
+            rhos.append(rho)
+        top1, top3 = neighbour_agreement(base_top3, top_k_neighbours(dist, 3))
+        top1s.append(top1)
+        top3s.append(top3)
+    sizes = [len(m) for m in masks]
+    return {
+        "draws": n_draws,
+        "seed": seed,
+        "open_count": len(opened),
+        "closed_mask_count": len(masks),
+        "mask_size_median": statistics.median(sizes),
+        "mask_size_range": [min(sizes), max(sizes)],
+        "d_median_before": round4(base_median),
+        "d_median_after": round4(statistics.median(medians)),
+        "d_median_after_p05": round4(quantile(medians, 0.05)),
+        "d_median_after_p95": round4(quantile(medians, 0.95)),
+        "d_median_shift": round4(statistics.median(medians) - base_median),
+        "share_draws_median_lower": round4(sum(m < base_median - 1e-12 for m in medians) / n_draws),
+        "coverage_median_before": round4(statistics.median(upper_triangle(base_cov))),
+        "coverage_median_after": round4(statistics.median(covs)),
+        "pairs_without_coverage": empty,
+        "spearman_median": round4(statistics.median(rhos)) if rhos else None,
+        "spearman_min": round4(min(rhos, default=None)),
+        "mean_top1_retention": round4(statistics.mean(top1s)),
+        "mean_top3_retention": round4(statistics.mean(top3s)),
+    }
+
+
+def category_visibility_control(records, dist, cov, category="B"):
+    """Open-open vs closed-closed pairs inside one product category, so category mix cannot drive the gap."""
+    idx = [i for i, r in enumerate(records) if r["cat"] == category]
+    kinds = ("open_open", "open_closed", "closed_closed")
+    cells = {kind: [] for kind in kinds}
+    for pos, i in enumerate(idx):
+        for j in idx[pos + 1:]:
+            cells[kinds[records[i]["closed"] + records[j]["closed"]]].append((dist[i][j], cov[i][j]))
+    closed_count = sum(records[i]["closed"] for i in idx)
+    out = {"category": category, "open_count": len(idx) - closed_count, "closed_count": closed_count}
+    for kind, rows in cells.items():
+        out[kind] = {
+            "pairs": len(rows),
+            "d_obs_median": round4(statistics.median(d for d, _ in rows)) if rows else None,
+            "cov_median": round4(statistics.median(c for _, c in rows)) if rows else None,
+            "cov_min": round4(min((c for _, c in rows), default=None)),
+        }
+    oo, cl = cells["open_open"], cells["closed_closed"]
+    out["closed_minus_open_d_median"] = round4(
+        statistics.median(d for d, _ in cl) - statistics.median(d for d, _ in oo)) if oo and cl else None
+    return out
+
+
+def run_analysis(root: Path = HERE, mc_draws: int = 1000, seed: int = 20261218,
+                 coding_draws: int = 200, mask_draws: int = 100, robustness_seed: int = 42):
     schema, records = load_adjudicated_dataset(root)
     n = len(records)
     dist, cov, bmin, bmax = build_distance_matrix(records, schema)
@@ -437,7 +733,7 @@ def run_analysis(root: Path = HERE, mc_draws: int = 1000, seed: int = 20261218):
     cophenetic_r = pearson(base_vec, upper_triangle(coph))
     cat_labels = ["ABCD".index(r["cat"]) for r in records]
     k_eval = []
-    for k in range(3, 9):
+    for k in range(2, 9):
         lbls, grps = cut_upgma(n, merges, k)
         k_eval.append({
             "k": k,
@@ -625,6 +921,7 @@ def run_analysis(root: Path = HERE, mc_draws: int = 1000, seed: int = 20261218):
         "spearman_10_vs_075": round(td.spearman(upper_triangle(gate_mats[1.0]), base_vec), 4),
         "spearman_05_vs_10": round(td.spearman(upper_triangle(gate_mats[0.5]), upper_triangle(gate_mats[1.0])), 4),
         "top1_flips_05_to_10": gate_flips,
+        F25_QUARTER_GATE: quarter_gate_sensitivity(records, schema),
     }
 
     # 3d. Unknown-value interval bounds [d_min, d_max] flip risk
@@ -739,6 +1036,12 @@ def run_analysis(root: Path = HERE, mc_draws: int = 1000, seed: int = 20261218):
             "leave_one_group_out": logo_rows,
             "gate_cost": gate_summary,
             "unknown_bounds": bounds_summary,
+            "coding_dispute_resampling": coding_dispute_resampling(
+                records, schema, load_coder_disputes(root, records, schema), coding_draws, robustness_seed),
+        },
+        "missingness_controls": {
+            "closed_mask_transplant": closed_mask_transplant(records, schema, mask_draws, robustness_seed),
+            "category_b_visibility": category_visibility_control(records, dist, cov, "B"),
         },
         "facet_experiments": facet_experiments,
     }
@@ -749,8 +1052,13 @@ def main():
     ap.add_argument("--json", action="store_true", help="Output full machine-readable JSON")
     ap.add_argument("--draws", type=int, default=1000, help="Monte Carlo weight perturbation draws (default 1000)")
     ap.add_argument("--seed", type=int, default=20261218, help="Fixed PRNG seed")
+    ap.add_argument("--coding-draws", type=int, default=200, help="Coding-dispute resampling draws (default 200)")
+    ap.add_argument("--mask-draws", type=int, default=100, help="Closed-mask transplant draws (default 100)")
+    ap.add_argument("--robustness-seed", type=int, default=42,
+                    help="PRNG seed of the coding-dispute and mask-transplant draws (default 42)")
     args = ap.parse_args()
-    res = run_analysis(HERE, mc_draws=args.draws, seed=args.seed)
+    res = run_analysis(HERE, mc_draws=args.draws, seed=args.seed, coding_draws=args.coding_draws,
+                       mask_draws=args.mask_draws, robustness_seed=args.robustness_seed)
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return
@@ -767,6 +1075,8 @@ def main():
     print("Leave-one-group-out:", json.dumps(res["perturbations"]["leave_one_group_out"], ensure_ascii=False))
     print("Gate sensitivity:", json.dumps(res["perturbations"]["gate_cost"], ensure_ascii=False))
     print("Bounds sensitivity:", json.dumps(res["perturbations"]["unknown_bounds"], ensure_ascii=False))
+    print("Coding-dispute resampling:", json.dumps(res["perturbations"]["coding_dispute_resampling"], ensure_ascii=False))
+    print("Missingness controls:", json.dumps(res["missingness_controls"], ensure_ascii=False))
     print("Facet experiments:", json.dumps(res["facet_experiments"], ensure_ascii=False))
 
 

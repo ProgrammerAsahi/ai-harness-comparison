@@ -8,6 +8,9 @@ Sections:
   * ClusterSignatureTests          - enrichment / missing-data handling of cluster_signature.
   * ClosedCoreStratificationTests  - validate_data closed vs closed-core helpers used for stratification.
   * RealDatasetRegressionTests     - read-only, deterministic invariants on the 52 real configs.
+  * QuarterGateTests               - f25_quarter_gate scenario on hand-computed pairs.
+  * RobustnessSyntheticTests       - code kernel, dispute resampling, mask transplant, category control.
+  * RobustnessRealDataTests        - pinned results of those checks on the 52 real configs.
 """
 import copy
 import hashlib
@@ -17,6 +20,7 @@ import math
 import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import structural_analysis as sa
 import trial_distance as td
@@ -794,7 +798,7 @@ class RealDatasetRegressionTests(unittest.TestCase):
 
     def test_clustering_outputs_consistent(self):
         cl = self.result["clustering"]
-        self.assertEqual([r["k"] for r in cl["k_evaluations"]], list(range(3, 9)))
+        self.assertEqual([r["k"] for r in cl["k_evaluations"]], list(range(2, 9)))
         for row in cl["k_evaluations"]:
             self.assertEqual(sum(row["sizes"]), 52)
             self.assertEqual(len(row["sizes"]), row["k"])
@@ -829,6 +833,234 @@ class RealDatasetRegressionTests(unittest.TestCase):
         self.assertTrue(0.0 <= mc["mean_top3_retention"] <= 1.0)
         json.dumps(self.result, ensure_ascii=False)
         self.assertFalse(math.isnan(mc["spearman_median"]))
+
+
+# --------------------------------------------------------------------------------------
+# 5. Coding error, gate structure and missingness checks
+# --------------------------------------------------------------------------------------
+
+class QuarterGateTests(unittest.TestCase):
+    """Synthetic schema: three groups of weight 1/3, so F25 alone weighs 1/12 and F26-F28 3/12."""
+
+    def setUp(self):
+        self.schema = synthetic_schema()
+
+    def quarter(self, left, right, **kw):
+        return sa.pair_distance(left, right, self.schema, gate_mode=sa.F25_QUARTER_GATE, **kw)
+
+    def test_mismatch_keeps_a_quarter_and_removes_dependents_from_denominator(self):
+        absent_gate = base_fields(**{td.GATE: known("absent")})
+        r = self.quarter(base_fields(), absent_gate)
+        self.assertAlmostEqual(r["d_obs"], (1 / 12) / (9 / 12), places=12)
+        self.assertAlmostEqual(r["coverage"], 1.0, places=12)
+        self.assertAlmostEqual(r["bounds"][0], r["d_obs"], places=12)
+        self.assertAlmostEqual(r["bounds"][1], r["d_obs"], places=12)
+        self.assertEqual(self.quarter(base_fields(), absent_gate, gate_cost=0.1), r)
+        # A genuinely unknown field (weight 2/12) still lowers coverage over the applicable 9/12.
+        absent_gate["Y"] = unknown()
+        r = self.quarter(base_fields(), absent_gate)
+        self.assertAlmostEqual(r["coverage"], 7 / 9, places=12)
+        self.assertAlmostEqual(r["d_obs"], 1 / 7, places=12)
+        self.assertAlmostEqual(r["bounds"][1], 1 / 9 + 2 / 9, places=12)
+
+    def test_both_absent_shrinks_the_shared_agreement(self):
+        left = base_fields(X=known("x2"), **{td.GATE: known("absent")})
+        right = base_fields(**{td.GATE: known("absent")})
+        self.assertAlmostEqual(sa.pair_distance(left, right, self.schema)["d_obs"], 1 / 6, places=12)
+        self.assertAlmostEqual(self.quarter(left, right)["d_obs"], (1 / 6) / (9 / 12), places=12)
+
+    def test_both_present_or_unknown_gate_equal_baseline(self):
+        for right in (base_fields(X=known("x2"), **{td.DEPENDENTS[0]: known("b")}),
+                      base_fields(X=known("x2"), **{td.GATE: unknown()})):
+            self.assertEqual(self.quarter(base_fields(), right), sa.pair_distance(base_fields(), right, self.schema))
+
+    def test_unknown_mode_rejected(self):
+        with self.assertRaises(ValueError):
+            sa.pair_distance(base_fields(), base_fields(), self.schema, gate_mode="typo")
+
+
+class RobustnessSyntheticTests(unittest.TestCase):
+    def setUp(self):
+        self.schema = synthetic_schema()
+        self.records = [
+            as_record(base_fields(), "A01"),
+            as_record(base_fields(X=known("x2")), "A02"),
+            as_record(base_fields(X=known("x2"), Y=known(["y2"])), "A03"),
+            as_record(base_fields(**{td.GATE: known("absent")}), "B01", "B"),
+            as_record(base_fields(F01=unknown(), Y=absent([]), **{td.GATE: unknown()}), "B02", "B"),
+            as_record(base_fields(F12=known("other"), **{td.DEPENDENTS[1]: known(["s1", "s2"])}), "C01", "C"),
+        ]
+
+    def dispute(self, index, field, a, b):
+        return {"index": index, "field": field, "outcome": "value_differs", "a": a, "b": b}
+
+    def test_kernel_matches_build_distance_matrix_exactly(self):
+        kernel = sa.FieldCodeKernel(self.schema)
+        dist, cov = kernel.matrices(kernel.encode(self.records))
+        self.assertEqual((dist, cov), sa.build_distance_matrix(self.records, self.schema)[:2])
+        # Pairs without any shared known field follow the same 1.0 convention.
+        blank = [as_record({fid: unknown() for fid in base_fields()}), self.records[0]]
+        kernel = sa.FieldCodeKernel(self.schema)
+        self.assertEqual(kernel.matrices(kernel.encode(blank)), sa.build_distance_matrix(blank, self.schema)[:2])
+
+    def test_resampling_without_real_disagreement_changes_nothing(self):
+        same = self.dispute(0, "X", known("x1"), known("x1"))
+        for disputes in ([], [same]):
+            res = sa.coding_dispute_resampling(self.records, self.schema, disputes, n_draws=5)
+            self.assertEqual(res["disputed_field_count"], len(disputes))
+            for key in ("spearman_median", "spearman_p05", "spearman_min", "mean_top1_retention",
+                        "mean_top3_retention", "cluster_ari_median", "cluster_ari_min"):
+                self.assertEqual(res[key], 1.0, key)
+
+    def test_resampling_picks_raw_coder_entries(self):
+        disputes = [self.dispute(0, "X", known("x2"), known("x1")),
+                    self.dispute(3, td.GATE, known("present"), unknown())]
+        base_vec = sa.upper_triangle(sa.build_distance_matrix(self.records, self.schema)[0])
+        for pick, side in ((0.0, "a"), (0.99, "b")):
+            swapped = copy.deepcopy(self.records)
+            for d in disputes:
+                swapped[d["index"]]["fields"][d["field"]] = d[side]
+            expected = td.spearman(base_vec, sa.upper_triangle(sa.build_distance_matrix(swapped, self.schema)[0]))
+            with mock.patch.object(sa.random, "Random") as rng:
+                rng.return_value.random.return_value = pick
+                res = sa.coding_dispute_resampling(self.records, self.schema, disputes, n_draws=1)
+            self.assertEqual(res["spearman_median"], round(expected, 4))
+            self.assertLess(res["spearman_median"], 1.0)
+
+    def test_resampling_is_seeded_and_leaves_records_alone(self):
+        disputes = [self.dispute(i, "X", known("x1"), known("x2")) for i in range(6)]
+        before = digest(self.records)
+        runs = [sa.coding_dispute_resampling(self.records, self.schema, disputes, n_draws=7, seed=s) for s in (1, 1, 2)]
+        self.assertEqual(runs[0], runs[1])
+        self.assertNotEqual({**runs[0], "seed": None}, {**runs[2], "seed": None})
+        self.assertEqual(digest(self.records), before)
+        with self.assertRaises(ValueError):
+            sa.coding_dispute_resampling(self.records, self.schema, disputes, n_draws=0)
+
+    def test_mask_transplant_hand_computed(self):
+        # The open configs differ only in X; the single closed config does not disclose X.
+        opened = [as_record(base_fields(X=known(x)), f"A0{i}") for i, x in enumerate(("x1", "x2", "x1", "x2"))]
+        closed = as_record(base_fields(X=unknown()), "B01", "B", closed=True)
+        before = digest(opened)
+        res = sa.closed_mask_transplant(opened + [closed], self.schema, n_draws=3)
+        self.assertEqual((res["open_count"], res["closed_mask_count"], res["mask_size_range"]), (4, 1, [1, 1]))
+        self.assertEqual(res["d_median_before"], round(1 / 6, 4))
+        self.assertEqual((res["d_median_after"], res["share_draws_median_lower"]), (0.0, 1.0))
+        self.assertEqual((res["coverage_median_before"], res["coverage_median_after"]), (1.0, round(5 / 6, 4)))
+        self.assertIsNone(res["spearman_median"])  # every masked distance is 0, ranks are undefined
+        # Top-1 before: 2, 3, 0, 1. After masking everything ties and the lowest index wins: 1, 0, 0, 0.
+        self.assertEqual(res["mean_top1_retention"], 0.25)
+        self.assertEqual(res["mean_top3_retention"], 1.0)
+        self.assertEqual(digest(opened), before)
+
+    def test_mask_transplant_null_mask_and_missing_cohorts(self):
+        opened = self.records[:4]
+        full = as_record(base_fields(), "B09", "B", closed=True)
+        res = sa.closed_mask_transplant(opened + [full], self.schema, n_draws=2)
+        self.assertEqual((res["d_median_shift"], res["share_draws_median_lower"]), (0.0, 0.0))
+        self.assertEqual((res["spearman_min"], res["mean_top1_retention"], res["mean_top3_retention"]), (1.0, 1.0, 1.0))
+        self.assertIsNone(sa.closed_mask_transplant(opened, self.schema, n_draws=2))
+        self.assertIsNone(sa.closed_mask_transplant([opened[0], full], self.schema, n_draws=2))
+
+    def test_category_control_ignores_other_categories(self):
+        recs = [as_record(base_fields(), c, c[0], closed) for c, closed in
+                (("B01", False), ("B02", False), ("B03", True), ("B04", True), ("A01", True))]
+        dist = [[0.9] * 5 for _ in range(5)]
+        cov = [[0.1] * 5 for _ in range(5)]
+        for i, j, d, c in ((0, 1, 0.5, 1.0), (2, 3, 0.2, 0.6), (0, 2, 0.3, 0.8), (0, 3, 0.4, 0.8), (1, 2, 0.4, 0.8), (1, 3, 0.5, 0.7)):
+            dist[i][j] = dist[j][i] = d
+            cov[i][j] = cov[j][i] = c
+        res = sa.category_visibility_control(recs, dist, cov, "B")
+        self.assertEqual((res["open_count"], res["closed_count"]), (2, 2))
+        self.assertEqual(res["open_open"], {"pairs": 1, "d_obs_median": 0.5, "cov_median": 1.0, "cov_min": 1.0})
+        self.assertEqual(res["open_closed"], {"pairs": 4, "d_obs_median": 0.4, "cov_median": 0.8, "cov_min": 0.7})
+        self.assertEqual(res["closed_closed"], {"pairs": 1, "d_obs_median": 0.2, "cov_median": 0.6, "cov_min": 0.6})
+        self.assertEqual(res["closed_minus_open_d_median"], -0.3)
+        empty = sa.category_visibility_control(recs, dist, cov, "D")
+        self.assertEqual(empty["open_open"], {"pairs": 0, "d_obs_median": None, "cov_median": None, "cov_min": None})
+        self.assertIsNone(empty["closed_minus_open_d_median"])
+
+
+class RobustnessRealDataTests(unittest.TestCase):
+    """Default draws and seed (200 / 100 / 42); no file may change while they run."""
+    maxDiff = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.before = snapshot_tree(HERE)
+        cls.schema, cls.records = sa.load_adjudicated_dataset(HERE)
+        cls.disputes = sa.load_coder_disputes(HERE, cls.records, cls.schema)
+        cls.result = sa.run_analysis(HERE, mc_draws=1)
+        cls.after = snapshot_tree(HERE)
+
+    def test_no_write_side_effects(self):
+        self.assertEqual(self.before, self.after)
+
+    def test_kernel_parity_on_real_records(self):
+        kernel = sa.FieldCodeKernel(self.schema)
+        self.assertEqual(kernel.matrices(kernel.encode(self.records)),
+                         sa.build_distance_matrix(self.records, self.schema)[:2])
+
+    def test_disputes_are_exactly_the_adjudicated_main_fields(self):
+        found = {(self.records[d["index"]]["id"], d["field"]) for d in self.disputes}
+        settled = {(r["id"], fid) for r in self.records for fid in json.loads(
+            (HERE / "data" / "adjudications" / f"{r['id']}.json").read_text(encoding="utf-8"))["fields"]}
+        self.assertEqual(len(self.disputes), 424)
+        self.assertEqual(found, settled)
+
+    def test_missing_coding_is_an_error(self):
+        with self.assertRaises(RuntimeError):
+            sa.load_coder_disputes(HERE, [{"id": "Z99__none"}], self.schema)
+
+    def test_coding_dispute_resampling_pinned(self):
+        self.assertEqual(self.result["perturbations"]["coding_dispute_resampling"], {
+            "round": "recode-2", "coders": ["gpt", "gemini"], "draws": 200, "seed": 42,
+            "disputed_field_count": 424, "disputed_by_outcome": {"value_differs": 366, "status_differs": 58},
+            "configs_with_disputes": 52,
+            "spearman_median": 0.9572, "spearman_p05": 0.9492, "spearman_min": 0.9452,
+            "mean_top1_retention": 0.5922, "mean_top3_retention": 0.6348,
+            "cluster_k": 4, "cluster_ari_median": 0.8195, "cluster_ari_p05": 0.608, "cluster_ari_min": 0.5368,
+        })
+
+    def test_quarter_gate_pinned(self):
+        self.assertEqual(self.result["perturbations"]["gate_cost"]["f25_quarter_gate"], {
+            "scenario": "f25_quarter_gate", "pairs_with_dependents_removed": 372,
+            "spearman_vs_baseline": 0.997, "top1_retention": 0.9808, "top3_retention": 0.9487,
+            "cluster_k": 4, "cluster_ari": 1.0,
+        })
+
+    def test_k2_silhouette_reported_without_changing_selection(self):
+        cl = self.result["clustering"]
+        # k=2 and k=3 score higher than the selected k=4: the selection rule only looks at 4..7.
+        self.assertEqual({r["k"]: r["silhouette"] for r in cl["k_evaluations"]}, {
+            2: 0.3331, 3: 0.343, 4: 0.2929, 5: 0.2561, 6: 0.2044, 7: 0.1827, 8: 0.1753})
+        self.assertEqual(cl["selected_k"], 4)
+
+    def test_published_baseline_values_unchanged(self):
+        cl = self.result["clustering"]
+        self.assertEqual((cl["selected_k"], cl["cophenetic_r_all52"], cl["open38_vs_all52_ari"]), (4, 0.8642, 0.9003))
+        cs = self.result["cohort_stats"]
+        self.assertEqual((cs["open_open"]["d_obs_median"], cs["closed_closed"]["d_obs_median"]), (0.4338, 0.3))
+
+    def test_missingness_controls_pinned(self):
+        controls = self.result["missingness_controls"]
+        self.assertEqual(controls["closed_mask_transplant"], {
+            "draws": 100, "seed": 42, "open_count": 38, "closed_mask_count": 14,
+            "mask_size_median": 5.5, "mask_size_range": [0, 16],
+            "d_median_before": 0.4338, "d_median_after": 0.4143,
+            "d_median_after_p05": 0.4032, "d_median_after_p95": 0.4233,
+            "d_median_shift": -0.0195, "share_draws_median_lower": 1.0,
+            "coverage_median_before": 1.0, "coverage_median_after": 0.8056, "pairs_without_coverage": 0,
+            "spearman_median": 0.9626, "spearman_min": 0.9448,
+            "mean_top1_retention": 0.6658, "mean_top3_retention": 0.6753,
+        })
+        self.assertEqual(controls["category_b_visibility"], {
+            "category": "B", "open_count": 6, "closed_count": 13,
+            "open_open": {"pairs": 15, "d_obs_median": 0.4306, "cov_median": 0.9722, "cov_min": 0.8333},
+            "open_closed": {"pairs": 78, "d_obs_median": 0.3983, "cov_median": 0.8333, "cov_min": 0.4444},
+            "closed_closed": {"pairs": 78, "d_obs_median": 0.2946, "cov_median": 0.7778, "cov_min": 0.4444},
+            "closed_minus_open_d_median": -0.1359,
+        })
 
 
 if __name__ == "__main__":

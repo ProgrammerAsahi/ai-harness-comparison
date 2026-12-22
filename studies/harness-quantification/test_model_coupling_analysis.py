@@ -317,6 +317,165 @@ class SubspaceDecouplingTests(unittest.TestCase):
         self.assertEqual(gaps, sorted(gaps, reverse=True))
 
 
+class RandomFieldReferenceTests(unittest.TestCase):
+    RECORDS = [record("A"), record("B", F09=known("vendor_sdk")), record("C", **SubspaceDecouplingTests.FAR)]
+    DIST = [[0, 0.30, 0.50], [0.30, 0, 0.31], [0.50, 0.31, 0]]
+
+    def reference(self, observed, **kw):
+        return mca.random_field_reference(self.RECORDS, SCHEMA, self.DIST, observed, **kw)
+
+    def test_full_pool_subset_is_the_whole_space(self):
+        # All six fields drawn every time: d = 1/6, 3/6, 2/6 for AB, AC, BC, the same order as DIST.
+        res = self.reference(1.0, subset_size=6, n_draws=4)
+        self.assertEqual((res["spearman_p05"], res["spearman_median"], res["spearman_p95"]), (1.0, 1.0, 1.0))
+        self.assertEqual((res["defined_draws"], res["median_evaluated_pairs"]), (4, 3))
+        self.assertEqual(res["observed_percentile"], 0.5)  # all ties
+        self.assertEqual(self.reference(0.2, subset_size=6, n_draws=4)["observed_percentile"], 0.0)
+
+    def test_seeded_and_undefined_draws_are_counted(self):
+        # One-field subsets on F12 / F14 / F25 have no variance, so their rho is undefined.
+        a, b = (self.reference(0.5, subset_size=1, n_draws=30, seed=3) for _ in range(2))
+        self.assertEqual(a, b)
+        self.assertTrue(0 < a["defined_draws"] < 30)
+        self.assertIsNone(self.reference(None, n_draws=2)["observed_percentile"])
+        with self.assertRaises(ValueError):
+            self.reference(0.5, n_draws=0)
+
+    def test_low_coverage_pairs_skipped(self):
+        records = self.RECORDS + [record("D", F09=UNKNOWN, F10=UNKNOWN)]
+        dist = [[0.1 * (i + j) for j in range(4)] for i in range(4)]
+        res = mca.random_field_reference(records, SCHEMA, dist, 0.5, subset_size=6, n_draws=1)
+        self.assertEqual(res["median_evaluated_pairs"], 3)
+
+
+class ChainVsRemainingTests(unittest.TestCase):
+    def test_chain_fields_do_not_leak_into_the_remaining_distance(self):
+        schema = {
+            "fields": SCHEMA["fields"] + [{"id": "X", "type": "set"}],
+            "groups": [{"id": "C", "fields": ["F09", "F10", "F11", "F12"]}, {"id": "D", "fields": ["F14", "X"]}],
+        }
+
+        def rec(code, x, **kw):
+            r = record(code, **kw)
+            r["fields"]["X"] = known(x)
+            return r
+        far = SubspaceDecouplingTests.FAR
+        # d_chain AB, AC, BC = .2, .6, .4 and Jaccard distance on X = 1/2, 2/3, 1/3.
+        res = mca.chain_vs_remaining_fields(
+            [rec("A", ["p"]), rec("B", ["p", "q"], F09=known("vendor_sdk")), rec("C", ["p", "q", "r"], **far)], schema)
+        self.assertEqual(res["remaining_groups"], ["D"])
+        self.assertEqual(res["remaining_field_count"], 2)
+        self.assertEqual(res["evaluated_pairs"], 3)
+        self.assertEqual(res["spearman_model_chain_vs_remaining"], 0.5)
+
+    def test_schema_without_remaining_groups(self):
+        res = mca.chain_vs_remaining_fields([record("A"), record("B")], SCHEMA)
+        self.assertEqual(res["evaluated_pairs"], 0)
+        self.assertIsNone(res["spearman_model_chain_vs_remaining"])
+
+
+class BipartiteGraphSummaryTests(unittest.TestCase):
+    def test_empty_tree_and_duplicate_edges(self):
+        empty = mca.summarize_bipartite_graph([])
+        self.assertEqual((empty["node_count"], empty["edge_count"], empty["connected_components"],
+                          empty["independent_cycles"], empty["components"]), (0, 0, 0, 0, []))
+        g = mca.summarize_bipartite_graph([("H1", "M1"), ("H1", "M1"), ("H2", "M1"), ("H3", "M3")])
+        self.assertEqual((g["config_count"], g["edge_count"], g["connected_components"], g["independent_cycles"]),
+                         (4, 3, 2, 0))
+        self.assertEqual([c["structure"] for c in g["components"]], ["tree", "single_harness"])
+        self.assertEqual([c["config_count"] for c in g["components"]], [3, 1])
+
+    def test_cycle_is_isolated_from_attached_branches(self):
+        square = [("H1", "M1"), ("H1", "M2"), ("H2", "M1"), ("H2", "M2")]
+        g = mca.summarize_bipartite_graph(square + [("H2", "M3"), ("H3", "M3")])
+        self.assertEqual((g["connected_components"], g["independent_cycles"]), (1, 1))
+        (comp,) = g["components"]
+        self.assertEqual(comp["structure"], "cyclic")
+        self.assertEqual(comp["cycle_subgraphs"], [{
+            "harness_codes": ["H1", "H2"], "models": ["M1", "M2"], "edge_count": 4, "independent_cycles": 1}])
+
+    def test_two_cycles_joined_by_a_bridge_stay_separate(self):
+        left = [(h, m) for h in ("H1", "H2") for m in ("M1", "M2")]
+        right = [(h, m) for h in ("H3", "H4") for m in ("M3", "M4")]
+        (comp,) = mca.summarize_bipartite_graph(left + right + [("H2", "M3")])["components"]
+        self.assertEqual(comp["independent_cycles"], 2)
+        self.assertEqual([s["harness_codes"] for s in comp["cycle_subgraphs"]], [["H1", "H2"], ["H3", "H4"]])
+
+    def test_published_status_filters_edges_and_ignores_synthetic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_configs(tmp, [("A01", "M1"), ("A02", "M1"), ("A03", "M3")])  # c0, c1, c2
+            (Path(tmp) / "real.json").write_text(json.dumps({"synthetic": False, "configs": [
+                {"id": "c0", "status": "published"}, {"id": "c1", "status": "insufficient"},
+                {"id": "gone", "status": "published"}]}), encoding="utf-8")
+            (Path(tmp) / "syn.json").write_text(json.dumps({"synthetic": True, "configs": [
+                {"id": "c2", "status": "published"}]}), encoding="utf-8")
+            res = mca.analyze_bipartite_configs(path)
+        design, pub = res["design_graph"], res["published_data_graph"]
+        self.assertEqual((design["config_count"], pub["config_count"]), (3, 1))
+        self.assertEqual(pub["unpublished_configs"], ["c1", "c2"])
+        self.assertEqual(pub["harnesses_without_published_edges"], ["A02", "A03"])
+        self.assertEqual(pub["models_without_published_edges"], ["M3"])
+        self.assertEqual(pub["design_components_without_published_edges"], [["A03"]])
+        self.assertEqual([c["published_edge_count"] for c in design["components"]], [1, 0])
+
+
+class RealDataRobustnessTests(unittest.TestCase):
+    """Default draws and seed (200 / 42) on committed data; inputs must stay untouched."""
+    maxDiff = None
+
+    @staticmethod
+    def snapshot():
+        files = [p for base in (HERE, ROOT / "research" / "private-bench") for p in base.rglob("*")
+                 if p.is_file() and "__pycache__" not in p.parts]
+        return {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in files}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.before = cls.snapshot()
+        cls.result = mca.run_analysis(HERE, ROOT)
+        cls.after = cls.snapshot()
+
+    def test_no_write_side_effects_and_deterministic(self):
+        self.assertEqual(self.before, self.after)
+        self.assertEqual(mca.run_analysis(HERE, ROOT), self.result)
+
+    def test_random_reference_pinned(self):
+        sd = self.result["subspace_decoupling"]
+        self.assertEqual(sd["spearman_structure_vs_model_chain"], 0.4212)
+        self.assertEqual(sd["evaluated_pairs_cov_ge_80pct"], 1157)
+        self.assertEqual(sd["random_field_reference"], {
+            "draws": 200, "defined_draws": 200, "seed": 42, "subset_size": 5, "field_pool_size": 36,
+            "median_evaluated_pairs": 1215.0,
+            "spearman_median": 0.658, "spearman_p05": 0.4815, "spearman_p95": 0.7866,
+            "observed_model_chain_spearman": 0.4212, "observed_percentile": 0.01,
+        })
+
+    def test_chain_vs_remaining_pinned(self):
+        self.assertEqual(self.result["subspace_decoupling"]["chain_vs_remaining_fields"], {
+            "excluded_fields": ["F09", "F10", "F11", "F12", "F14"], "remaining_field_count": 31,
+            "remaining_groups": ["A", "B", "D", "E", "F", "G", "H", "I"], "evaluated_pairs": 1157,
+            "spearman_model_chain_vs_remaining": 0.2347,
+        })
+
+    def test_design_and_published_graphs(self):
+        bp = self.result["private_bench_bipartite"]
+        design, pub = bp["design_graph"], bp["published_data_graph"]
+        keys = ("config_count", "harness_count", "model_count", "node_count", "edge_count",
+                "connected_components", "independent_cycles")
+        self.assertEqual([design[k] for k in keys], [25, 8, 19, 27, 22, 6, 1])
+        self.assertEqual([pub[k] for k in keys], [22, 7, 16, 23, 19, 5, 1])
+        for g in (design, pub):
+            self.assertEqual(g["independent_cycles"], g["edge_count"] - g["node_count"] + g["connected_components"])
+            cyclic = [c for c in g["components"] if c["structure"] == "cyclic"]
+            self.assertEqual([c["harness_codes"] for c in cyclic], [["A04", "A05", "A07"]])
+            self.assertEqual(cyclic[0]["cycle_subgraphs"], [{
+                "harness_codes": ["A05", "A07"], "models": ["Kimi For Coding", "Kimi K3（256K）"],
+                "edge_count": 4, "independent_cycles": 1}])
+        self.assertEqual(pub["unpublished_configs"], ["gemini-3-1-pro", "mimo-flash-free", "step-5-preview-free"])
+        self.assertEqual(pub["harnesses_without_published_edges"], ["A08"])
+        self.assertEqual(pub["design_components_without_published_edges"], [["A08"]])
+
+
 class CliJsonTests(unittest.TestCase):
     def test_json_output_is_parseable_with_all_top_level_keys(self):
         # -B keeps the child from writing __pycache__ into the repository.
