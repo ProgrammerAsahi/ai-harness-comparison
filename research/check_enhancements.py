@@ -70,7 +70,7 @@ def check_logo_asset(record, raw, page):
             for key, value in node.attrib.items():
                 if key.split('}')[-1] in ('href', 'src') and not value.startswith(('#', 'data:')):
                     issues.append(prefix + 'external SVG asset')
-        if re.search(r'@import|url\(\s*["\']?https?://', raw.decode()):
+        if re.search(r'@import|url\(\s*["\']?(?:https?:)?//', raw.decode()):
             issues.append(prefix + 'remote SVG style')
     return issues
 

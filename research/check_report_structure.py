@@ -63,9 +63,15 @@ class Parser(HTMLParser):
         self.chapters+=tag=='section' and a.get('class')=='chapter'
         self.diagrams+=tag=='figure' and 'diagram' in a.get('class','').split()
         self.tables+=tag=='table'
+        urls=[]
         if tag in ('img','script','iframe','source','video','audio'):
-            u=a.get('src','')
-            if u.startswith(('http:','https:')):self.assets.append(u)
+            urls.append(a.get('src',''))
+        if a.get('srcset'):
+            urls.extend(candidate.strip().split()[0] for candidate in a['srcset'].split(',') if candidate.strip())
+        if a.get('poster'):urls.append(a['poster'])
+        if tag=='link' and 'canonical' not in a.get('rel','').lower().split():urls.append(a.get('href',''))
+        for u in urls:
+            if u.startswith(('http:','https:','//')):self.assets.append(u)
     def handle_data(self,data):
         if self.heading is not None:self.heading['text']+=data
     def handle_endtag(self,tag):
@@ -88,8 +94,10 @@ def check_html(page, root, profile_ids=()):
     if duplicates or missing or parser.assets:issues.append('Duplicate IDs, broken anchors, or remote asset dependency')
     expected_diagrams=6+sum(len(expected_figures(k)) for k in DETAIL)
     if parser.chapters!=13 or parser.diagrams!=expected_diagrams:issues.append('Unexpected chapter/diagram count')
-    if re.search(r'\{\{(?:doc|src|repo):',page):issues.append('Unresolved source reference')
-    if re.search(r'\{\{(?:m|date|table):',page):issues.append('Unresolved volatile-fact placeholder')
+    placeholder=re.search(r'\{\{(doc|src|repo|m|date|table|bench):',page)
+    if placeholder:
+        if placeholder[1] in ('m','date','table','bench'):issues.append('Unresolved volatile-fact placeholder')
+        else:issues.append('Unresolved source reference')
     counts=dict(chapters=parser.chapters,diagrams=parser.diagrams,tables=parser.tables,
                 missing_anchors=missing,duplicate_ids=duplicates,remote_assets=parser.assets,
                 special_vendor_headings=special)

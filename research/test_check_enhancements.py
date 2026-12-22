@@ -241,6 +241,29 @@ class LogoTest(unittest.TestCase):
 
 
 @unittest.skipIf(ce is None, f'check_enhancements could not be imported: {_import_error!r}')
+class SvgAssetTest(unittest.TestCase):
+    def check_style(self, style):
+        raw = (f'<svg xmlns="{SVG_NS}"><title>t</title><style>{style}</style></svg>').encode()
+        record = logo_record('A01', raw)
+        record['mime_type'] = 'image/svg+xml'
+        return ce.check_logo_asset(record, raw, '')
+
+    def test_remote_svg_styles_include_protocol_relative_urls(self):
+        for style in ('a{fill:url(//cdn.example.com/paint.svg#p)}',
+                      'a{fill:url(http://cdn.example.com/paint.svg#p)}',
+                      'a{fill:url("https://cdn.example.com/paint.svg#p")}',
+                      '@import "//cdn.example.com/style.css";'):
+            with self.subTest(style=style):
+                self.assertIn('A01: remote SVG style', self.check_style(style))
+
+    def test_local_and_data_svg_styles_are_allowed(self):
+        for style in ('a{fill:url(#paint)}', 'a{fill:url(images/paint.svg#p)}',
+                      'a{fill:url(data:image/svg+xml;base64,AA==)}'):
+            with self.subTest(style=style):
+                self.assertNotIn('A01: remote SVG style', self.check_style(style))
+
+
+@unittest.skipIf(ce is None, f'check_enhancements could not be imported: {_import_error!r}')
 class MainTest(unittest.TestCase):
     def test_main_writes_report_and_exit_code_matches_issues(self):
         written = {}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check every generated page, cross-page anchor, search route and profile body."""
+"""Check every generated page, cross-page anchor, search route and chapter/profile body."""
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote
@@ -41,26 +41,34 @@ def check_pages(pages, book, root):
     """Check page structure, local links and assets; return issues and link count."""
     issues = []
     checked = 0
+    root = root.resolve()
     for file, page in pages.items():
         duplicates = [k for k, v in Counter(page.ids).items() if v > 1]
         if duplicates:
             issues.append(f'{file}: duplicate IDs {duplicates}')
         for url in page.links + page.assets:
             parsed = urlsplit(url)
-            if parsed.scheme in ('http', 'https', 'mailto', 'data'):
+            if parsed.scheme in ('http', 'https', 'mailto', 'data') or parsed.netloc:
                 continue
-            target = (root / file).parent / unquote(parsed.path) if parsed.path else root / file
+            local_path = unquote(parsed.path)
+            if local_path.startswith('/'):
+                issues.append(f'{file}: outside root {url}')
+                continue
+            target = ((root / file).parent / local_path if local_path else root / file).resolve()
+            if not target.is_relative_to(root):
+                issues.append(f'{file}: outside root {url}')
+                continue
             if not target.exists():
                 issues.append(f'{file}: missing {url}')
                 continue
             if parsed.fragment and target.suffix == '.html':
-                name = str(target.resolve().relative_to(root))
+                name = str(target.relative_to(root))
                 parser = pages.get(name, book if target.name == 'AI-Harness调研报告.html' else None)
                 if parser is None or unquote(parsed.fragment) not in parser.ids:
                     issues.append(f'{file}: broken anchor {url}')
             checked += 1
         for url in page.assets:
-            if url.startswith(('https:', 'http:')):
+            if url.startswith(('https:', 'http:', '//')):
                 issues.append(f'{file}: remote dependency {url}')
         if page.ids.count('theme-toggle') != 1:
             issues.append(f'{file}: theme button missing')
@@ -114,6 +122,10 @@ def check_legacy_anchors(legacy, routes, book_text):
     return issues, legacy_fallbacks
 
 
+def normalize_text(parts):
+    return re.sub(r'\s+', ' ', ''.join(parts)).strip()
+
+
 def check_tool_pages(tools, pages, book_text):
     """Compare complete tool text, section titles and stable profile URLs."""
     issues = []
@@ -125,13 +137,28 @@ def check_tool_pages(tools, pages, book_text):
         end = title_end + stop.start() if stop else len(rest)
         source = Page('<section class="chapter">' + rest[:end] + '</section>')
         actual = pages[tool['file']]
-        normalize = lambda text: re.sub(r'\s+', ' ', ''.join(text)).strip()
-        if normalize(source.chapter_text) != normalize(actual.chapter_text):
+        if normalize_text(source.chapter_text) != normalize_text(actual.chapter_text):
             issues.append('Profile text changed/lost: ' + tool['id'])
         if [text for tag, text in actual.headings if tag == 'h2'] != expected_headings(tool['id'].upper()):
             issues.append('Profile sections changed: ' + tool['id'])
         if f'read/{tool["id"]}.html' != tool['file']:
             issues.append('Unstable profile URL')
+    return issues
+
+
+def check_chapter_pages(chapters, pages, book_text):
+    """Compare ordinary chapter text with the corresponding single-page section."""
+    issues = []
+    for chapter in chapters:
+        pattern = r'<section\b[^>]*\bdata-chapter="' + re.escape(chapter['id']) + r'"[^>]*>[\s\S]*?</section>'
+        match = re.search(pattern, book_text)
+        if not match:
+            issues.append('Missing book chapter: ' + chapter['id'])
+            continue
+        source = Page(match[0])
+        actual = pages[chapter['file']]
+        if normalize_text(source.chapter_text) != normalize_text(actual.chapter_text):
+            issues.append('Chapter text changed/lost: ' + chapter['id'])
     return issues
 
 
@@ -149,10 +176,13 @@ def check_search_records(records, pages):
 
 
 def check_css(css):
-    """Check the responsive breakpoint and explicit dark-theme rule."""
+    """Check the responsive breakpoint, dark-theme rule and offline resources."""
+    issues = []
     if '@media(max-width:740px)' not in css or ':root[data-theme="dark"]' not in css:
-        return ['Missing responsive/theme CSS']
-    return []
+        issues.append('Missing responsive/theme CSS')
+    if re.search(r'@import\b|url\(\s*["\']?(?:https?:)?//', css):
+        issues.append('Remote CSS dependency')
+    return issues
 
 
 def main():
@@ -166,6 +196,8 @@ def main():
     legacy = json.loads((ROOT / 'research/legacy-anchors.json').read_text())['anchors']
     legacy_issues, legacy_fallbacks = check_legacy_anchors(legacy, manifest['routes'], book_text)
     issues.extend(legacy_issues)
+    chapters = [p for p in manifest['pages'] if p['kind'] == 'chapter']
+    issues.extend(check_chapter_pages(chapters, pages, book_text))
     tools = [p for p in manifest['pages'] if p['kind'] == 'tool']
     issues.extend(check_tool_pages(tools, pages, book_text))
     if len(tools) != 58 or len(pages) != 72:
@@ -178,7 +210,7 @@ def main():
     css = (ROOT / 'site-assets/reading.css').read_text()
     issues.extend(check_css(css))
     result = {
-        'method': 'Static HTML parsing, exact profile text comparison and local route/asset checks; no browser rendering',
+        'method': 'Static HTML parsing, exact chapter/profile text comparison and local route/asset checks; no browser rendering',
         'pages': len(pages),
         'tool_pages': len(tools),
         'legacy_anchors': len(original_ids),

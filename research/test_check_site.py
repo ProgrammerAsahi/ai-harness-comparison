@@ -64,8 +64,9 @@ def tool_page(body=TOOL_BODY):
 
 
 def default_files():
-    book = ('<html><body>\n<section class="chapter">\n<h1 id="chapter-1">从零理解</h1>\n'
-            '<h2 id="chapter-1-example">先用一个例子讲清楚</h2>\n<p>第一章正文。</p>\n</section>\n'
+    book = ('<html><body>\n<section class="chapter" data-chapter="chapter-1">\n<h1 id="chapter-1">从零理解</h1>\n'
+            '<h2 id="chapter-1-example">先用一个例子讲清楚</h2>\n<p>第一章正文。</p>\n'
+            '<a href="b01.html#b01-positioning">工具</a>\n</section>\n'
             '<section class="chapter">\n<p><a id="b01"></a></p>\n'
             '<h2 id="tool-b01">B01 示例工具</h2>\n' + TOOL_BODY + '</section>\n</body></html>\n')
     manifest = {
@@ -237,6 +238,10 @@ class MiniSite(unittest.TestCase):
         self.files['read/b01.html'] = tool_page(TOOL_BODY.replace('<p>架构正文。</p>', '<p>架构正文。</p>\n\n   '))
         self.assertEqual(self.relevant(self.check()), [])
 
+    def test_chapter_page_text_missing_paragraph(self):
+        self.files['read/basics.html'] = self.files['read/basics.html'].replace('<p>第一章正文。</p>\n', '')
+        self.assertIssue(self.check(), 'Chapter text changed/lost', 'chapter-1')
+
     def test_search_record_to_missing_anchor(self):
         self.files['site-assets/search-index.js'].append({'url': 'read/basics.html#gone', 'title': 'x'})
         self.assertIssue(self.check(), 'read/basics.html#gone')
@@ -245,6 +250,14 @@ class MiniSite(unittest.TestCase):
         self.files['site-assets/search-index.js'].append({'url': 'read/nowhere.html#chapter-1', 'title': 'x'})
         self.assertIssue(self.check(), 'read/nowhere.html#chapter-1')
 
+    def test_local_links_cannot_leave_root(self):
+        original = self.files['index.html']
+        for url in ('../../outside.md', '/absolute/outside.md'):
+            with self.subTest(url=url):
+                self.files['index.html'] = original.replace(
+                    '<h1 id="home-title">', f'<a href="{url}">越界</a><h1 id="home-title">')
+                self.assertIssue(self.check(), 'index.html: outside root', url)
+
     def test_css_without_mobile_media_query(self):
         self.files['site-assets/reading.css'] = ':root[data-theme="dark"]{color-scheme:dark}\n'
         self.assertIssue(self.check(), 'CSS')
@@ -252,6 +265,21 @@ class MiniSite(unittest.TestCase):
     def test_css_without_dark_theme_rule(self):
         self.files['site-assets/reading.css'] = '@media(max-width:740px){body{font-size:16px}}\n'
         self.assertIssue(self.check(), 'CSS')
+
+    def test_css_remote_dependencies_are_reported(self):
+        valid = self.files['site-assets/reading.css']
+        for rule in ('@import "local.css";', 'a{background:url(http://cdn.example.com/a.png)}',
+                     'a{background:url(https://cdn.example.com/a.png)}',
+                     'a{background:url(//cdn.example.com/a.png)}'):
+            with self.subTest(rule=rule):
+                self.files['site-assets/reading.css'] = valid + rule + '\n'
+                self.assertIssue(self.check(), 'Remote CSS dependency')
+
+    def test_css_local_and_data_urls_are_allowed(self):
+        self.files['site-assets/reading.css'] += (
+            'a{background:url(images/a.png)}\n'
+            'b{background:url("data:image/png;base64,AA==")}\n')
+        self.assertEqual(self.relevant(self.check()), [])
 
 
 class RunByFileName(unittest.TestCase):

@@ -161,13 +161,21 @@ class MarkdownCheckTest(unittest.TestCase):
         return self.check(self.tmp / name, text)
 
     def test_unresolved_placeholders(self):
-        for token in ('{{doc:', '{{src:', '{{repo:'):
+        for token in ('{{doc:x}}', '{{src:x}}', '{{repo:x}}', '{{m:x}}', '{{date:x}}',
+                      '{{table:x}}', '{{bench:pilot-2.totals}}'):
             with self.subTest(token=token):
                 page = self.tmp / 'page.md'
-                issues, _ = self.check(page, f'正文 {token}x}} 结束\n')
+                issues, _ = self.check(page, f'正文 {token} 结束\n')
                 self.assertIn(f'{page}: unresolved source', issues)
         issues, _ = self.run_check('没有占位符 {{other:x}}\n')
         self.assertFalse(any('unresolved source' in i for i in issues))
+
+    def test_local_links_cannot_leave_root(self):
+        for url in ('../../outside.md', '/absolute/outside.md'):
+            with self.subTest(url=url):
+                issues, checked = self.run_check(f'[越界]({url})\n')
+                self.assertEqual(checked, 1)
+                self.assertIn(f'page.md: outside root {url}', issues)
 
     def test_unclosed_code_fence(self):
         page = self.tmp / 'page.md'

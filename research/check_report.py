@@ -10,20 +10,28 @@ from urllib.parse import unquote
 ROOT = Path(__file__).parent.parent
 
 
-def check_markdown(path, text):
+def check_markdown(path, text, root=None):
     """Return issues and the number of local links checked in one file."""
     issues = []
     checked = 0
-    if any(token in text for token in ('{{doc:', '{{src:', '{{repo:')):
+    if re.search(r'\{\{(?:doc|src|repo|m|date|table|bench):', text):
         issues.append(f'{path}: unresolved source')
     if text.count('```') % 2:
         issues.append(f'{path}: unclosed code fence')
 
+    root = (root or path.parent).resolve()
     for _, url in re.findall(r'\[([^\]]+)\]\(([^)]+)\)', text):
         if url.startswith(('http://', 'https://', '#', 'mailto:')):
             continue
-        target = (path.parent / unquote(url.split('#')[0])).resolve()
+        local_path = unquote(url.split('#')[0])
         checked += 1
+        if local_path.startswith('/'):
+            issues.append(f'{path.name}: outside root {url}')
+            continue
+        target = (path.parent / local_path).resolve()
+        if not target.is_relative_to(root):
+            issues.append(f'{path.name}: outside root {url}')
+            continue
         if not target.exists():
             issues.append(f'{path.name}: missing {url}')
 
@@ -85,7 +93,7 @@ def main(argv=None):
     for path in files:
         text = path.read_text()
         texts.append(text)
-        file_issues, file_checked = check_markdown(path, text)
+        file_issues, file_checked = check_markdown(path, text, root)
         issues.extend(file_issues)
         checked += file_checked
 

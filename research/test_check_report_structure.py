@@ -359,9 +359,34 @@ class HtmlChecks(Base):
         self.assertIn(self.ANCHOR_ISSUE, _issues(result))
         self.assertIn('https://cdn.example.com/remote.png', repr(result))
 
+    def test_remote_link_srcset_and_poster_assets_are_reported(self):
+        cases = (
+            ('<link rel="stylesheet" href="//cdn.example.com/site.css">', '//cdn.example.com/site.css'),
+            ('<link rel="preload" href="https://cdn.example.com/font.woff2">', 'https://cdn.example.com/font.woff2'),
+            ('<link rel="icon" href="http://cdn.example.com/icon.png">', 'http://cdn.example.com/icon.png'),
+            ('<link rel="manifest" href="//cdn.example.com/site.webmanifest">', '//cdn.example.com/site.webmanifest'),
+            ('<img srcset="//cdn.example.com/a.png 1x, https://cdn.example.com/b.png 2x">', '//cdn.example.com/a.png'),
+            ('<video poster="//cdn.example.com/poster.png"></video>', '//cdn.example.com/poster.png'),
+            ('<script src="//cdn.example.com/site.js"></script>', '//cdn.example.com/site.js'),
+        )
+        for fragment, url in cases:
+            with self.subTest(fragment=fragment):
+                result = self.check(fragment)
+                self.assertIn(self.ANCHOR_ISSUE, _issues(result))
+                self.assertIn(url, repr(result))
+
+    def test_canonical_and_local_or_data_resources_are_allowed(self):
+        page = ('<link rel="canonical" href="https://example.com/page">'
+                '<link rel="stylesheet" href="site.css">'
+                '<img src="local.png" srcset="data:image/png;base64,AA== 1x, local@2x.png 2x">'
+                '<video poster="poster.png"></video>')
+        self.assertNotIn(self.ANCHOR_ISSUE, _issues(self.check(page)))
+
     def test_unresolved_placeholders_are_reported(self):
         self.assertIn('Unresolved source reference', _issues(self.check('<p>见 {{src:abc}}</p>')))
         self.assertIn('Unresolved volatile-fact placeholder', _issues(self.check('<p>用 {{m:fast}}</p>')))
+        self.assertIn('Unresolved volatile-fact placeholder',
+                      _issues(self.check('<p>见 {{bench:pilot-2.totals}}</p>')))
 
     def test_chapters_and_diagrams_are_counted(self):
         page = ('<section class="chapter"><figure class="diagram wide"></figure><table></table></section>'
