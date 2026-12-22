@@ -127,6 +127,6 @@ def draw_special(key,name):
         body.append(f'<rect x="{x}" y="{y}" width="265" height="86" rx="10" fill="{fill}" stroke="#adc9bf"/>')
         for i,line in enumerate([a,b]):body.append(f'<text x="{x+132.5}" y="{y+35+i*25}" text-anchor="middle" font-size="15" fill="#24453c">{escape(line)}</text>')
     for d in edges:body.append(f'<path d="{d}" fill="none" stroke="#508984" stroke-width="1.7" marker-end="url(#arrow)"/>')
-    body.append(f'<text x="30" y="{height-23}" font-size="13" fill="#60796f">{escape(notes[0])}</text>')
+    body.append(f'<text x="30" y="{height-23}" font-size="13" fill="#576f64">{escape(notes[0])}</text>')
     label=escape(key+' · '+name)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 {height}" role="img" aria-label="{label} 架构示意"><title>{label} 架构示意</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="none" stroke="#508984" stroke-width="1.3"/></marker></defs><style>text{{font-family:system-ui,-apple-system,\'PingFang SC\',\'Microsoft YaHei\',sans-serif}}</style><rect width="960" height="{height}" rx="16" fill="#f3f7f6"/><text x="30" y="35" font-size="19" font-weight="600" fill="#163d34">{label}</text>{"".join(body)}</svg>'
