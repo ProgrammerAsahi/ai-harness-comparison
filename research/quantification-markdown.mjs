@@ -34,13 +34,50 @@ export function createStudyParser() {
       name: 'inlineMath', level: 'inline',
       start(source) { const i = source.indexOf('$'); return i < 0 ? undefined : i; },
       tokenizer(source) {
-        const match = /^\$(?!\$)((?:\\.|[^\\$\n])+?)\$(?!\$)/.exec(source);
+        // No space just inside either delimiter and no digit after the closer; an opener
+        // such as "$5 " is treated as money rather than TeX.
+        const match = /^\$(?![$\s]|\d[\d,.]*\s)((?:\\.|[^\\$\n])+?)(?<!\s)\$(?![$\d])/.exec(source);
         if (match) return { type: 'inlineMath', raw: match[0], text: match[1] };
       },
       renderer(token) { return math(token.text, false); },
     },
   ] });
   return parser;
+}
+
+// Give one inline SVG its own style scope and ID namespace, so several can share a page.
+export function scopeSvg(svg, prefix) {
+  const tag = /<[A-Za-z](?:[^<>"']|"[^"]*"|'[^']*')*>/g;
+  const ids = new Set();
+  for (const [element] of svg.matchAll(tag)) {
+    const id = /\sid=(["'])(.*?)\1/.exec(element)?.[2];
+    if (id) ids.add(id);
+  }
+  // IDs that this figure does not declare are left as they are.
+  const rename = id => ids.has(id) ? `${prefix}-${id}` : id;
+  const urls = value => value.replace(/url\(\s*(["']?)#([^)"'\s]+)\1\s*\)/g,
+    (_, quote, id) => `url(${quote}#${rename(id)}${quote})`);
+  // :where() adds no specificity, so page theme rules keep overriding figure rules as before.
+  const scope = `:where([data-svg-scope="${prefix}"])`;
+  const rules = css => urls(css.replace(/\/\*[\s\S]*?\*\//g, '')).replace(/([^{}]+)\{([^{}]*)\}/g, (_, selectors, body) => {
+    const scoped = selectors.split(',').map(selector => {
+      const s = selector.trim();
+      return /^(svg|:root)(?![\w-])/.test(s) ? s.replace(/^(svg|:root)/, scope) : `${scope} ${s}`;
+    });
+    return `${scoped.join(',')}{${body}}`;
+  });
+  return svg
+    .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g, (_, open, css, close) => {
+      // At-rules need their own handling; fail the build rather than emit broken CSS.
+      if (css.includes('@')) throw Error(`Unsupported at-rule in SVG style (${prefix})`);
+      return open + rules(css) + close;
+    })
+    .replace(tag, element => urls(element)
+      .replace(/(\sid=)(["'])(.*?)\2/g, (_, name, quote, id) => `${name}${quote}${rename(id)}${quote}`)
+      .replace(/(\s(?:xlink:)?href=)(["'])#(.*?)\2/g, (_, name, quote, id) => `${name}${quote}#${rename(id)}${quote}`)
+      .replace(/(\saria-(?:labelledby|describedby)=)(["'])(.*?)\2/g,
+        (_, name, quote, list) => `${name}${quote}${list.split(/\s+/).map(rename).join(' ')}${quote}`))
+    .replace(/<svg\b/, `<svg data-svg-scope="${prefix}"`);
 }
 
 export function embeddedMathAssets() {

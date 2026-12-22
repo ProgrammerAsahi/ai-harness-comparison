@@ -232,6 +232,22 @@ class ContentCheckTest(Base):
         html, md = make_html('<img src="https://example.test/x.png" alt="">'), make_markdown()
         self.assert_found(html, md, self.fx.manifest(html, md), "Remote reading dependencies")
 
+    def test_local_stylesheet(self):
+        for link in ('<link rel="stylesheet" href="local.css">',
+                     '<link rel="preload stylesheet" href="../shared/local.css">'):
+            with self.subTest(link=link):
+                html, md = make_html(link), make_markdown()
+                lists = self.content_issues(html, md, self.fx.manifest(html, md))
+                self.assertIn([], lists.values(), f"local stylesheet should pass: {lists}")
+
+    def test_remote_stylesheet(self):
+        for rel, href in (("stylesheet", "https://example.test/a.css"),
+                          ("stylesheet", "//example.test/a.css"),
+                          ("preload stylesheet", "https://example.test/a.css")):
+            with self.subTest(rel=rel, href=href):
+                html, md = make_html(f'<link rel="{rel}" href="{href}">'), make_markdown()
+                self.assert_found(html, md, self.fx.manifest(html, md), "Remote reading dependencies")
+
     def test_remote_css(self):
         html, md = make_html("<style>@import url(https://example.test/a.css);</style>"), make_markdown()
         self.assert_found(html, md, self.fx.manifest(html, md), "Remote CSS dependency")

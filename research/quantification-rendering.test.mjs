@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createStudyParser, embeddedMathAssets } from './quantification-markdown.mjs';
+import { createStudyParser, embeddedMathAssets, scopeSvg } from './quantification-markdown.mjs';
 
 const dir = new URL('../studies/harness-quantification/', import.meta.url);
 const markdown = fs.readFileSync(new URL('report.md', dir), 'utf8');
@@ -76,4 +76,24 @@ test('font bytes, styles and copyright remain embedded in the downloadable HTML'
   assert.ok(html.includes(assets.css));
   assert.ok(html.includes(assets.license));
   assert.ok(!html.includes('<script src='));
+});
+
+test('paired currency values stay literal while genuine inline TeX renders', () => {
+  const parser = createStudyParser();
+  const money = parser.parse('预算为 $5 and $10，区间 $0.3–$5。');
+  assert.ok(!money.includes('class="katex"'), money);
+  assert.match(money, /\$5 and \$10/);
+  const formula = parser.parse('设 $d_{ij} = 0.5$ 且 $k=4$。');
+  assert.match(formula, /class="katex"/);
+});
+
+test('scopeSvg isolates inline SVG styles and namespaces all internal IDs', () => {
+  const raw = '<svg xmlns="http://www.w3.org/2000/svg" aria-labelledby="t d"><title id="t">A</title><desc id="d">B</desc><style>.edge{marker-end:url(#arrow)}</style><defs><marker id="arrow"/></defs><path class="edge" href="#t"/></svg>';
+  const out = scopeSvg(raw, 'svg-x-1');
+  assert.match(out, /<svg data-svg-scope="svg-x-1"/);
+  assert.match(out, /:where\(\[data-svg-scope="svg-x-1"\]\) \.edge\{marker-end:url\(#svg-x-1-arrow\)\}/);
+  assert.match(out, /aria-labelledby="svg-x-1-t svg-x-1-d"/);
+  assert.match(out, /id="svg-x-1-t"/);
+  assert.match(out, /id="svg-x-1-arrow"/);
+  assert.match(out, /href="#svg-x-1-t"/);
 });

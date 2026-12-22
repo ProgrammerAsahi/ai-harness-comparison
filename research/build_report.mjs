@@ -1,4 +1,5 @@
 import { buildSite } from './build_site.mjs';
+import { scopeSvg } from './quantification-markdown.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -15,7 +16,7 @@ const ENTRY='00-五分钟选型.md';let chapterNo=0;
 const chapterIds=new Map(files.map(f=>[f,f===ENTRY?'quick-start':`chapter-${++chapterNo}`]));
 const figures=['01-task-loop.svg','02-layers.svg','03-context.svg','04-agents.svg','05-data-flow.svg'];
 const logos=new Map(JSON.parse(fs.readFileSync(path.join(root,'research/logo-sources.json'),'utf8')).logos.map(x=>[x.id,x]));
-let figIndex=0;let profileFigIndex=0;
+let figIndex=0;let profileFigIndex=0;let svgFigIndex=0;
 // Heading IDs come from section numbers, tool keys or a fixed table, so removing one section never shifts the rest.
 const anchorIds=JSON.parse(fs.readFileSync(path.join(root,'research/anchor-ids.json'),'utf8'));
 const legacy=JSON.parse(fs.readFileSync(path.join(root,'research/legacy-anchors.json'),'utf8')).anchors;
@@ -43,8 +44,8 @@ for(const f of files){
   if(!isProfile&&!isGeneral)throw Error('Unexpected report image '+t.href);
   const file=path.join(root,'report',t.href);
   let svg=fs.readFileSync(file,'utf8');
-  const marker=`profile-arrow-${++profileFigIndex}`;
-  svg=svg.replaceAll('id="arrow"',`id="${marker}"`).replaceAll('url(#arrow)',`url(#${marker})`);
+  ++profileFigIndex;
+  svg=scopeSvg(svg,isGeneral?`svg-fig-${++svgFigIndex}`:`svg-prof-${profileFigIndex}`);
   if(isGeneral)return `<figure class="diagram" tabindex="0">${svg}<figcaption>${escape(t.text)}。</figcaption></figure>`;
   return `<figure class="diagram profile-diagram${t.href.includes('-')?' detail-diagram':''}" tabindex="0">${svg}<figcaption>${escape(t.text)}。图示依据与适用边界见相邻正文。</figcaption></figure>`;
  };
@@ -80,7 +81,7 @@ for(const f of files){
  renderer.code=function(t){
   if(t.lang==='mermaid'){
    const name=figures[figIndex++];let svg=fs.readFileSync(path.join(root,'report/figures',name),'utf8');
-   svg=svg.replaceAll('id="arrow"',`id="arrow-${figIndex}"`).replaceAll('url(#arrow)',`url(#arrow-${figIndex})`);
+   svg=scopeSvg(svg,`svg-fig-${++svgFigIndex}`);
    return `<figure class="diagram">${svg}<figcaption>图 ${figIndex} · 本报告绘制的概念图，具体实现以各产品文档为准。</figcaption></figure>`;
   }
   return `<pre><code>${escape(t.text)}</code></pre>`;

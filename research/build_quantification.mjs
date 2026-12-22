@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { createStudyParser, embeddedMathAssets } from './quantification-markdown.mjs';
+import { createStudyParser, embeddedMathAssets, scopeSvg } from './quantification-markdown.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.join(root, 'studies/harness-quantification');
@@ -28,6 +28,7 @@ markdown += sources.map(s => `[${s.id}]: ${s.url}`).join('\n') + '\n';
 fs.writeFileSync(path.join(dir, 'report.md'), markdown);
 
 let index = 0;
+let figureIndex = 0;
 const chapters = [];
 let current = null;
 const renderer = new marked.Renderer();
@@ -43,7 +44,7 @@ renderer.heading = function(token) {
 };
 renderer.image = function(token) {
   if (!/^figures\/[\w-]+\.svg$/.test(token.href)) throw Error(`Unexpected image ${token.href}`);
-  const svg = fs.readFileSync(path.join(dir, token.href), 'utf8');
+  const svg = scopeSvg(fs.readFileSync(path.join(dir, token.href), 'utf8'), `svg-q-${++figureIndex}`);
   return `<figure class="diagram" tabindex="0">${svg}<figcaption>${escape(token.text)}。原创方法示意，涉及数值均为虚构。</figcaption></figure>`;
 };
 renderer.paragraph = function(token) {

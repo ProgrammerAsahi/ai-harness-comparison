@@ -29,8 +29,11 @@ class Page(HTMLParser):
             self.links.append(a["href"])
         if tag in {"img", "script", "iframe"} and a.get("src", "").startswith(("https:", "http:", "//")):
             self.remote_assets.append(a["src"])
-        if tag == "link" and a.get("rel") == "stylesheet":
-            self.remote_assets.append(a.get("href"))
+        rel_tokens = set((a.get("rel") or "").lower().split())
+        if tag == "link" and "stylesheet" in rel_tokens:
+            href = (a.get("href") or "").strip()
+            if href.lower().startswith(("https:", "http:", "//")):
+                self.remote_assets.append(href)
         self.tables += tag == "table"
         self.figures += tag == "figure"
         self.sections += tag == "section"
