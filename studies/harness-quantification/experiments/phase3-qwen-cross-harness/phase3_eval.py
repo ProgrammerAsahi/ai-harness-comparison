@@ -13,6 +13,7 @@ Methodology guardrails (report.md §12.2, §12.4, §12.5, §13.4-§13.7):
 - Never emits an overall cross-product winner ranking.
 """
 import argparse
+import itertools
 import json
 import math
 import random
@@ -38,6 +39,13 @@ VALID_FAILURE_CLASSES = (
     "incompatible",
     "interrupted",
 )
+
+SIGN_FLIP_MAX_TASKS = 16
+PRIMARY_METRIC = "total_input_tokens"
+TIER_MODELS = ("qwen3.8-flash", "qwen3.8-max")  # (numerator, denominator)
+TIER_SHELLS = ("A04", "A07", "A06")
+TIER_TASKS = tuple(f"T{i:02d}" for i in range(1, 9))
+TIER_SLICES = {"T06_T08": ("T06", "T07", "T08"), "T06_T08_excl_T07": ("T06", "T08")}
 
 
 def load_json(path: Path) -> Any:
@@ -316,6 +324,68 @@ def paired_task_bootstrap(
     }
 
 
+def exact_sign_flip_p(diffs: List[float]) -> Optional[float]:
+    """Two-sided exact sign-flip p-value for the mean of paired task differences.
+
+    Enumerates all 2^k sign assignments. Returns None for k == 0 or k > SIGN_FLIP_MAX_TASKS.
+    """
+    k = len(diffs)
+    if k == 0 or k > SIGN_FLIP_MAX_TASKS:
+        return None
+    threshold = abs(sum(diffs) / k) - 1e-9
+    hits = sum(
+        1
+        for signs in itertools.product((-1, 1), repeat=k)
+        if abs(sum(s * d for s, d in zip(signs, diffs)) / k) >= threshold
+    )
+    return hits / 2 ** k
+
+
+def holm_adjust(p_values: List[Optional[float]]) -> List[Optional[float]]:
+    """Holm-Bonferroni adjusted p-values in input order; None entries are not part of the family."""
+    order = sorted((i for i, p in enumerate(p_values) if p is not None), key=lambda i: p_values[i])
+    adjusted: List[Optional[float]] = [None] * len(p_values)
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(order) - rank) * p_values[i]))
+        adjusted[i] = running
+    return adjusted
+
+
+def compute_tier_ratios(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Per-shell flash/max ratios of total input tokens and steps, per task and for T06-T08 slices.
+
+    Runs are averaged within (shell, model, task) first; slice ratios are ratios of the summed
+    task means. A ratio is None if a required task is missing for either model or max sums to 0.
+    """
+    cells: Dict[Tuple[str, str, str], List[Tuple[float, float]]] = defaultdict(list)
+    for r in runs:
+        if r.get("synthetic") is True or r.get("verdict") == "void":
+            continue
+        key = (r["harness_config_id"].split("__")[0], r["model_id"], r["task_id"].split("_")[0])
+        total_input = (r.get("input_uncached") or 0) + (r.get("cached_tokens") or 0)
+        cells[key].append((float(total_input), float(r.get("steps") or 0)))
+
+    def ratios(shell: str, tasks: Tuple[str, ...]) -> Dict[str, Optional[float]]:
+        out: Dict[str, Optional[float]] = {}
+        for idx, name in enumerate(("total_input_ratio", "steps_ratio")):
+            sums = []
+            for mid in TIER_MODELS:
+                groups = [cells.get((shell, mid, t)) for t in tasks]
+                sums.append(sum(statistics.mean(x[idx] for x in g) for g in groups) if all(groups) else None)
+            num, den = sums
+            out[name] = round(num / den, 3) if num is not None and den else None
+        return out
+
+    result: Dict[str, Any] = {}
+    for shell in TIER_SHELLS:
+        row: Dict[str, Any] = {"tasks": {t: ratios(shell, (t,)) for t in TIER_TASKS}}
+        for name, tasks in TIER_SLICES.items():
+            row[name] = ratios(shell, tasks)
+        result[shell] = row
+    return result
+
+
 def paired_metric_bootstrap(
     runs: List[Dict[str, Any]],
     harness_a: str,
@@ -343,9 +413,13 @@ def paired_metric_bootstrap(
 
     diffs = []
     ratios = []
+    means_a = []
+    means_b = []
     for t in shared_tasks:
         ma = statistics.mean(by_task_a[t])
         mb = statistics.mean(by_task_b[t])
+        means_a.append(ma)
+        means_b.append(mb)
         diffs.append(ma - mb)
         if mb > 0:
             ratios.append(ma / mb)
@@ -356,13 +430,24 @@ def paired_metric_bootstrap(
         sum(diffs[rng.randrange(k)] for _ in range(k)) / k
         for _ in range(n_boot)
     )
+    # Leave-one-task-out mean differences (needs at least 2 tasks).
+    loo = [statistics.mean(diffs[:i] + diffs[i + 1 :]) for i in range(k)] if k >= 2 else []
+    mean_ratio = round(statistics.mean(ratios), 3) if ratios else None
+    sum_b = sum(means_b)
     return {
         "shared_tasks": k,
         "mean_a": round(statistics.mean(statistics.mean(by_task_a[t]) for t in shared_tasks), 2),
         "mean_b": round(statistics.mean(statistics.mean(by_task_b[t]) for t in shared_tasks), 2),
         "diff_a_minus_b": round(obs, 2),
         "ci95": [round(samples[int(0.025 * (n_boot - 1))], 2), round(samples[int(0.975 * (n_boot - 1))], 2)],
-        "mean_ratio": round(statistics.mean(ratios), 3) if ratios else None,
+        "mean_ratio": mean_ratio,
+        "mean_of_task_ratios": mean_ratio,
+        "ratio_of_means": round(sum(means_a) / sum_b, 3) if sum_b != 0 else None,
+        "exact_sign_flip_p": exact_sign_flip_p(diffs),
+        "loo_mean_diff_min": round(min(loo), 2) if loo else None,
+        "loo_mean_diff_max": round(max(loo), 2) if loo else None,
+        "loo_drops": [{"task_id": t, "mean_diff": round(v, 2)} for t, v in zip(shared_tasks, loo)] if loo else None,
+        "aggregation_basis": "task_weighted",
     }
 
 
@@ -414,6 +499,7 @@ def summarize_results(
         y_summary.append({
             "harness_config_id": hid,
             "model_id": mid,
+            "aggregation": "run_weighted",
             "total_runs": len(group),
             "judged_runs": len(judged),
             "void_runs": len(group) - len(judged),
@@ -456,12 +542,22 @@ def summarize_results(
                         "input_uncached": paired_metric_bootstrap(real_runs, ha, hb, mid, lambda r: r.get("input_uncached") or 0),
                         "output_tokens": paired_metric_bootstrap(real_runs, ha, hb, mid, lambda r: r.get("output_tokens") or 0),
                     }
+                    pb["aggregation_basis"] = "task_weighted"
                     paired.append(pb)
+
+    # Holm families span every comparison in this summary (all models and harness pairs):
+    # holm_p_all covers all metrics, holm_p_primary only the primary metric.
+    all_cells = [cell for pb in paired for cell in pb["behavioral_diffs"].values()]
+    primary_cells = [pb["behavioral_diffs"][PRIMARY_METRIC] for pb in paired]
+    for field, cells in (("holm_p_all", all_cells), ("holm_p_primary", primary_cells)):
+        for cell, adj in zip(cells, holm_adjust([c.get("exact_sign_flip_p") for c in cells])):
+            cell[field] = adj
 
     return {
         "k_table_summary": k_summary,
         "y_table_summary": y_summary,
         "paired_comparisons": paired,
+        "tier_ratios": compute_tier_ratios(real_runs),
         "real_run_count": len(real_runs),
     }
 

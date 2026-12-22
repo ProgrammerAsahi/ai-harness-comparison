@@ -382,6 +382,110 @@ class Phase3StatsEdgeCaseTest(unittest.TestCase):
         self.assertEqual(mb["mean_ratio"], 2.5)
 
 
+class Phase3RigorStatsTest(unittest.TestCase):
+    def _metric(self, a_vals, b_vals):
+        runs = []
+        for i, (a, b) in enumerate(zip(a_vals, b_vals), 1):
+            runs.append(_run(f"a{i}", HA, f"T0{i}", "pass", steps=a))
+            runs.append(_run(f"b{i}", HB, f"T0{i}", "pass", steps=b))
+        return pe.paired_metric_bootstrap(runs, HA, HB, MID, lambda r: r["steps"], n_boot=100)
+
+    def test_exact_sign_flip_p_hand_computed(self):
+        self.assertEqual(pe.exact_sign_flip_p([1, 2, 3]), 0.25)  # only +++ and --- reach |mean|=2
+        self.assertEqual(pe.exact_sign_flip_p([1, -1]), 1.0)
+        self.assertEqual(pe.exact_sign_flip_p([5]), 1.0)
+        self.assertEqual(pe.exact_sign_flip_p([1] * 8), 2 / 256)
+        self.assertIsNone(pe.exact_sign_flip_p([]))
+        self.assertIsNone(pe.exact_sign_flip_p([1] * 17))
+
+    def test_loo_and_both_ratio_definitions(self):
+        m = self._metric([10, 4, 100], [5, 2, 10])  # diffs 5, 2, 90
+        self.assertEqual(m["exact_sign_flip_p"], 0.25)
+        self.assertEqual((m["loo_mean_diff_min"], m["loo_mean_diff_max"]), (3.5, 47.5))
+        self.assertEqual(
+            m["loo_drops"],
+            [{"task_id": "T01", "mean_diff": 46.0}, {"task_id": "T02", "mean_diff": 47.5}, {"task_id": "T03", "mean_diff": 3.5}],
+        )
+        self.assertEqual(m["mean_of_task_ratios"], 4.667)  # (2 + 2 + 10) / 3
+        self.assertEqual(m["mean_of_task_ratios"], m["mean_ratio"])
+        self.assertEqual(m["ratio_of_means"], 6.706)  # 114 / 17
+        self.assertEqual(m["aggregation_basis"], "task_weighted")
+
+    def test_single_task_and_zero_denominator(self):
+        m = self._metric([3], [0])
+        self.assertEqual(m["exact_sign_flip_p"], 1.0)
+        for key in ("loo_mean_diff_min", "loo_mean_diff_max", "loo_drops", "ratio_of_means", "mean_of_task_ratios"):
+            self.assertIsNone(m[key], key)
+
+    def test_holm_adjust_is_monotone_capped_and_order_preserving(self):
+        adj = pe.holm_adjust([0.01, 0.04, 0.03, 0.005])
+        for got, want in zip(adj, [0.03, 0.06, 0.06, 0.02]):
+            self.assertAlmostEqual(got, want)
+        self.assertEqual(pe.holm_adjust([0.6, None, 0.9]), [1.0, None, 1.0])
+        self.assertEqual(pe.holm_adjust([]), [])
+
+    def test_tier_ratios_hand_computed(self):
+        def row(rid, model, task, tokens, steps, **extra):
+            return _run(rid, HA, task, "pass", model_id=model, input_uncached=tokens, steps=steps, **extra)
+
+        flash, big = "qwen3.8-flash", "qwen3.8-max"
+        runs = [
+            row("1", flash, "T06_x", 100, 2), row("2", flash, "T06_x", 300, 4), row("3", big, "T06_x", 100, 2),
+            row("4", flash, "T07_x", 900, 9), row("5", big, "T07_x", 100, 3),
+            row("6", flash, "T08_x", 60, 2, cached_tokens=40), row("7", big, "T08_x", 200, 4),
+            row("8", flash, "T08_x", 99999, 99, synthetic=True),
+        ]
+        a04 = pe.compute_tier_ratios(runs)["A04"]
+        self.assertEqual(a04["tasks"]["T06"], {"total_input_ratio": 2.0, "steps_ratio": 1.5})
+        self.assertEqual(a04["tasks"]["T08"], {"total_input_ratio": 0.5, "steps_ratio": 0.5})
+        self.assertEqual(a04["tasks"]["T01"], {"total_input_ratio": None, "steps_ratio": None})
+        self.assertEqual(a04["T06_T08"], {"total_input_ratio": 3.0, "steps_ratio": 1.556})  # 1200/400, 14/9
+        self.assertEqual(a04["T06_T08_excl_T07"], {"total_input_ratio": 1.0, "steps_ratio": 0.833})  # 300/300, 5/6
+        a07 = pe.compute_tier_ratios(runs)["A07"]
+        self.assertEqual(a07["T06_T08"], {"total_input_ratio": None, "steps_ratio": None})
+
+    def test_committed_ledger_regression(self):
+        summary = pe.summarize_results(
+            pe.load_json(pe.LINK_CHECKS_PATH),
+            pe.load_json(pe.CONTROLLED_RUNS_PATH),
+            pe.load_json(pe.PROTOCOL_PATH),
+        )
+        self.assertTrue(all(y["aggregation"] == "run_weighted" for y in summary["y_table_summary"]))
+        self.assertTrue(all(p["aggregation_basis"] == "task_weighted" for p in summary["paired_comparisons"]))
+
+        primary = {
+            (p["harness_a"][:3], p["harness_b"][:3], p["model_id"]): tuple(
+                p["behavioral_diffs"]["total_input_tokens"][k]
+                for k in ("exact_sign_flip_p", "holm_p_primary", "holm_p_all",
+                          "mean_of_task_ratios", "ratio_of_means", "loo_mean_diff_min", "loo_mean_diff_max")
+            )
+            for p in summary["paired_comparisons"]
+        }
+        big, flash = "qwen3.8-max", "qwen3.8-flash"
+        self.assertEqual(primary, {
+            ("A04", "A07", big): (0.0703125, 0.21875, 1.0, 1.815, 1.456, 24518.93, 72685.29),
+            ("A04", "A06", big): (0.109375, 0.21875, 1.0, 0.742, 0.633, -152362.14, -67971.14),
+            ("A07", "A06", big): (0.0078125, 0.046875, 0.234375, 0.496, 0.435, -191362.5, -132907.07),
+            ("A04", "A07", flash): (0.0703125, 0.21875, 1.0, 1.383, 1.203, 33522.71, 51722.86),
+            ("A04", "A06", flash): (0.0546875, 0.21875, 1.0, 0.734, 0.484, -298083.5, -47287.29),
+            ("A07", "A06", flash): (0.0078125, 0.046875, 0.234375, 0.522, 0.402, -337645.0, -99010.14),
+        })
+
+        slices = {
+            shell: tuple(
+                row[name][key]
+                for name in ("T06_T08", "T06_T08_excl_T07")
+                for key in ("total_input_ratio", "steps_ratio")
+            )
+            for shell, row in summary["tier_ratios"].items()
+        }
+        self.assertEqual(slices, {
+            "A04": (1.806, 1.537, 1.386, 1.25),
+            "A07": (2.03, 1.644, 1.45, 1.436),
+            "A06": (2.076, 1.031, 0.688, 0.764),
+        })
+
+
 class RunBatchGuardTest(unittest.TestCase):
     def test_discount_window_guard(self):
         # UTC 13:59 -> before Beijing 22:00 -> blocked
