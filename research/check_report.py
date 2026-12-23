@@ -162,6 +162,11 @@ def check_source_cache(references, alltext, require_cache, verify):
         else:
             cached_count += cached
             manifest_only_count += not cached
+    registered = {ref['url'].split('#')[0] for ref in references if ref.get('kind') == 'pinned-source'}
+    blob_re = re.compile(r'https://github\.com/[^/\s)\]>]+/[^/\s)\]>]+/blob/[0-9a-f]{40}/[^\s)#\]>]+')
+    for url in sorted(set(blob_re.findall(alltext))):
+        if url not in registered:
+            issues.append(f'Unregistered pinned-source URL in markdown: {url}')
     return issues, cited_count, cached_count, manifest_only_count
 
 
@@ -178,11 +183,15 @@ def main(argv=None):
     issues = []
     checked = 0
     texts = []
+    from path_guard import find_personal_paths
     for path in files:
-        text = path.read_text()
+        text = path.read_text(encoding='utf-8')
         texts.append(text)
         file_issues, file_checked = check_markdown(path, text, root)
         issues.extend(file_issues)
+        leaks = find_personal_paths(text)
+        if leaks:
+            issues.append(f'{path.name}: personal path leaked ({leaks[0]})')
         checked += file_checked
 
     alltext = '\n'.join(texts)

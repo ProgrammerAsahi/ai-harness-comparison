@@ -8,13 +8,33 @@ import json
 import hashlib
 import re
 from profile_tiers import headings as expected_headings
+try:
+    from path_guard import find_personal_paths
+except ModuleNotFoundError:
+    _PERSONAL_RE = re.compile(
+        r"(?:(?<![\w.-])|file://)"
+        r"(?:/(?:home|Users)/(?!(?:node|dify|user|ubuntu|runner|app|workspace|sandbox|you|yourname|username|name)(?:/|\b))[a-zA-Z0-9._-]+(?:/|\b)"
+        r"|/root/(?!(?:\.cache|\.local|\.config|model\.patch)\b)"
+        r"|[A-Za-z]:[\\/]Users[\\/](?!(?:user|you|yourname|username|name)(?:[\\/]|\b))[a-zA-Z0-9._-]+(?:[\\/]|\b))"
+    )
+    def find_personal_paths(text, limit=5):
+        return [text[max(0, m.start() - 12):min(len(text), m.end() + 24)] for m in _PERSONAL_RE.finditer(text)][:limit]
 
 ROOT = Path(__file__).resolve().parent.parent
+REMOTE_CSS_RE = re.compile(r'@import\b|url\(\s*["\']?(?:https?:)?//', re.I)
+
+
+def _is_remote_url(u):
+    s = u.strip()
+    if s.startswith('//'):
+        return True
+    p = urlsplit(s)
+    return p.scheme.lower() in ('http', 'https')
 
 
 class Page(HTMLParser):
  def __init__(self,text):
-  super().__init__(convert_charrefs=True);self.h1=0;self.tables=0;self.diagrams=0;self.ids=[];self.links=[];self.assets=[];self.headings=[];self.heading=None;self.chapter=False;self.chapter_text=[];self.in_script=False;self.feed(text)
+  super().__init__(convert_charrefs=True);self.h1=0;self.tables=0;self.diagrams=0;self.ids=[];self.links=[];self.assets=[];self.headings=[];self.heading=None;self.chapter=False;self.chapter_text=[];self.in_script=False;self.in_style=False;self.style_text=[];self.feed(text)
  def handle_starttag(self,tag,attrs):
   a=dict(attrs)
   self.h1+=tag=='h1'
@@ -22,19 +42,32 @@ class Page(HTMLParser):
   self.diagrams+=tag=='figure' and 'diagram' in a.get('class','').split()
   if a.get('id'):self.ids.append(a['id'])
   if tag=='a' and 'href' in a:self.links.append(a['href'])
-  if tag in ('script','img','link'):
-   u=a.get('src',a.get('href',''))
+  if tag in ('script','img','iframe','source','video','audio','embed'):
+   u=a.get('src','')
    if u:self.assets.append(u)
+  if tag=='object' and a.get('data'):self.assets.append(a['data'])
+  if tag=='link' and 'canonical' not in a.get('rel','').lower().split():
+   u=a.get('href','')
+   if u:self.assets.append(u)
+  if a.get('srcset'):
+   for cand in a['srcset'].split(','):
+    parts=cand.strip().split()
+    if parts:self.assets.append(parts[0])
+  if a.get('poster'):self.assets.append(a['poster'])
+  if a.get('style') and REMOTE_CSS_RE.search(a['style']):self.assets.append('inline-style-remote')
   if tag=='section' and 'chapter' in a.get('class','').split():self.chapter=True
   if self.chapter and tag in ('h1','h2','h3','h4'):self.heading=[tag,'']
   if tag in ('script','style'):self.in_script=True
+  if tag=='style':self.in_style=True
  def handle_data(self,text):
   if self.heading is not None:self.heading[1]+=text
   if self.chapter and not self.in_script:self.chapter_text.append(text)
+  if self.in_style:self.style_text.append(text)
  def handle_endtag(self,tag):
   if self.heading is not None and tag==self.heading[0]:self.headings.append(tuple(self.heading));self.heading=None
   if tag=='section':self.chapter=False
   if tag in ('script','style'):self.in_script=False
+  if tag=='style':self.in_style=False
 
 
 def check_pages(pages, book, root):
@@ -47,8 +80,10 @@ def check_pages(pages, book, root):
         if duplicates:
             issues.append(f'{file}: duplicate IDs {duplicates}')
         for url in page.links + page.assets:
+            if url == 'inline-style-remote':
+                continue
             parsed = urlsplit(url)
-            if parsed.scheme in ('http', 'https', 'mailto', 'data') or parsed.netloc:
+            if parsed.scheme.lower() in ('http', 'https', 'mailto', 'data') or parsed.netloc:
                 continue
             local_path = unquote(parsed.path)
             if local_path.startswith('/'):
@@ -68,8 +103,10 @@ def check_pages(pages, book, root):
                     issues.append(f'{file}: broken anchor {url}')
             checked += 1
         for url in page.assets:
-            if url.startswith(('https:', 'http:', '//')):
+            if url == 'inline-style-remote' or _is_remote_url(url):
                 issues.append(f'{file}: remote dependency {url}')
+        if REMOTE_CSS_RE.search(''.join(page.style_text)):
+            issues.append(f'{file}: remote CSS dependency in <style>')
         if page.ids.count('theme-toggle') != 1:
             issues.append(f'{file}: theme button missing')
         if page.ids.count('site-search') != 1:
@@ -98,6 +135,9 @@ def check_routes(routes, pages, book_text):
 def check_legacy_anchors(legacy, routes, book_text):
     """Check old headings, allowing renumbering and omitted short-profile sections."""
     issues = []
+    if not legacy:
+        issues.append('Empty legacy anchors map')
+        return issues, 0
     book_headings = {
         i: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', t)).strip()
         for i, t in re.findall(r'<h[2-4] id="([^"]+)"[^>]*>(.*?)</h[2-4]>', book_text, re.S)
@@ -149,6 +189,9 @@ def check_tool_pages(tools, pages, book_text):
 def check_chapter_pages(chapters, pages, book_text):
     """Compare ordinary chapter text with the corresponding single-page section."""
     issues = []
+    if not chapters:
+        issues.append('No chapter pages in manifest')
+        return issues
     for chapter in chapters:
         pattern = r'<section\b[^>]*\bdata-chapter="' + re.escape(chapter['id']) + r'"[^>]*>[\s\S]*?</section>'
         match = re.search(pattern, book_text)
@@ -157,7 +200,9 @@ def check_chapter_pages(chapters, pages, book_text):
             continue
         source = Page(match[0])
         actual = pages[chapter['file']]
-        if normalize_text(source.chapter_text) != normalize_text(actual.chapter_text):
+        src_txt = normalize_text(source.chapter_text)
+        act_txt = normalize_text(actual.chapter_text)
+        if not src_txt or not act_txt or src_txt != act_txt:
             issues.append('Chapter text changed/lost: ' + chapter['id'])
     return issues
 
@@ -165,10 +210,18 @@ def check_chapter_pages(chapters, pages, book_text):
 def check_search_records(records, pages):
     """Check search destinations and ensure the index is loaded lazily."""
     issues = []
+    if not records:
+        issues.append('Empty search index')
+    indexed_files = set()
     for record in records:
         file, separator, anchor = record['url'].partition('#')
         if not separator or file not in pages or anchor not in pages[file].ids:
             issues.append('Broken search target ' + record['url'])
+        else:
+            indexed_files.add(file)
+    for file in sorted(f for f in pages if f.startswith('read/')):
+        if records and file not in indexed_files:
+            issues.append('Page missing from search index: ' + file)
     for file, page in pages.items():
         if any('search-index.js' in src for src in page.assets):
             issues.append('Search index not lazy: ' + file)
@@ -180,20 +233,29 @@ def check_css(css):
     issues = []
     if '@media(max-width:740px)' not in css or ':root[data-theme="dark"]' not in css:
         issues.append('Missing responsive/theme CSS')
-    if re.search(r'@import\b|url\(\s*["\']?(?:https?:)?//', css):
+    if REMOTE_CSS_RE.search(css):
         issues.append('Remote CSS dependency')
     return issues
 
 
 def main():
-    manifest = json.loads((ROOT / 'research/site-manifest.json').read_text())
-    pages = {p['file']: Page((ROOT / p['file']).read_text()) for p in manifest['pages']}
-    book_text = (ROOT / 'AI-Harness调研报告.html').read_text()
+    manifest = json.loads((ROOT / 'research/site-manifest.json').read_text(encoding='utf-8'))
+    raw_pages = {p['file']: (ROOT / p['file']).read_text(encoding='utf-8') for p in manifest['pages']}
+    pages = {f: Page(txt) for f, txt in raw_pages.items()}
+    book_text = (ROOT / 'AI-Harness调研报告.html').read_text(encoding='utf-8')
     book = Page(book_text)
     issues, checked = check_pages(pages, book, ROOT)
+    for f, txt in raw_pages.items():
+        leaks = find_personal_paths(txt)
+        if leaks:
+            issues.append(f'{f}: personal path leaked ({leaks[0]})')
+    disk_read = sorted(f'read/{p.name}' for p in (ROOT / 'read').glob('*.html'))
+    manifest_read = sorted(f for f in pages if f.startswith('read/'))
+    if disk_read != manifest_read:
+        issues.append(f'Orphan/missing read/ HTML pages: disk={len(disk_read)} manifest={len(manifest_read)}')
     route_issues, original_ids = check_routes(manifest['routes'], pages, book_text)
     issues.extend(route_issues)
-    legacy = json.loads((ROOT / 'research/legacy-anchors.json').read_text())['anchors']
+    legacy = json.loads((ROOT / 'research/legacy-anchors.json').read_text(encoding='utf-8'))['anchors']
     legacy_issues, legacy_fallbacks = check_legacy_anchors(legacy, manifest['routes'], book_text)
     issues.extend(legacy_issues)
     chapters = [p for p in manifest['pages'] if p['kind'] == 'chapter']
@@ -204,10 +266,13 @@ def main():
         issues.append('Unexpected page coverage')
     if sum(p.tables for p in pages.values()) != book.tables or sum(p.diagrams for p in pages.values()) != book.diagrams:
         issues.append('Lost/duplicated tables or diagrams')
-    index = (ROOT / 'site-assets/search-index.js').read_text()
+    index = (ROOT / 'site-assets/search-index.js').read_text(encoding='utf-8')
+    idx_leaks = find_personal_paths(index)
+    if idx_leaks:
+        issues.append(f'site-assets/search-index.js: personal path leaked ({idx_leaks[0]})')
     records = json.loads(index.removeprefix('globalThis.HARNESS_SEARCH=').removesuffix(';\n'))
     issues.extend(check_search_records(records, pages))
-    css = (ROOT / 'site-assets/reading.css').read_text()
+    css = (ROOT / 'site-assets/reading.css').read_text(encoding='utf-8')
     issues.extend(check_css(css))
     result = {
         'method': 'Static HTML parsing, exact chapter/profile text comparison and local route/asset checks; no browser rendering',

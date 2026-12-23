@@ -56,14 +56,17 @@ def resolve(text, where):
 
 if __name__ == '__main__':
     used = set()
+    pending_writes = []
     for p in sorted((ROOT / 'report').glob('*.md')):
-        t = p.read_text()
+        t = p.read_text(encoding='utf-8')
         used |= {f'{k}:{v}' for k, v in TOKEN.findall(t)}
         r = resolve(t, p.name)
         if r != t:
-            p.write_text(r)
+            pending_writes.append((p, r))
     unused = {f'm:{k}' for k in FACTS['models']} | {f'table:{k}' for k in FACTS['tables']}
     unused -= used
     if unused:
         raise SystemExit('volatile-facts.json has unused entries: ' + ', '.join(sorted(unused)))
+    for p, r in pending_writes:
+        p.write_text(r, encoding='utf-8')
     print('volatile placeholders', len(used), 'checked_at', FACTS['checked_at'])

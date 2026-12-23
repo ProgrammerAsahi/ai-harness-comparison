@@ -109,9 +109,9 @@
 | 桥接编号 | 建议桥接组合（壳 × 模型） | 连接的两个分量 | 优先通过的链路预检项（`model-link-check-0.1.json`） |
 |---:|---|---|---|
 | B-1 | `A07 DeepSeek Harness` × `Claude Sonnet 5.5` | 分量 3 ↔ 分量 1（`A01`） | `K01`、`K02`、`K05`、`K06`（对比 `A01` 与 `A07` 的上下文压缩路径） |
-| B-2 | `A07 DeepSeek Harness` × `GPT-6.1 Sol`（或现行 `GPT-6.2 Sol`） | 分量 3 ↔ 分量 2（`A02`） | `K01`、`K03`、`K06`、`K10` |
+| B-2 | `A07 DeepSeek Harness` × `GPT-6.1 Sol`（若换现行 `GPT-6.2 Sol`，须同步新增 `A02 × GPT-6.2 Sol` 才能连至分量 2） | 分量 3 ↔ 分量 2（`A02`） | `K01`、`K03`、`K06`、`K10` |
 | B-3 | `A07 DeepSeek Harness` × `MiMo V2.6 Pro`（或 `A06` × `Qwen3.8-Max`） | 分量 3 ↔ 分量 4（`A06`） | 第三阶段在另一套公开 Python 任务集（`T01–T08`）上已实测接通 `A04/A07/A06`，但任务集不同，尚未并入 `pilot-2` 图 |
 | B-4 | `A08 OpenCode` × `Kimi K3`（或 `Kimi For Coding`） | 分量 5 ↔ 分量 3（`A07`） | `K01`、`K02`、`K06`（直接检验 `A07` 与 `A08` 工具结果替换差异） |
-| B-5 | `A07 DeepSeek Harness` × `Gemini 3.8 Flash`（或现行 `Gemini 4`） | 分量 3 ↔ 分量 6（`B12`） | `K01`、`K02`、`K07`、`K08` |
+| B-5 | `A07 DeepSeek Harness` × `Gemini 3.8 Flash`（若换现行 `Gemini 4`，须同步新增 `B12 × Gemini 4` 才能连至分量 6） | 分量 3 ↔ 分量 6（`B12`） | `K01`、`K02`、`K07`、`K08` |
 
 > **方法论提醒（§12.7）**：上述 5 组桥接是让线性主效应（$\alpha_h$ 与 $\beta_m$）具备**最低图连通条件**的必要前提，但仅靠单点桥接仍不足以估计任意交互项 $\gamma_{hm}$；若要检验特定壳与模型的交叉交互效应（如某模型是否对 `tool_result_replacement` 或 `script_dispatch` 更敏感），应在通过 `K01–K10` 链路预检后，对目标 2×2 组合在同一批受控任务上做重复运行。

@@ -153,19 +153,23 @@ def check_explorer(dir_path, root):
     check(issues, not parser.remote_assets, f"Explorer remote assets: {parser.remote_assets}")
     check(issues, not re.search(r"@import|url\(\s*['\"]?https?://", html_text), "Explorer remote CSS dependency")
     check(issues, all(count == 1 for count in Counter(parser.ids).values()), "Duplicate explorer HTML id")
+    root_resolved = root.resolve()
     for link in parser.links:
         parsed = urlsplit(link)
         if parsed.scheme or parsed.netloc or not parsed.path:
             continue
-        target = (dir_path / unquote(parsed.path)).resolve()
+        local_path = unquote(parsed.path)
+        if local_path.startswith("/"):
+            issues.append(f"Explorer local link outside root: {link}")
+            continue
+        target = (dir_path / local_path).resolve()
+        check(issues, target.is_relative_to(root_resolved), f"Explorer local link outside root: {link}")
         check(issues, target.exists(), f"Missing explorer local link: {link}")
         check(issues, not missing_fragment(target, unquote(parsed.fragment)), f"Missing explorer anchor: {link}")
 
-    personal_re = re.compile(
-        r"(?:^|[\s\"'`(\[])/(?:home|Users)/(?!(?:node|dify|user|ubuntu|runner|app|workspace|sandbox)/)[a-zA-Z0-9._-]+/"
-    )
-    check(issues, not personal_re.search(html_text), "Personal path leaked in explorer.html")
-    check(issues, not personal_re.search(core_text), "Personal path leaked in explorer-core.js")
+    from path_guard import find_personal_paths
+    check(issues, not find_personal_paths(html_text), "Personal path leaked in explorer.html")
+    check(issues, not find_personal_paths(core_text), "Personal path leaked in explorer-core.js")
 
     prefix = "window.__QUANT_CORE__="
     if core_text.startswith(prefix):
@@ -173,14 +177,21 @@ def check_explorer(dir_path, root):
         meta = core_obj.get("meta", {})
         records = core_obj.get("records", [])
         check(issues, meta.get("synthetic") is False, "Explorer must not export synthetic records")
+        check(issues, len(records) > 0, "Explorer records must not be empty")
         check(issues, len(records) == meta.get("config_count"), "Explorer config count mismatch")
         for rec in records:
             href = rec.get("profile", "")
-            check(issues, (dir_path / href).resolve().exists(), f"Missing profile target for {rec.get('code')}: {href}")
+            target_prof = (dir_path / href).resolve() if href and not href.startswith("/") else None
+            check(
+                issues,
+                bool(href) and target_prof is not None and target_prof.is_relative_to(root_resolved) and target_prof.is_file(),
+                f"Missing profile target for {rec.get('code')}: {href}",
+            )
     else:
         issues.append("Malformed explorer-core.js wrapper")
 
     ev_manifest = ex_manifest.get("evidence_manifest", {})
+    check(issues, bool(ev_manifest), "Explorer evidence_manifest must not be empty")
     actual_ev_files = sorted(p.name for p in ev_dir.glob("*.js"))
     check(issues, actual_ev_files == sorted(ev_manifest.keys()), "Explorer evidence file set mismatch")
     for fname, info in ev_manifest.items():
@@ -190,7 +201,7 @@ def check_explorer(dir_path, root):
             continue
         txt = p.read_text(encoding="utf-8")
         check(issues, sha(txt.encode("utf-8")) == info["sha256"], f"Stale explorer evidence hash: {fname}")
-        check(issues, not personal_re.search(txt), f"Personal path leaked in explorer-data/{fname}")
+        check(issues, not find_personal_paths(txt), f"Personal path leaked in explorer-data/{fname}")
 
     summary = {
         "html_sha256": ex_manifest["html_sha256"],
@@ -211,6 +222,12 @@ def main():
     fields = candidate_fields(markdown)
     issues = check_content(page, markdown, manifest)
     check(issues, sha((DIR / "sources.json").read_bytes()) == manifest["sources_sha256"], "Stale sources manifest")
+    from path_guard import find_personal_paths
+    check(issues, not find_personal_paths(markdown), "Personal path leaked in report.md")
+    check(issues, not find_personal_paths(page), "Personal path leaked in index.html")
+    check(issues, bool(sources), "sources.json must not be empty")
+    check(issues, bool(manifest.get("shared_scripts")), "shared_scripts must not be empty")
+    root_resolved = ROOT.resolve()
     local_links = 0
     for link in parser.links:
         parsed = urlsplit(link)
@@ -219,7 +236,12 @@ def main():
         if not parsed.path:
             check(issues, unquote(parsed.fragment) in parser.ids, f"Missing anchor: {link}")
         else:
-            target = (DIR / unquote(parsed.path)).resolve()
+            local_path = unquote(parsed.path)
+            if local_path.startswith("/"):
+                issues.append(f"Local target outside root: {link}")
+                continue
+            target = (DIR / local_path).resolve()
+            check(issues, target.is_relative_to(root_resolved), f"Local target outside root: {link}")
             check(issues, target.exists(), f"Missing local target: {link}")
             check(issues, not missing_fragment(target, unquote(parsed.fragment)), f"Missing anchor: {link}")
         local_links += 1

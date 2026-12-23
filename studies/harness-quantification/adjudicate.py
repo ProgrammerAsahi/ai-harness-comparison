@@ -356,11 +356,13 @@ def _check_picks_settled(choice, picks, settled, readers, choices, where, errors
 
 def check_adjudication(rec, codings, ctx):
     """Errors in one data/adjudications record against its coding pair."""
-    cid = rec.get("config_id") if isinstance(rec, dict) else None
+    if not isinstance(rec, dict):
+        return ["adjudications/<non-object>: expected an object"]
+    cid = rec.get("config_id")
+    if not isinstance(cid, str) or not cid:
+        return ["adjudications/<invalid-config-id>: config_id must be a non-empty string"]
     where = f"adjudications/{cid}"
     errors = []
-    if not isinstance(rec, dict):
-        return [f"{where}: expected an object"]
     sv = rec.get("schema_version")
     is_v2 = sv == SCHEMA_VERSION_V2
     top_keys = TOP_KEYS_V2 if is_v2 else TOP_KEYS
@@ -390,9 +392,13 @@ def check_adjudication(rec, codings, ctx):
         readers = {}
     ca, cb = coders
     want = disagreements(ctx.schema, pair[ca], pair[cb])
-    fields = rec["fields"] if isinstance(rec["fields"], dict) else {}
-    if sorted(fields) != sorted(want):
-        errors.append(f"{where}: fields must be exactly the disagreements {sorted(want)}")
+    if not isinstance(rec["fields"], dict):
+        errors.append(f"{where}: fields must be an object keyed by field id")
+        fields = {}
+    else:
+        fields = rec["fields"]
+        if sorted(fields) != sorted(want):
+            errors.append(f"{where}: fields must be exactly the disagreements {sorted(want)}")
     for fid, e in sorted(fields.items()):
         w = f"{where}.{fid}"
         if fid not in ctx.fields or not isinstance(e, dict) or set(e) != FIELD_KEYS:
@@ -400,11 +406,16 @@ def check_adjudication(rec, codings, ctx):
             continue
         field = ctx.fields[fid]
         choice, picks = e["choice"], e["picks"]
+        if not isinstance(choice, str):
+            errors.append(f"{w}: choice must be a string in {choices}")
+            continue
+        check_light(field, e["status"], e["value"], e["unknown_reason"], ctx, w, errors)
         if choice in coders:
             if not same(field, e, pair[choice]["fields"][fid]):
                 errors.append(f"{w}: status/value must equal {choice}'s coding")
+            elif e["unknown_reason"] != pair[choice]["fields"][fid].get("unknown_reason"):
+                errors.append(f"{w}: unknown_reason must equal {choice}'s coding")
         elif choice == "neither":
-            check_light(field, e["status"], e["value"], e["unknown_reason"], ctx, w, errors)
             if any(same(field, e, pair[c]["fields"][fid]) for c in coders):
                 errors.append(f"{w}: neither, but the reading equals a coder's")
         else:
@@ -457,6 +468,7 @@ def check_adjudication(rec, codings, ctx):
                                      allow_coupled_third=coupled)
                 if not vd._is_str(fe["rationale"]) or not isinstance(fe["evidence"], str):
                     errors.append(f"{w}: rationale and evidence are text")
+    vd.check_no_local_paths(rec, where, errors)
     if not errors:
         merged = merged_fields(pair[ca], rec, pair=pair)
         vd.check_conditions(merged, where, ctx, errors)
@@ -481,7 +493,7 @@ def _codings_for_record(rec, latest, round_cache, root):
     """Resolve the coding pair named by rec['codings'], falling back to latest_codings."""
     cid = rec.get("config_id") if isinstance(rec, dict) else None
     ref = rec.get("codings") if isinstance(rec, dict) else None
-    if not (cid and isinstance(ref, dict) and len(ref) >= 2):
+    if not (isinstance(cid, str) and cid and isinstance(ref, dict) and len(ref) >= 2):
         return latest
     pair = {}
     for coder, rnd in ref.items():
@@ -508,7 +520,7 @@ def check_all(root=HERE):
     for p in paths:
         try:
             rec = td.load_json(p)
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
             errors.append(f"adjudications/{p.name}: invalid JSON ({exc})")
             continue
         if not isinstance(rec, dict):
@@ -517,7 +529,7 @@ def check_all(root=HERE):
         if rec.get("config_id") != p.stem:
             errors.append(f"adjudications/{p.name}: file name must equal config_id")
         ver = rec.get("codebook_version")
-        if ver not in books:
+        if not isinstance(ver, str) or ver not in books:
             errors.append(f"adjudications/{p.name}: codebook {ver!r} is neither current nor archived under batches/")
             continue
         if ver not in ctxs:

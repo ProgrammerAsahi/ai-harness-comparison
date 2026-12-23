@@ -141,6 +141,32 @@ class ArchivedAdjudications(unittest.TestCase):
             write(root / "batches" / OLD_ROUND / "crosscheck.json", {"not": "a record"})
             self.assertEqual(adj.check_all(root), [])
 
+    def test_hardened_local_path_coder_choice_and_malformed_guards(self):
+        # 1. Local personal path in evidence rejected; container path /home/dify/ allowed
+        bad_path = new_record()
+        bad_path["fields"]["F01"]["evidence"] = "见（/home/alice/private.log）"
+        errs = self.check(None, bad_path)
+        self.assertTrue(any("absolute path" in e for e in errs), errs)
+        ok_path = new_record()
+        ok_path["fields"]["F01"]["evidence"] = "容器内（/home/dify/<binding_id>）"
+        self.assertEqual(self.check(None, ok_path), [])
+
+        # 2. Malformed fields list & unhashable codebook_version return errors without crashing
+        bad_fields = new_record()
+        bad_fields["fields"] = []
+        errs = self.check(None, bad_fields)
+        self.assertTrue(any("fields must be an object" in e for e in errs), errs)
+        bad_ver = new_record()
+        bad_ver["codebook_version"] = ["fields-0.11"]
+        errs = self.check(None, bad_ver)
+        self.assertTrue(any("neither current nor archived" in e for e in errs), errs)
+
+        # 3. Coder choice with mismatched unknown_reason is rejected
+        bad_reason = new_record()
+        bad_reason["fields"]["F01"]["unknown_reason"] = "closed_source"
+        errs = self.check(None, bad_reason)
+        self.assertTrue(any("unknown_reason" in e for e in errs), errs)
+
 
 if __name__ == "__main__":
     unittest.main()

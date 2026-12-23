@@ -64,14 +64,18 @@ class Parser(HTMLParser):
         self.diagrams+=tag=='figure' and 'diagram' in a.get('class','').split()
         self.tables+=tag=='table'
         urls=[]
-        if tag in ('img','script','iframe','source','video','audio'):
+        if tag in ('img','script','iframe','source','video','audio','embed'):
             urls.append(a.get('src',''))
+        if tag=='object' and a.get('data'):urls.append(a['data'])
         if a.get('srcset'):
             urls.extend(candidate.strip().split()[0] for candidate in a['srcset'].split(',') if candidate.strip())
         if a.get('poster'):urls.append(a['poster'])
         if tag=='link' and 'canonical' not in a.get('rel','').lower().split():urls.append(a.get('href',''))
+        if a.get('style') and re.search(r'@import\b|url\(\s*["\']?(?:https?:)?//',a['style'],re.I):
+            self.assets.append('inline-style-remote')
         for u in urls:
-            if u.startswith(('http:','https:','//')):self.assets.append(u)
+            s=u.strip()
+            if s.lower().startswith(('http:','https:','//')):self.assets.append(u)
     def handle_data(self,data):
         if self.heading is not None:self.heading['text']+=data
     def handle_endtag(self,tag):
@@ -84,8 +88,19 @@ def check_html(page, root, profile_ids=()):
     parser=Parser();parser.feed(page)
     duplicates=[k for k,v in Counter(parser.ids).items() if v>1]
     missing=sorted(set(u for u in parser.links if u.startswith('#') and unquote(u[1:]) not in parser.ids))
+    root_resolved=root.resolve()
     for u in parser.links:
-        if not u.startswith(('http:','https:','#','mailto:')) and not (root/unquote(u.split('#')[0])).exists():issues.append('Missing local link '+u)
+        if u.lower().startswith(('http:','https:','#','mailto:','data:')):continue
+        local_path=unquote(u.split('#')[0])
+        if local_path.startswith('/'):
+            issues.append('Local link outside root '+u)
+            continue
+        target=(root_resolved/local_path).resolve()
+        if not target.is_relative_to(root_resolved) or not target.exists():
+            issues.append('Missing local link '+u)
+    from path_guard import find_personal_paths
+    leaks=find_personal_paths(page)
+    if leaks:issues.append('Personal path leaked in HTML: '+leaks[0])
     for key in profile_ids:
         if key.lower() not in parser.ids:issues.append('Missing direct profile anchor '+key)
     special=[h for h in parser.h2 if 'Step' in h['text'] and not h['text'].startswith('A17 ')]
