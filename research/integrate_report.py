@@ -109,7 +109,7 @@ MODEL_GUIDANCE = '''## 6.8 从规格表到可用能力：用同一套问题读�
 | 缓存 | 重复输入是否按优惠规则计费 | 查看实际命中量与服务计费说明 | 稳定规则和工具前缀有帮助；摘要和路由变化会影响复用 |
 | 开放与部署 | 能否取得权重、怎样合法运行 | 官方权重、许可、资源和推理服务 | 可下载的权重、仅云端服务和计划开放的型号要分开 |
 
-以一个规格较齐全的型号示范：Step-5-Preview 的模型 ID 是 `step-5-preview`，官方列出 1M Token 上下文、64k 最大输出，支持文本／图像／视频输入与文本输出，以及工具调用、流、JSON Mode／Schema、缓存和 low／medium／high 推理档位。这些字段共同描述模型服务；其中任何一项都不能直接推导出 Step Code 或第三方客户端已完整支持。[模型规格](https://platform.stepfun.ai/docs/en/guides/models/step-5-preview)、[推理参数](https://platform.stepfun.ai/docs/en/guides/developer/reasoning.md)
+以一个规格较齐全的型号示范：Step-5-Preview（预览版，仅按量 API 暂仍可调；Step Plan 已下线该 ID，须改用 `step-5`）的模型 ID 是 `step-5-preview`，官方列出 1M Token 上下文、64k 最大输出，支持文本／图像／视频输入与文本输出，以及工具调用、流、JSON Mode／Schema、缓存和 low／medium／high 推理档位。这些字段共同描述模型服务；其中任何一项都不能直接推导出 Step Code 或第三方客户端已完整支持。[模型规格](https://platform.stepfun.ai/docs/en/guides/models/step-5-preview)、[推理参数](https://platform.stepfun.ai/docs/en/guides/developer/reasoning.md)
 
 同样的核对方式也适用于其他家族：Gemini 要看具体 Flash／Pro 以及服务渠道，Antigravity 与 Gemini CLI 的型号目录不同，显式指定或落到 `gemini-2.5-pro` 的 Gemini API 请求自 2026-12-01 起改由 `gemini-3.8-flash` 回答并计费（见 [A03](03A-终端与开放编程代理.md#a03) 与[第 05 章 5.2](05-按场景选择组合.md)）；Claude 要看直连与云供应商的模型映射；GPT 要看实际产品目录而非另一入口的选项；本地 Qwen 要看推理服务实际启动的窗口和工具模板。这些都不能只靠模型名字判断。[Gemini 目录](https://ai.google.dev/gemini-api/docs/models)、[Claude 配置](https://code.claude.com/docs/en/model-config.md)、[OpenAI 产品模型](https://learn.chatgpt.com/docs/models.md)、[Qwen 模型卡](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/raw/main/README.md)
 
@@ -149,7 +149,7 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
-例如用 Step 海外标准 API 时，地址与 ID 分别为上述标准地址和 `step-5-preview`；其推理设置可按文档另外传入 `reasoning_effort="medium"`。换服务时必须重新核对字段；有的模型或协议并不接受同一套参数。文本连接成功后，再依次测试工具失败、纠错、附件和压缩恢复，确认完整流程可用。[接口示例与字段](https://platform.stepfun.ai/docs/en/api-reference/chat/chat-completion-create)、[推理字段](https://platform.stepfun.ai/docs/en/guides/developer/reasoning.md)
+例如用 Step 海外标准 API 时，地址与 ID 分别为上述标准地址和 `step-5-preview`（按量 API 暂仍可调；Step Plan 须用 `step-5`）；其推理设置可按文档另外传入 `reasoning_effort="medium"`。换服务时必须重新核对字段；有的模型或协议并不接受同一套参数。文本连接成功后，再依次测试工具失败、纠错、附件和压缩恢复，确认完整流程可用。[接口示例与字段](https://platform.stepfun.ai/docs/en/api-reference/chat/chat-completion-create)、[推理字段](https://platform.stepfun.ai/docs/en/guides/developer/reasoning.md)
 
 ## 6.10 模型分数怎样还原成一套完整系统
 

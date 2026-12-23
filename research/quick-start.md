@@ -15,7 +15,7 @@
 | 你的处境 | 先试 | 再比较 | 费用形式 | 证据 |
 |---|---|---|---|---|
 | 程序员，习惯终端，想要一个现成的主力 | [Claude Code](03A-终端与开放编程代理.md#a01)＋{{m:anthropic.daily}} | [Codex](03A-终端与开放编程代理.md#a02)＋{{m:openai.daily}} | 厂商订阅或按量 API | 原生组合（02、03、13、30；01 中 Codex 为另一组） |
-| 主要用国内厂商的模型 | [Kimi Code](03A-终端与开放编程代理.md#a05)＋{{m:kimi.long}}，或 [MiMo Code](03A-终端与开放编程代理.md#a06)＋{{m:mimo.pro}} | [OpenCode](03A-终端与开放编程代理.md#a08)＋目录内经自测可用的国内模型 | 厂商编程套餐或按量 API | Kimi Code、MiMo Code 为原生组合；OpenCode 为官方支持 |
+| 主要用国内厂商的模型 | [Kimi Code](03A-终端与开放编程代理.md#a05)＋{{m:kimi.long}}（高难／长资料，日常可试 {{m:kimi.fast}}），或 [MiMo Code](03A-终端与开放编程代理.md#a06)＋{{m:mimo.pro}} | [OpenCode](03A-终端与开放编程代理.md#a08)＋目录内经自测可用的国内模型 | 厂商编程套餐或按量 API | Kimi Code、MiMo Code 为原生组合；OpenCode 为官方支持 |
 | 想要开源、能换模型，愿意自己配置 | [OpenCode](03A-终端与开放编程代理.md#a08)＋目录内的 Claude Sonnet／GPT 日常档 | [DeepSeek Harness](03A-终端与开放编程代理.md#a07)＋DeepSeek 原生模型；熟练后看 [Pi](03A-终端与开放编程代理.md#a09) | 按所接 Provider 计费 | OpenCode 为官方支持；DeepSeek Harness 为原生组合（16、22） |
 | 要自己搭团队 Harness 或做可复现的代理实验 | 可复现实验选 [mini-SWE-agent](03D-相邻路线与维护观察.md#d03) 或 [Pi](03A-终端与开放编程代理.md#a09)＋固定模型 ID；自研装配看 [DeepSeek Harness](03A-终端与开放编程代理.md#a07)（预览） | [OpenHands](03A-终端与开放编程代理.md#a15) SDK | 按量 API | 选型推断（21、22） |
 | 做前端页面，需要在浏览器里看效果 | [Google Antigravity](03B-编辑器与托管工作台.md#b12)＋{{m:google.fast}} | [Cursor](03B-编辑器与托管工作台.md#b01)（现 Grok Build 桌面应用）＋当前可用的视觉模型 | Google 账户档位或产品订阅 | Antigravity 为原生组合；Cursor 为选型推断（08、09） |
