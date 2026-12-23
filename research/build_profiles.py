@@ -44,8 +44,8 @@ def diagram(key, name, p):
     (FIG/(key+'.svg')).write_text(svg)
 
 # Evidence wording by profile kind. 'public': closed commercial runtime; 'docs': described from
-# public documents only; 'open-client': the client is open source but the server side (and the
-# built-in agent loop) is not, and the report pins no client snapshot. Other kinds cite pinned source.
+# public documents only; 'open-client': the client (including local built-in agent loop) is open
+# source while cloud services remain closed, and the report pins no client snapshot. Other kinds cite pinned source.
 BOUNDARY={
     'public':'下图依据官方公开接口整理，表示责任分工，不代表已审计闭源内部实现。',
     'docs':'下图依据所引公开文档概括职责，不代表完整源码审计或对现有服务可用性的确认。',
