@@ -512,6 +512,17 @@ class CommittedArtefacts(unittest.TestCase):
         for ok in ('src/pages/home/hooks/a.ts', 'features/home/x', 'https://h.com/Users/x'):
             self.assertNotRegex(ok, PERSONAL_PATH)
 
+    def test_explorer_a11y_print_and_safe_href_guards(self):
+        html = self.text(STUDY / 'explorer.html')
+        self.assertIn('@media print', html)
+        self.assertIn('color-scheme:light', html)
+        self.assertIn('id="mx-count" role="status" aria-live="polite"', html)
+        self.assertIn('id="cmp-diff-count" role="status" aria-live="polite"', html)
+        self.assertIn('id="sc-weight-warn" role="alert"', html)
+        self.assertIn('id="tab-matrix" role="tab" aria-selected="true" aria-controls="view-matrix" tabindex="0"', html)
+        self.assertIn('id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare" tabindex="-1"', html)
+        self.assertIn("s.startsWith('//')", html)
+
 
 if __name__ == '__main__':
     unittest.main()

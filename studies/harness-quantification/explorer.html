@@ -387,6 +387,27 @@ footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-si
   .sc-summary-bar{grid-template-columns:minmax(0,1fr);gap:8px}
   .sc-stat-num{font-size:20px}
 }
+
+@media print{
+  :root,:root[data-theme]{
+    --bg:#fff;--surface:#f4f7f5;--surface-2:#eaf0ec;--ink:#1b322d;--muted:#4d645d;--line:#bccbc3;
+    --accent:#155f50;--accent-soft:#e3f1ea;--hover:#e7f0eb;--code:#f1f4f2;
+    --known-bg:#eef7f3;--known-bd:#9bc4b3;--known-ink:#164a3e;
+    --absent-bg:#f3f5f4;--absent-bd:#c6d0cc;--absent-ink:#4c5f59;
+    --unk-bg:#fcf6ea;--unk-bd:#d9b56c;--unk-ink:#6e4a10;
+    --na-bg:#f7f8f7;--na-bd:#dce3df;--na-ink:#4c5e58;
+    --diff-hi:#9a2f1c;--diff-mid:#8a5600;--diff-ok:#1d6f5a;
+    color-scheme:light;
+  }
+  .skip,.tabs,.top-actions,.controls,.drawer,.drawer-backdrop,.sc-head-actions,.diff-toolbar{display:none!important}
+  body{background:#fff;color:#1b322d;font-size:10.5pt}
+  body.mode-matrix .topbar,body.mode-matrix .notice,body.mode-matrix #view-matrix .legend,body.mode-matrix footer{position:static;width:auto;max-width:none}
+  body.mode-matrix .container,.container{max-width:none;width:100%;padding:0;margin:0}
+  .matrix-wrap{max-height:none!important;overflow:visible!important;width:100%}
+  .matrix{width:100%;table-layout:auto;font-size:8.5pt}
+  .matrix th,.matrix td,.matrix th.sticky-col,.matrix td.sticky-col{position:static!important;white-space:normal}
+  .stat-card,.sc-card,.chart-card{break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -397,9 +418,9 @@ footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-si
     <span class="brand-sub">52 个本地配置 · fields-0.11 · recode-2 + adjudication-2</span>
   </div>
   <div class="tabs" role="tablist" aria-label="浏览视图">
-    <button type="button" class="tab-btn" id="tab-matrix" role="tab" aria-selected="true" aria-controls="view-matrix">证据矩阵</button>
-    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare">两工具对比</button>
-    <button type="button" class="tab-btn" id="tab-scenario" role="tab" aria-selected="false" aria-controls="view-scenario">场景筛选</button>
+    <button type="button" class="tab-btn" id="tab-matrix" role="tab" aria-selected="true" aria-controls="view-matrix" tabindex="0">证据矩阵</button>
+    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare" tabindex="-1">两工具对比</button>
+    <button type="button" class="tab-btn" id="tab-scenario" role="tab" aria-selected="false" aria-controls="view-scenario" tabindex="-1">场景筛选</button>
   </div>
   <div class="top-actions">
     <a href="index.html">← 方法报告</a>
@@ -474,7 +495,7 @@ footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-si
         <span class="chip chip-na">不适用</span>
         <span>点击任意单元格查看裁决理由与原始源码／文档证据卡</span>
       </div>
-      <div id="mx-count"></div>
+      <div id="mx-count" role="status" aria-live="polite"></div>
     </div>
 
     <div class="matrix-wrap" tabindex="0" aria-label="52 配置 36 字段证据矩阵">
@@ -521,7 +542,7 @@ footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-si
         <button type="button" class="pill-btn" data-filter="unknown" aria-pressed="false">仅看涉及未知</button>
         <button type="button" class="pill-btn" data-filter="all" aria-pressed="false">全部 36 字段</button>
       </div>
-      <div id="cmp-diff-count" style="font-size:13px;color:var(--muted)"></div>
+      <div id="cmp-diff-count" role="status" aria-live="polite" style="font-size:13px;color:var(--muted)"></div>
     </div>
 
     <div class="diff-table-wrap">
@@ -569,7 +590,7 @@ footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-si
       </div>
 
       <div class="sc-weights-grid" id="sc-weights"></div>
-      <div class="sc-weight-warn" id="sc-weight-warn" hidden>当前九组权重总和为 0，无法计算加权结构差异；请将至少一个维度的权重调为 1 以上。</div>
+      <div class="sc-weight-warn" id="sc-weight-warn" role="alert" hidden>当前九组权重总和为 0，无法计算加权结构差异；请将至少一个维度的权重调为 1 以上。</div>
     </div>
 
     <div class="sc-summary-bar" id="sc-summary"></div>
@@ -1343,7 +1364,7 @@ function formatRouteHash(state) {
 
   function safeHref(url) {
     const s = String(url || '').trim();
-    if (!s) return '';
+    if (!s || s.startsWith('//')) return '';
     if (/^(https?:\/\/|\.\.\/|\.\/|[a-zA-Z0-9_./-]+\.html(#.*)?$)/.test(s)) return s;
     return '';
   }
@@ -1856,8 +1877,13 @@ function formatRouteHash(state) {
     const isScenario = state.view === 'scenario';
     document.body.classList.toggle('mode-matrix', isMatrix);
     el.tabMatrix.setAttribute('aria-selected', String(isMatrix));
+    el.tabMatrix.tabIndex = isMatrix ? 0 : -1;
     el.tabCompare.setAttribute('aria-selected', String(isCompare));
-    if (el.tabScenario) el.tabScenario.setAttribute('aria-selected', String(isScenario));
+    el.tabCompare.tabIndex = isCompare ? 0 : -1;
+    if (el.tabScenario) {
+      el.tabScenario.setAttribute('aria-selected', String(isScenario));
+      el.tabScenario.tabIndex = isScenario ? 0 : -1;
+    }
     el.viewMatrix.hidden = !isMatrix;
     el.viewCompare.hidden = !isCompare;
     if (el.viewScenario) el.viewScenario.hidden = !isScenario;
@@ -2836,6 +2862,25 @@ function formatRouteHash(state) {
   el.tabMatrix.addEventListener('click', () => switchView('matrix', true));
   el.tabCompare.addEventListener('click', () => switchView('compare', true));
   if (el.tabScenario) el.tabScenario.addEventListener('click', () => switchView('scenario', true));
+  const tabOrder = [
+    { el: el.tabMatrix, view: 'matrix' },
+    { el: el.tabCompare, view: 'compare' },
+    ...(el.tabScenario ? [{ el: el.tabScenario, view: 'scenario' }] : []),
+  ];
+  for (let i = 0; i < tabOrder.length; i += 1) {
+    tabOrder[i].el.addEventListener('keydown', ev => {
+      let next = -1;
+      if (ev.key === 'ArrowRight') next = (i + 1) % tabOrder.length;
+      else if (ev.key === 'ArrowLeft') next = (i - 1 + tabOrder.length) % tabOrder.length;
+      else if (ev.key === 'Home') next = 0;
+      else if (ev.key === 'End') next = tabOrder.length - 1;
+      if (next >= 0) {
+        ev.preventDefault();
+        switchView(tabOrder[next].view, true);
+        tabOrder[next].el.focus();
+      }
+    });
+  }
 
   let searchTimer = null;
   el.mxSearch.addEventListener('input', () => {
@@ -2861,6 +2906,7 @@ function formatRouteHash(state) {
       if (nbs.length) state.b = nbs[0].code;
       state.expandedFields.clear();
       switchView('compare', true);
+      el.tabCompare.focus();
       return;
     }
     const cellBtn = ev.target.closest('.cell-btn[data-code][data-fid]');

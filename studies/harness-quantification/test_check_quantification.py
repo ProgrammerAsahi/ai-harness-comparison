@@ -382,6 +382,13 @@ KEYS = [
 
 
 class MainTest(unittest.TestCase):
+    def test_quantification_print_resets_dark_theme_specificity(self):
+        css = (STUDY.parent.parent / "research" / "quantification.css").read_text(encoding="utf-8")
+        print_idx = css.index("@media print")
+        print_block = css[print_idx:]
+        self.assertIn(":root[data-theme]", print_block)
+        self.assertIn("color-scheme:light", print_block)
+
     def test_main_writes_and_prints_same_report(self):
         self.assertIsNotNone(cq, f"import failed: {_import_error!r}")
         target = STUDY / "validation.json"

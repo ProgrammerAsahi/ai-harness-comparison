@@ -156,7 +156,7 @@
 
   function safeHref(url) {
     const s = String(url || '').trim();
-    if (!s) return '';
+    if (!s || s.startsWith('//')) return '';
     if (/^(https?:\/\/|\.\.\/|\.\/|[a-zA-Z0-9_./-]+\.html(#.*)?$)/.test(s)) return s;
     return '';
   }
@@ -669,8 +669,13 @@
     const isScenario = state.view === 'scenario';
     document.body.classList.toggle('mode-matrix', isMatrix);
     el.tabMatrix.setAttribute('aria-selected', String(isMatrix));
+    el.tabMatrix.tabIndex = isMatrix ? 0 : -1;
     el.tabCompare.setAttribute('aria-selected', String(isCompare));
-    if (el.tabScenario) el.tabScenario.setAttribute('aria-selected', String(isScenario));
+    el.tabCompare.tabIndex = isCompare ? 0 : -1;
+    if (el.tabScenario) {
+      el.tabScenario.setAttribute('aria-selected', String(isScenario));
+      el.tabScenario.tabIndex = isScenario ? 0 : -1;
+    }
     el.viewMatrix.hidden = !isMatrix;
     el.viewCompare.hidden = !isCompare;
     if (el.viewScenario) el.viewScenario.hidden = !isScenario;
@@ -1649,6 +1654,25 @@
   el.tabMatrix.addEventListener('click', () => switchView('matrix', true));
   el.tabCompare.addEventListener('click', () => switchView('compare', true));
   if (el.tabScenario) el.tabScenario.addEventListener('click', () => switchView('scenario', true));
+  const tabOrder = [
+    { el: el.tabMatrix, view: 'matrix' },
+    { el: el.tabCompare, view: 'compare' },
+    ...(el.tabScenario ? [{ el: el.tabScenario, view: 'scenario' }] : []),
+  ];
+  for (let i = 0; i < tabOrder.length; i += 1) {
+    tabOrder[i].el.addEventListener('keydown', ev => {
+      let next = -1;
+      if (ev.key === 'ArrowRight') next = (i + 1) % tabOrder.length;
+      else if (ev.key === 'ArrowLeft') next = (i - 1 + tabOrder.length) % tabOrder.length;
+      else if (ev.key === 'Home') next = 0;
+      else if (ev.key === 'End') next = tabOrder.length - 1;
+      if (next >= 0) {
+        ev.preventDefault();
+        switchView(tabOrder[next].view, true);
+        tabOrder[next].el.focus();
+      }
+    });
+  }
 
   let searchTimer = null;
   el.mxSearch.addEventListener('input', () => {
@@ -1674,6 +1698,7 @@
       if (nbs.length) state.b = nbs[0].code;
       state.expandedFields.clear();
       switchView('compare', true);
+      el.tabCompare.focus();
       return;
     }
     const cellBtn = ev.target.closest('.cell-btn[data-code][data-fid]');

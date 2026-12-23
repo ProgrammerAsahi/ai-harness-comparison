@@ -22,7 +22,7 @@
 
 ## 干净克隆后的最小流程
 
-需要 Python 3.10 或更新版本、Node.js 20 或更新版本，以及 npm。HTML 使用锁定版本的 `marked` 解析 Markdown。
+需要 Python 3.10 或更新版本、Node.js 20 或更新版本，以及 npm。HTML 使用锁定版本的 `marked` 解析 Markdown，量化方法报告另用锁定版本的 `katex` 离线排版数学公式。
 
 先在终端进入克隆后的仓库根目录。以下命令面向 macOS／Linux 或 Windows WSL；Windows 原生终端需自行提供可用的 `python3` 命令，本项目尚未验证该环境。
 

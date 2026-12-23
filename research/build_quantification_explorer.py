@@ -337,9 +337,9 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
     <span class="brand-sub">{meta["config_count"]} 个本地配置 · {meta["codebook_version"]} · {meta["coding_round"]} + {meta["adjudication_round"]}</span>
   </div>
   <div class="tabs" role="tablist" aria-label="浏览视图">
-    <button type="button" class="tab-btn" id="tab-matrix" role="tab" aria-selected="true" aria-controls="view-matrix">证据矩阵</button>
-    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare">两工具对比</button>
-    <button type="button" class="tab-btn" id="tab-scenario" role="tab" aria-selected="false" aria-controls="view-scenario">场景筛选</button>
+    <button type="button" class="tab-btn" id="tab-matrix" role="tab" aria-selected="true" aria-controls="view-matrix" tabindex="0">证据矩阵</button>
+    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare" tabindex="-1">两工具对比</button>
+    <button type="button" class="tab-btn" id="tab-scenario" role="tab" aria-selected="false" aria-controls="view-scenario" tabindex="-1">场景筛选</button>
   </div>
   <div class="top-actions">
     <a href="index.html">← 方法报告</a>
@@ -414,7 +414,7 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
         <span class="chip chip-na">不适用</span>
         <span>点击任意单元格查看裁决理由与原始源码／文档证据卡</span>
       </div>
-      <div id="mx-count"></div>
+      <div id="mx-count" role="status" aria-live="polite"></div>
     </div>
 
     <div class="matrix-wrap" tabindex="0" aria-label="52 配置 36 字段证据矩阵">
@@ -461,7 +461,7 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
         <button type="button" class="pill-btn" data-filter="unknown" aria-pressed="false">仅看涉及未知</button>
         <button type="button" class="pill-btn" data-filter="all" aria-pressed="false">全部 36 字段</button>
       </div>
-      <div id="cmp-diff-count" style="font-size:13px;color:var(--muted)"></div>
+      <div id="cmp-diff-count" role="status" aria-live="polite" style="font-size:13px;color:var(--muted)"></div>
     </div>
 
     <div class="diff-table-wrap">
@@ -509,7 +509,7 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
       </div>
 
       <div class="sc-weights-grid" id="sc-weights"></div>
-      <div class="sc-weight-warn" id="sc-weight-warn" hidden>当前九组权重总和为 0，无法计算加权结构差异；请将至少一个维度的权重调为 1 以上。</div>
+      <div class="sc-weight-warn" id="sc-weight-warn" role="alert" hidden>当前九组权重总和为 0，无法计算加权结构差异；请将至少一个维度的权重调为 1 以上。</div>
     </div>
 
     <div class="sc-summary-bar" id="sc-summary"></div>

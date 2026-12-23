@@ -44,11 +44,11 @@
    a.append(title,excerpt);a.addEventListener('click',()=>dialog.close());li.append(a);list.append(li);
   }
  }
- function open(button){opener=button||document.activeElement;if(!dialog.open)dialog.showModal();input.focus();render();}
+ function open(button){if(!dialog.open){opener=button||document.activeElement;dialog.showModal();}input.focus();render();}
  for(const button of document.querySelectorAll('[data-open-search]'))button.addEventListener('click',()=>open(button));
  document.getElementById('close-search').addEventListener('click',()=>dialog.close());
  dialog.addEventListener('close',()=>opener?.focus());
  input.addEventListener('input',()=>{clearTimeout(timer);list.replaceChildren();timer=setTimeout(render,120);});
- input.addEventListener('keydown',event=>{if(event.key==='Enter'){const a=list.querySelector('a');if(a){event.preventDefault();a.click();}}else if(event.key==='ArrowDown'){const a=list.querySelector('a');if(a){event.preventDefault();a.focus();}}});
+ input.addEventListener('keydown',event=>{if(event.isComposing||event.keyCode===229)return;if(event.key==='Enter'){const a=list.querySelector('a');if(a){event.preventDefault();a.click();}}else if(event.key==='ArrowDown'){const a=list.querySelector('a');if(a){event.preventDefault();a.focus();}}});
  document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();open();}});
 })();
