@@ -169,6 +169,7 @@ def pair_distance(left, right, schema, group_weights=None, gate_cost=DEFAULT_GAT
     d_obs = contrib / known if known > 0 else None
     if applicable != 1.0:
         known, contrib = known / applicable, contrib / applicable
+    known = min(1.0, known)
     return {"d_obs": d_obs, "coverage": known, "bounds": (contrib, min(1.0, contrib + (1.0 - known)))}
 
 
@@ -457,7 +458,7 @@ class FieldCodeKernel:
                     known += gk
                     contrib += gc
                 dist[i][j] = dist[j][i] = contrib / known if known > 0 else 1.0
-                cov[i][j] = cov[j][i] = known
+                cov[i][j] = cov[j][i] = min(1.0, known)
         return dist, cov
 
 

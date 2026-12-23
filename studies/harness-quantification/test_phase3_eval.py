@@ -515,6 +515,33 @@ class RunBatchGuardTest(unittest.TestCase):
         self.assertIn("--image", cmd)
         self.assertIn("--cancel-after", cmd)
 
+    def test_missing_cost_returns_none_not_zero(self):
+        runs = [
+            {
+                "run_id": "1",
+                "harness_config_id": "A04__qwen-code__cli-default",
+                "model_id": "qwen3.8-max",
+                "task_id": "T01_long_output_needle",
+                "verdict": "pass",
+                "failure_class": "none",
+                "cost_usd_equiv": None,
+                "steps": 5,
+                "tool_calls": 6,
+                "wall_seconds": 15.0,
+                "synthetic": False,
+            },
+        ]
+        out = pe.summarize_results(
+            {"entries": []},
+            {"runs": runs},
+            {"harnesses": [], "models": []},
+        )
+        row = out["y_table_summary"][0]
+        self.assertEqual(row["cost_missing_runs"], 1)
+        self.assertIsNone(row["mean_cost_per_success_only"])
+        self.assertIsNone(row["total_cost_per_success_incl_fail"])
+        self.assertIsNone(row["total_cost_usd_equiv"])
+
 
 if __name__ == "__main__":
     unittest.main()

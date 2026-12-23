@@ -160,6 +160,8 @@ def parse_probe_artifacts(
                 cached = u.get("cached_tokens") if u.get("cached_tokens") is not None else u.get("cache_read_tokens")
                 if cached is not None:
                     metrics["cached_tokens"] = int(cached)
+                if u.get("input_tokens") is not None:
+                    metrics["input_uncached"] = max(0, metrics["input_tokens"] - metrics["cached_tokens"])
             if u.get("api_equiv_usd") is not None:
                 metrics["api_equiv_usd"] = float(u["api_equiv_usd"])
             elif u.get("usd") is not None:
@@ -485,8 +487,13 @@ def summarize_results(
         judged = [r for r in group if r["verdict"] != "void"]
         passed = [r for r in judged if r["verdict"] == "pass"]
         failures = Counter(r["failure_class"] for r in judged if r["verdict"] == "fail")
-        total_cost = sum(float(r.get("cost_usd_equiv") or 0.0) for r in judged)
-        pass_cost = sum(float(r.get("cost_usd_equiv") or 0.0) for r in passed)
+        cost_missing = sum(1 for r in judged if r.get("cost_usd_equiv") is None)
+        if cost_missing == 0:
+            total_cost = sum(float(r["cost_usd_equiv"]) for r in judged)
+            pass_cost = sum(float(r["cost_usd_equiv"]) for r in passed)
+        else:
+            total_cost = None
+            pass_cost = None
         steps = [int(r.get("steps") or 0) for r in judged]
         walls = [float(r.get("wall_seconds") or 0.0) for r in judged]
         tools = [int(r.get("tool_calls") or 0) for r in judged]
@@ -506,9 +513,10 @@ def summarize_results(
             "passed_runs": len(passed),
             "pass_rate": round(len(passed) / len(judged), 4) if judged else None,
             "failure_taxonomy": dict(sorted(failures.items())),
-            "mean_cost_per_success_only": round(pass_cost / len(passed), 5) if passed else None,
-            "total_cost_per_success_incl_fail": round(total_cost / len(passed), 5) if passed else None,
-            "total_cost_usd_equiv": round(total_cost, 5),
+            "cost_missing_runs": cost_missing,
+            "mean_cost_per_success_only": round(pass_cost / len(passed), 5) if (passed and pass_cost is not None) else None,
+            "total_cost_per_success_incl_fail": round(total_cost / len(passed), 5) if (passed and total_cost is not None) else None,
+            "total_cost_usd_equiv": round(total_cost, 5) if total_cost is not None else None,
             "mean_steps": round(statistics.mean(steps), 2) if steps else None,
             "median_steps": statistics.median(steps) if steps else None,
             "mean_tool_calls": round(statistics.mean(tools), 2) if tools else None,

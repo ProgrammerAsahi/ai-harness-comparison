@@ -89,8 +89,9 @@ def cross_harness_qwen():
    b+=f'<text class="label" x="42" y="{ry+23}">{html.escape(name)}</text>'
    b+=f'<rect x="{bar_x}" y="{ry}" width="{bar_max_w}" height="34" rx="7" fill="#f3f7f6" stroke="#cadbd8"/>'
    b+=f'<rect x="{bar_x}" y="{ry}" width="{bw}" height="34" rx="7" fill="{fill}" stroke="{stroke}"/>'
-   tx=bar_x+10 if bw>=160 else bar_x+bw+8
-   b+=f'<text class="small" x="{tx}" y="{ry+22}">{html.escape(stat)}</text>'
+   est_w=sum(12.0 if ord(ch)>127 else 7.0 for ch in stat)
+   tx=bar_x+10 if bw>=est_w+20 else bar_x+bw+8
+   b+=f'<text class="small" x="{tx}" y="{ry+22}" font-size="12">{html.escape(stat)}</text>'
  # Right panel: Link-check & hard-task behavioral divergence
  b+='<rect x="564" y="72" width="392" height="398" rx="12" fill="#edf4f0" stroke="#cadbd8"/>'
  b+='<text class="label" x="582" y="100" font-weight="600">链路与高难任务暴露的结构分化</text>'

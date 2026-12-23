@@ -1062,6 +1062,15 @@ class RobustnessRealDataTests(unittest.TestCase):
             "closed_minus_open_d_median": -0.1359,
         })
 
+    def test_coverage_and_bounds_clamped_to_unit_interval(self):
+        _, cov, bmin, bmax = sa.build_distance_matrix(self.records, self.schema)
+        n = len(cov)
+        for i in range(n):
+            for j in range(n):
+                self.assertLessEqual(cov[i][j], 1.0)
+                self.assertLessEqual(bmin[i][j], bmax[i][j] + 1e-15)
+                self.assertLessEqual(bmax[i][j], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

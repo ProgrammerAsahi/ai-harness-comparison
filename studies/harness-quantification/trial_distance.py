@@ -271,7 +271,8 @@ def distance(left, right, schema, gate_cost=BASE_GATE):
         known += gk
         contribution += gc
     d_obs = contribution / known if known else None
-    return {"d_obs": d_obs, "coverage": known, "bounds": [contribution, contribution + 1 - known], "groups": groups}
+    known = min(1.0, known)
+    return {"d_obs": d_obs, "coverage": known, "bounds": [contribution, min(1.0, contribution + 1.0 - known)], "groups": groups}
 
 
 def ranks(xs):

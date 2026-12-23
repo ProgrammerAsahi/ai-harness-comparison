@@ -148,7 +148,7 @@
 
 ---
 
-## 五、子维度入距敏感性实验（`--with-facets`，对应 `definition-decisions-0.12.md`）
+## 五、子维度入距敏感性实验（脚本默认输出的 `facet_experiments`，对应 `definition-decisions-0.12.md`）
 
 在不改变九大维度 1/9 预算的前提下，分别在父字段内部拆分试验三个高覆盖重点子维度（排除闭源覆盖仅 15.4% 的 `F23.prompt_only`）：
 
