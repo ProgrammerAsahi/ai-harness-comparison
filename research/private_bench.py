@@ -24,12 +24,45 @@ Commands:
   preview <file>            print the rendered tables, synthetic data included
   synthetic-ledger <out>    write a synthetic ledger for tests and dry runs
 """
-import argparse, collections, contextlib, datetime as dt, json, pathlib, random, sqlite3, statistics, sys
+import argparse, collections, contextlib, datetime as dt, json, math, pathlib, random, re, sqlite3, statistics, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / 'research/private-bench'
 META = json.loads((DATA / 'configs.json').read_text())
 SCHEMA = 'private-bench-aggregate/1'
+MIN_CELL_FLOOR = {'tasks': 5, 'judged': 15}
+CAMPAIGN_RE = re.compile(r'^[a-z0-9][a-z0-9-]*$')
+VERSION_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$')
+ABS_PATH_RE = re.compile(r"(?:^|[\s\"'`(\[:,;（【：、]|file://)(?:/Users/|/home/|/private/|[A-Za-z]:[\\/])")
+RUN_KEYS_TOP = {'registered', 'void', 'pending_review', 'unfinished'}
+RUN_KEYS_PUBLISHED = {'registered', 'void', 'pending_review', 'unfinished', 'timeouts', 'judged'}
+RUN_KEYS_INSUFFICIENT_BASE = {'registered', 'void', 'pending_review', 'unfinished', 'judged'}
+
+
+def _reject_non_finite(token):
+    raise ValueError(f'non-finite JSON constant not allowed: {token}')
+
+
+def _load_json(path):
+    return json.loads(pathlib.Path(path).read_text(encoding='utf-8'), parse_constant=_reject_non_finite)
+
+
+def _is_nonneg_int(x):
+    return type(x) is int and x >= 0
+
+
+def _is_finite_nonneg(x):
+    return type(x) in (int, float) and math.isfinite(x) and x >= 0
+
+
+def _has_local_path(obj):
+    if isinstance(obj, str):
+        return bool(ABS_PATH_RE.search(obj))
+    if isinstance(obj, dict):
+        return any(_has_local_path(str(k)) or _has_local_path(v) for k, v in obj.items())
+    if isinstance(obj, list):
+        return any(_has_local_path(v) for v in obj)
+    return False
 
 
 # ---------- export (runs on the author's machine) ----------
@@ -40,7 +73,9 @@ def _ts(s):
 
 def load_runs(ledger, campaign):
     """Read one campaign read-only, with the same verdict rules as the bench's own report tables."""
-    with contextlib.closing(sqlite3.connect(f'file:{ledger}?mode=ro', uri=True)) as c:
+    uri = pathlib.Path(ledger).resolve().as_uri() + '?mode=ro'
+    with contextlib.closing(sqlite3.connect(uri, uri=True)) as c:
+        c.execute('PRAGMA query_only = ON')
         c.row_factory = sqlite3.Row
         return _read(c, campaign)
 
@@ -69,8 +104,10 @@ def _read(c, campaign):
                 verdict = 'ok' if passed else 'fail'
             elif mode == 'auto_human':
                 verdict = 'fail' if not passed else ('pending' if review is None else ('ok' if review.startswith('accept') else 'fail'))
+            elif mode == 'human':
+                verdict = 'pending' if review is None else ('ok' if review.startswith('accept') else 'fail')
             else:
-                verdict = 'pending' if review is None else ('ok' if review.startswith('accept') and passed else 'fail')
+                raise SystemExit(f'Unsupported acceptance_mode: {mode!r}')
             start, end = _ts(a['started_at']), _ts(a['ended_at'])
             ids = [x['id'] for x in atts]
             usage = c.execute(f"select sum(api_equiv_usd) from calls where attempt_id in ({','.join('?' * len(ids))})", ids).fetchone()[0]
@@ -161,11 +198,14 @@ def export(ledger, campaign, task_groups=None, synthetic=False):
         rs = by_config.get(cid)
         if not rs:
             continue
+        run_counts = {'registered': len(rs), 'void': sum(r['verdict'] == 'void' for r in rs),
+                      'pending_review': sum(r['verdict'] == 'pending' for r in rs),
+                      'unfinished': sum(r['verdict'] == 'unfinished' for r in rs),
+                      'judged': _cell(rs)['judged']}
+        if cid in published:
+            run_counts['timeouts'] = sum(r['timeout'] for r in rs)
         entry = {'id': cid, **spec, 'harness_versions': sorted({r['version'] for r in rs if r['version']}),
-                 'runs': {'registered': len(rs), 'void': sum(r['verdict'] == 'void' for r in rs),
-                          'pending_review': sum(r['verdict'] == 'pending' for r in rs),
-                          'unfinished': sum(r['verdict'] == 'unfinished' for r in rs),
-                          'timeouts': sum(r['timeout'] for r in rs), 'judged': _cell(rs)['judged']}}
+                 'runs': run_counts}
         if cid in published:
             entry['status'] = 'published'
             entry['total'] = _cell(rs)
@@ -204,70 +244,184 @@ CELL = {'tasks', 'judged', 'success'}
 
 def validate(data):
     p = []
+    if not isinstance(data, dict):
+        return ['top-level JSON must be an object']
     if set(data) != TOP:
         return [f'top-level keys {sorted(set(data) ^ TOP)}']
     if data['schema'] != SCHEMA or not isinstance(data['synthetic'], bool):
         p.append('schema or synthetic flag')
+    campaign = data['campaign']
+    if not isinstance(campaign, str) or not CAMPAIGN_RE.match(campaign):
+        p.append('campaign must match ^[a-z0-9][a-z0-9-]*$')
+    if not isinstance(data['exported_at'], str):
+        p.append('exported_at must be ISO-8601 UTC string')
+    else:
+        try:
+            dt.datetime.fromisoformat(data['exported_at'].replace('Z', '+00:00'))
+        except ValueError:
+            p.append('exported_at must be ISO-8601 UTC string')
+    if not isinstance(data['source'], str) or not data['source'].strip():
+        p.append('source must be a non-empty string')
+    if data['stats_rules'] != META['stats_rules']:
+        p.append('stats_rules differs from configs.json')
+    if _has_local_path(data):
+        p.append('export contains a machine-specific absolute path')
     minimum = data['min_cell']
-    if minimum['tasks'] < META['min_cell']['tasks'] or minimum['judged'] < META['min_cell']['judged']:
-        p.append('min_cell below the configured threshold')
+    if not isinstance(minimum, dict) or set(minimum) != {'tasks', 'judged'} or not all(_is_nonneg_int(minimum[k]) for k in ('tasks', 'judged')):
+        p.append('min_cell must have non-negative integer tasks and judged')
+        minimum = {'tasks': max(MIN_CELL_FLOOR['tasks'], META['min_cell']['tasks']),
+                   'judged': max(MIN_CELL_FLOOR['judged'], META['min_cell']['judged'])}
+    else:
+        floor_tasks = max(MIN_CELL_FLOOR['tasks'], META['min_cell']['tasks'])
+        floor_judged = max(MIN_CELL_FLOOR['judged'], META['min_cell']['judged'])
+        if minimum['tasks'] < floor_tasks or minimum['judged'] < floor_judged:
+            p.append('min_cell below the configured threshold')
     cats = list(META['categories'].values())
     scope = data['scope']
-    if set(scope) != {'tasks', 'repeats', 'tasks_by_category', 'tasks_by_project_type', 'period'}:
+    if not isinstance(scope, dict) or set(scope) != {'tasks', 'repeats', 'tasks_by_category', 'tasks_by_project_type', 'period'}:
         p.append('scope keys')
-    if set(scope['tasks_by_category']) - set(cats) or sum(scope['tasks_by_category'].values()) != scope['tasks']:
+        return p
+    if not _is_nonneg_int(scope['tasks']) or not _is_nonneg_int(scope['repeats']) or scope['repeats'] < 1:
+        p.append('scope tasks/repeats must be positive integers')
+    if (not isinstance(scope['tasks_by_category'], dict)
+            or set(scope['tasks_by_category']) - set(cats)
+            or not all(_is_nonneg_int(v) for v in scope['tasks_by_category'].values())
+            or sum(scope['tasks_by_category'].values()) != scope['tasks']):
         p.append('scope categories')
     projects = scope['tasks_by_project_type']
-    if projects is not None and (set(projects) - set(META['project_types']) or sum(projects.values()) != scope['tasks']):
+    if projects is not None and (
+            not isinstance(projects, dict)
+            or set(projects) - set(META['project_types'])
+            or not all(_is_nonneg_int(v) for v in projects.values())
+            or sum(projects.values()) != scope['tasks']):
         p.append('scope project types')
+    period = scope['period']
+    if period is not None:
+        if not isinstance(period, dict) or set(period) != {'from', 'to'}:
+            p.append('scope period keys')
+        else:
+            try:
+                d_from = dt.date.fromisoformat(period['from'])
+                d_to = dt.date.fromisoformat(period['to'])
+                if d_from > d_to:
+                    p.append('scope period from > to')
+            except (TypeError, ValueError):
+                p.append('scope period must contain ISO dates')
     buckets = data['category_buckets']
     if buckets is not None:
-        flat = [l for b in buckets for l in b]
-        if sorted(flat) != sorted(scope['tasks_by_category']) or len(buckets) < 2:
-            p.append('category buckets must cover each category once, in at least two buckets')
+        if not isinstance(buckets, list) or not all(isinstance(b, list) and b and all(isinstance(l, str) for l in b) for b in buckets):
+            p.append('category_buckets must be a list of non-empty label lists')
+        else:
+            flat = [l for b in buckets for l in b]
+            if sorted(flat) != sorted(scope['tasks_by_category']) or len(buckets) < 2:
+                p.append('category buckets must cover each category once, in at least two buckets')
+            elif any(sum(scope['tasks_by_category'].get(l, 0) for l in b) < minimum['tasks'] for b in buckets):
+                p.append('category bucket task count below min_cell.tasks')
+    top_runs = data['runs']
+    if not isinstance(top_runs, dict) or set(top_runs) != RUN_KEYS_TOP or not all(_is_nonneg_int(top_runs[k]) for k in RUN_KEYS_TOP):
+        p.append('top-level runs must have non-negative integer registered/void/pending_review/unfinished')
+    if not isinstance(data['configs'], list):
+        p.append('configs must be a list')
+        return p
     order = list(META['configs'])
-    ids = [c['id'] for c in data['configs']]
-    if not set(ids) <= set(order) or ids != sorted(ids, key=order.index):
-        p.append('configs must be known and keep the order of configs.json')
+    ids = [c.get('id') for c in data['configs'] if isinstance(c, dict)]
+    if len(ids) != len(data['configs']) or len(ids) != len(set(ids)) or not set(ids) <= set(order) or ids != sorted(ids, key=order.index):
+        p.append('configs must be unique, known, and keep the order of configs.json')
+    if data['synthetic'] is False and isinstance(campaign, str) and 'synthetic' in campaign.lower():
+        p.append('non-synthetic export must not use a synthetic campaign name')
     for c in data['configs']:
+        if not isinstance(c, dict):
+            continue
         where = c.get('id')
         if set(c) - CONFIG_KEYS:
             p.append(f'{where}: unexpected keys {sorted(set(c) - CONFIG_KEYS)}')
         spec = META['configs'].get(where, {})
         if any(c.get(k) != spec.get(k) for k in ('tool', 'harness', 'model', 'effort', 'caps')):
             p.append(f'{where}: description differs from configs.json')
-        runs = c['runs']
-        if c['status'] == 'insufficient':
-            if {'total', 'by_category', 'api_usd_mean', 'minutes_median'} & set(c):
+        versions = c.get('harness_versions')
+        if not isinstance(versions, list) or not all(isinstance(v, str) and VERSION_RE.match(v) for v in versions):
+            p.append(f'{where}: harness_versions must be valid version strings')
+        elif data['synthetic'] is False and any('synthetic' in v.lower() for v in versions):
+            p.append(f'{where}: non-synthetic export must not contain synthetic harness_versions')
+        runs = c.get('runs')
+        allowed_run_keys = RUN_KEYS_PUBLISHED if c.get('status') == 'published' else None
+        if not isinstance(runs, dict):
+            p.append(f'{where}: runs must be an object')
+            continue
+        if c.get('status') == 'insufficient':
+            if set(runs) not in (RUN_KEYS_INSUFFICIENT_BASE, RUN_KEYS_PUBLISHED) or not all(_is_nonneg_int(v) for v in runs.values()):
+                p.append(f'{where}: malformed runs object')
+            elif runs['judged'] + runs['void'] + runs['pending_review'] + runs['unfinished'] != runs['registered']:
+                p.append(f'{where}: run counts do not add up')
+            if {'total', 'by_category', 'api_usd_mean', 'api_usd_coverage', 'minutes_median'} & set(c):
                 p.append(f'{where}: insufficient configs must not show results')
             continue
-        if c['status'] != 'published':
+        if c.get('status') != 'published':
             p.append(f'{where}: status')
             continue
-        t = c['total']
-        if set(t) != CELL or not _passes(t, minimum) or t['success'] > t['judged'] or t['judged'] != runs['judged']:
-            p.append(f'{where}: total cell')
+        if set(runs) != allowed_run_keys or not all(_is_nonneg_int(v) for v in runs.values()):
+            p.append(f'{where}: malformed runs object')
+            continue
         if runs['judged'] + runs['void'] + runs['pending_review'] + runs['unfinished'] != runs['registered']:
             p.append(f'{where}: run counts do not add up')
+        t = c.get('total')
+        if (not isinstance(t, dict) or set(t) != CELL
+                or not all(_is_nonneg_int(t[k]) for k in CELL)
+                or not _passes(t, minimum) or t['success'] > t['judged']
+                or t['tasks'] > t['judged'] or t['tasks'] > scope['tasks']
+                or t['judged'] != runs['judged']):
+            p.append(f'{where}: total cell')
+        cov = c.get('api_usd_coverage')
+        if (not isinstance(cov, list) or len(cov) != 2
+                or not all(_is_nonneg_int(v) for v in cov)
+                or cov[0] > cov[1] or (isinstance(t, dict) and cov[1] != t.get('judged'))):
+            p.append(f'{where}: malformed api_usd_coverage')
+        if c.get('api_usd_mean') is not None and not _is_finite_nonneg(c['api_usd_mean']):
+            p.append(f'{where}: invalid api_usd_mean')
+        if c.get('minutes_median') is not None and not _is_finite_nonneg(c['minutes_median']):
+            p.append(f'{where}: invalid minutes_median')
         parts = c.get('by_category')
         if buckets is None and parts is not None or buckets is not None and 'by_category' not in c:
             p.append(f'{where}: category split must follow category_buckets (null when withheld)')
-        if parts:
-            if [x['labels'] for x in parts] != buckets:
+        if parts is not None:
+            if not isinstance(parts, list) or not parts:
+                p.append(f'{where}: by_category must be null or a non-empty list')
+            elif [x.get('labels') for x in parts if isinstance(x, dict)] != buckets:
                 p.append(f'{where}: buckets differ from category_buckets')
-            for x in parts:
-                if set(x) != CELL | {'labels'} or x['success'] > x['judged'] or (x['judged'] and not _passes(x, minimum)):
-                    p.append(f'{where}: category cell {x["labels"]} is too small or malformed')
-            for k in CELL:
-                if sum(x[k] for x in parts) != t[k]:
-                    p.append(f'{where}: categories do not add up to the total ({k})')
+            else:
+                for x in parts:
+                    bucket_max = sum(scope['tasks_by_category'].get(l, 0) for l in x['labels'])
+                    zero_bad = x.get('judged') == 0 and (x.get('tasks') != 0 or x.get('success') != 0)
+                    if (set(x) != CELL | {'labels'}
+                            or not all(_is_nonneg_int(x[k]) for k in CELL)
+                            or zero_bad
+                            or x['success'] > x['judged']
+                            or x['tasks'] > x['judged']
+                            or x['tasks'] > bucket_max
+                            or (x['judged'] and not _passes(x, minimum))):
+                        p.append(f'{where}: category cell {x["labels"]} is too small or malformed')
+                if isinstance(t, dict) and set(t) == CELL:
+                    for k in CELL:
+                        if sum(x[k] for x in parts) != t[k]:
+                            p.append(f'{where}: categories do not add up to the total ({k})')
+    if isinstance(top_runs, dict) and set(top_runs) == RUN_KEYS_TOP and all(isinstance(c, dict) and isinstance(c.get('runs'), dict) and RUN_KEYS_TOP <= set(c['runs']) and all(_is_nonneg_int(c['runs'][k]) for k in RUN_KEYS_TOP) for c in data['configs']):
+        for k in RUN_KEYS_TOP:
+            if top_runs[k] != sum(c['runs'][k] for c in data['configs']):
+                p.append(f'top-level runs.{k} does not equal sum of config runs')
     return p
 
 
 def check(files):
     problems = []
     for f in files:
-        problems += [f'{f.name}: {x}' for x in validate(json.loads(f.read_text()))]
+        try:
+            data = _load_json(f)
+        except (OSError, ValueError) as exc:
+            problems.append(f'{f.name}: invalid JSON ({exc})')
+            continue
+        problems += [f'{f.name}: {x}' for x in validate(data)]
+        if isinstance(data, dict) and data.get('campaign') != f.stem:
+            problems.append(f'{f.name}: campaign {data.get("campaign")!r} must match file stem {f.stem!r}')
     return problems
 
 
@@ -288,11 +442,15 @@ def _combo(c):
 
 
 def render(campaign, table, data=None, allow_synthetic=False):
+    if not isinstance(campaign, str) or not CAMPAIGN_RE.match(campaign):
+        raise SystemExit(f'Invalid private-bench campaign name: {campaign!r}')
     if data is None:
-        path = DATA / f'{campaign}.json'
-        if not path.exists():
+        path = (DATA / f'{campaign}.json').resolve()
+        if path.parent != DATA.resolve() or not path.exists():
             raise SystemExit(f'No private-bench aggregate for {campaign}')
-        data = json.loads(path.read_text())
+        data = _load_json(path)
+        if data.get('campaign') != campaign:
+            raise SystemExit(f'{campaign}: campaign field does not match filename')
     problems = validate(data)
     if problems:
         raise SystemExit(f'{campaign}: ' + '; '.join(problems))
@@ -415,7 +573,7 @@ def main(argv=None):
         print(json.dumps({'files': [f.name for f in files], 'issues': problems}, ensure_ascii=False))
         return 1 if problems else 0
     elif a.cmd == 'preview':
-        data = json.loads(pathlib.Path(a.file).read_text())
+        data = _load_json(a.file)
         for t in ('scope', 'totals', 'by-category', 'resources'):
             print(f'<!-- {t} -->\n' + render(data['campaign'], t, data, allow_synthetic=True) + '\n')
     elif a.cmd == 'synthetic-ledger':

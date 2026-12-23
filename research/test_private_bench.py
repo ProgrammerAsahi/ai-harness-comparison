@@ -103,6 +103,40 @@ class PrivateBench(unittest.TestCase):
         files = sorted(f for f in pb.DATA.glob('*.json') if f.name != 'configs.json')
         self.assertEqual(pb.check(files), [])
 
+    def test_validation_rejects_nested_injection_and_boundary_bypasses(self):
+        def broken(change):
+            d = copy.deepcopy(self.data)
+            change(d)
+            return pb.validate(d)
+
+        astra = lambda d: self.config(d, 'astra')
+        mimo = lambda d: self.config(d, 'mimo-flash-free')
+        # Nested extra keys & local path leak
+        self.assertTrue(broken(lambda d: d['runs'].update(task_ids=['secret-1'])))
+        self.assertTrue(broken(lambda d: astra(d)['runs'].update(log_path='/tmp/x')))
+        self.assertTrue(broken(lambda d: astra(d).update(harness_versions=['/Users/alice/bin'])))
+        # insufficient must not carry api_usd_coverage, and export omits timeouts on insufficient
+        self.assertNotIn('timeouts', mimo(self.data)['runs'])
+        self.assertTrue(broken(lambda d: mimo(d).update(api_usd_coverage=[2, 6])))
+        # Empty by_category list, duplicate config id, negative/bool counts, synthetic=False disguise
+        self.assertTrue(broken(lambda d: astra(d).update(by_category=[])))
+        self.assertTrue(broken(lambda d: d['configs'].insert(0, copy.deepcopy(d['configs'][0]))))
+        self.assertTrue(broken(lambda d: astra(d)['by_category'][0].update(success=-1)))
+        self.assertTrue(broken(lambda d: d.update(synthetic=False)))
+
+    def test_readonly_uri_special_chars_and_render_blocks_traversal(self):
+        with tempfile.TemporaryDirectory(prefix='bench#1%20') as special_dir:
+            ledger = pathlib.Path(special_dir) / 'ledger#1.db'
+            pb.synthetic_ledger(ledger)
+            runs = pb.load_runs(ledger, 'synthetic-example')
+            self.assertTrue(runs)
+        with self.assertRaises(SystemExit):
+            pb.render('../configs', 'totals')
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = pathlib.Path(tmp) / 'wrong-name.json'
+            bad.write_text(json.dumps(self.data, ensure_ascii=False))
+            self.assertTrue(any('must match file stem' in x for x in pb.check([bad])))
+
 
 if __name__ == '__main__':
     unittest.main()

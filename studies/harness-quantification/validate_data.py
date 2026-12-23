@@ -39,9 +39,12 @@ ROLES = {
 }
 # Words that would point at single private-bench tasks; never allowed near a bench reference.
 BENCH_FORBIDDEN = ("题目", "题号", "单题", "题面", "评分细则", "task_id", "bench_task", "task id", "rubric")
-ABS_PATH = re.compile(r"(^|[\s\"'(=])(/Users/|/home/|/private/|[A-Za-z]:\\)")
+ABS_PATH = re.compile(
+    r"(?:^|[\s\"'`(\[:,;（【：、]|file://)"
+    r"(?:/Users/|/home/(?!(?:node|dify)(?:/|[\s\"'`）】；，。]|$))|/private/|[A-Za-z]:[\\/])"
+)
 SHA40 = re.compile(r"/[0-9a-f]{40}(/|$)")
-LINES = re.compile(r"^L\d+(-L\d+)?$")
+LINES = re.compile(r"^L([1-9]\d*)(?:-L([1-9]\d*))?$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$")
 CODER_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 CONFIG_ID = re.compile(r"^[A-Z]\d{2}__[a-z0-9-]+__[a-z0-9-]+$")
@@ -92,11 +95,17 @@ def _is_str(x, allow_empty=False):
     return isinstance(x, str) and (allow_empty or x.strip() != "")
 
 
+def _reject_non_finite(token):
+    raise ValueError(f"non-finite JSON constant not allowed: {token}")
+
+
 def _date(x):
     if not isinstance(x, str) or not DATE.match(x):
         return None
     try:
-        return dt.date.fromisoformat(x[:10])
+        if "T" in x:
+            return dt.datetime.fromisoformat(x.replace("Z", "+00:00")).date()
+        return dt.date.fromisoformat(x)
     except ValueError:
         return None
 
@@ -314,8 +323,8 @@ def check_entry(field, entry, where, ctx, errors, cutoff):
         if status == "known" and is_absent:
             errors.append(f"{where}: value means the mechanism is absent; use status known_absent")
         note = entry.get("value_note")
-        if isinstance(note, str) and note.startswith("推断：") and entry.get("confidence") != "low":
-            errors.append(f"{where}: an inference from documentation (value_note 推断：) has confidence low (general rule R6)")
+        if isinstance(note, str) and note.lstrip().startswith(("推断：", "推断:", "借自：", "借自:")) and entry.get("confidence") != "low":
+            errors.append(f"{where}: an inference/borrowed reading from documentation (value_note 推断：/借自：) has confidence low (general rule R6)")
         facets = entry.get("facets")
         if isinstance(facets, dict) and facets.get("unresolved") and entry.get("confidence") == "high":
             errors.append(f"{where}: with unresolved members, confidence is medium at most (general rule R7)")
@@ -326,6 +335,8 @@ def check_entry(field, entry, where, ctx, errors, cutoff):
     elif status == "unknown":
         if value is not None:
             errors.append(f"{where}: unknown must not carry a value")
+        if entry.get("confidence") is not None:
+            errors.append(f"{where}: unknown must not carry confidence")
         if reason not in ctx.enums["unknown_reason"]:
             errors.append(f"{where}: unknown needs unknown_reason {sorted(ctx.enums['unknown_reason'])}")
         if reason == "conflicting_sources" and len(kinds) < 2:
@@ -335,6 +346,12 @@ def check_entry(field, entry, where, ctx, errors, cutoff):
     elif status == "not_applicable":
         if value is not None:
             errors.append(f"{where}: not_applicable must not carry a value")
+        if entry.get("confidence") is not None:
+            errors.append(f"{where}: not_applicable must not carry confidence")
+        if entry.get("evidence"):
+            errors.append(f"{where}: not_applicable must not carry evidence")
+        if entry.get("vocabulary_proposals"):
+            errors.append(f"{where}: not_applicable must not carry vocabulary_proposals")
         if "condition" not in field:
             errors.append(f"{where}: {field['id']} has no precondition, so it cannot be not_applicable")
     if "confidence" in entry and entry["confidence"] is not None and entry["confidence"] not in ctx.enums["confidence"]:
@@ -368,6 +385,8 @@ def check_conditions(fields_rec, where, ctx, errors):
                 errors.append(f"{where}.{fid}: {cond['field']} is not {cond['equals']!r}, so {fid} must be not_applicable")
         elif g_status == "unknown" and d_status != "unknown":
             errors.append(f"{where}.{fid}: {cond['field']} is unknown, so {fid} must also be unknown")
+        elif g_status == "not_applicable" and d_status != "not_applicable":
+            errors.append(f"{where}.{fid}: {cond['field']} is not_applicable, so {fid} must also be not_applicable")
 
 
 # ---------- adopted definitions and facets (fields.json "definition", "facets"; report §5.2) ----------
@@ -516,10 +535,15 @@ def check_facets(field, entry, where, errors):
     for fid, fc in declared.items():  # e.g. F12 mode_unknown: every value sits in hard_stop, soft_notice or mode_unknown
         refs = fc.get("complement_of")
         parts = [facets.get(r) for r in refs or []]
-        if not refs or status != "known" or not isinstance(value, list) or not all(isinstance(x, list) for x in parts):
+        if not refs or status != "known" or not isinstance(value, list):
+            continue
+        got = facets.get(fid)
+        if not all(isinstance(x, list) for x in parts):
+            known_union = {x for part in parts if isinstance(part, list) for x in part if isinstance(x, str)}
+            if isinstance(got, list) and (set(x for x in got if isinstance(x, str)) & known_union):
+                errors.append(f"{where}.facets.{fid}: must not overlap with known members of {refs}")
             continue
         rest = set(value) - {x for part in parts for x in part if isinstance(x, str)}
-        got = facets.get(fid)
         if got is None:
             if rest:
                 errors.append(f"{where}.facets.{fid}: must list the values in none of {refs}: {sorted(rest)}")
@@ -547,12 +571,12 @@ def validate_config(rec, where, ctx):
               "permission_mode", "operating_system", "model_policy"):
         if not _is_str(rec[k]):
             errors.append(f"{where}: {k} is required")
-    if rec["subagents_enabled"] not in (True, False, None):
+    if rec["subagents_enabled"] is not None and not isinstance(rec["subagents_enabled"], bool):
         errors.append(f"{where}: subagents_enabled must be true, false or null (unknown)")
     if not isinstance(rec["enabled_extensions"], list) or not all(_is_str(x) for x in rec["enabled_extensions"]):
         errors.append(f"{where}: enabled_extensions must be a list of names ([] when none)")
     premises = rec["environment_premises"]
-    if not (isinstance(premises, dict) and tuple(premises) == PREMISE_KEYS
+    if not (isinstance(premises, dict) and set(premises) == set(PREMISE_KEYS)
             and all(_is_str(premises[k], allow_empty=(k == "other")) for k in PREMISE_KEYS)):
         errors.append(f"{where}: environment_premises must give {list(PREMISE_KEYS)} as text (other may be empty)")
     cutoff = _date(rec["evidence_cutoff"])
@@ -627,7 +651,13 @@ def validate_adapter(rec, where, ctx, tool_id=None):
     mechanism = set(ctx.enums["evidence_kind"]) - {"private_bench_aggregate"}
     if rec["access_path"] not in ctx.enums["access_path"]:
         errors.append(f"{where}: access_path must be one of {sorted(ctx.enums['access_path'])}")
-    path_cards = rec["access_path_evidence"] if isinstance(rec["access_path_evidence"], list) else []
+    if not isinstance(rec["access_path_evidence"], list):
+        errors.append(f"{where}: access_path_evidence must be a list")
+        path_cards = []
+    else:
+        path_cards = rec["access_path_evidence"]
+    if not (_is_str(rec["adapter_configuration"]) or isinstance(rec["adapter_configuration"], dict)):
+        errors.append(f"{where}: adapter_configuration must be non-empty text or an object")
     for i, card in enumerate(path_cards):
         check_evidence(card, f"{where}.access_path_evidence[{i}]", ctx, errors, cutoff, mechanism - {"observed_run"})
     if rec["access_path"] in ("native", "official_compatible") and not path_cards:
@@ -649,7 +679,11 @@ def validate_adapter(rec, where, ctx, tool_id=None):
         if state not in ctx.enums["check_state"]:
             errors.append(f"{w}: state must be one of {sorted(ctx.enums['check_state'])}")
             continue
-        cards = c["evidence"] if isinstance(c["evidence"], list) else []
+        if not isinstance(c["evidence"], list):
+            errors.append(f"{w}: evidence must be a list")
+            cards = []
+        else:
+            cards = c["evidence"]
         kinds = [check_evidence(card, f"{w}.evidence[{i}]", ctx, errors, cutoff, mechanism)
                  for i, card in enumerate(cards)]
         if state in DOC_STATES and not any(k in ("official_doc", "source_path", "default_release") for k in kinds):
@@ -683,17 +717,34 @@ def validate_round(rec, where, ctx):
     check_synthetic_flag(rec, where, ctx, errors)
     if rec["codebook_version"] != ctx.schema["schema_version"]:
         errors.append(f"{where}: codebook_version must be {ctx.schema['schema_version']}")
+    if not _is_str(rec["round"]):
+        errors.append(f"{where}: round name is required")
     if not _is_str(rec["independence"]):
         errors.append(f"{where}: independence rule is required")
     coders = rec["coders"] if isinstance(rec["coders"], list) else []
     if len(coders) < 2:
         errors.append(f"{where}: the pilot needs at least two independent coders")
+    seen_coders = set()
     for i, c in enumerate(coders):
-        if _keys(c, ROUND_CODER_KEYS, ROUND_CODER_KEYS, f"{where}.coders[{i}]", errors) and not (
-                isinstance(c["id"], str) and CODER_ID.match(c["id"])):
-            errors.append(f"{where}.coders[{i}].id: lowercase letters, digits and hyphens")
+        if _keys(c, ROUND_CODER_KEYS, ROUND_CODER_KEYS, f"{where}.coders[{i}]", errors):
+            if not (isinstance(c["id"], str) and CODER_ID.match(c["id"])):
+                errors.append(f"{where}.coders[{i}].id: lowercase letters, digits and hyphens")
+            elif c["id"] in seen_coders:
+                errors.append(f"{where}.coders[{i}].id: duplicate coder {c['id']!r}")
+            else:
+                seen_coders.add(c["id"])
+            for fk in ("model_family", "dispatch"):
+                if not _is_str(c[fk]):
+                    errors.append(f"{where}.coders[{i}].{fk}: required non-empty text")
     seen = set()
-    for i, t in enumerate(rec["tools"] if isinstance(rec["tools"], list) else []):
+    seen_configs = set()
+    if not isinstance(rec["tools"], list) or not rec["tools"]:
+        errors.append(f"{where}: tools must be a non-empty list")
+        tools_list = []
+    else:
+        tools_list = rec["tools"]
+    repo_root = ctx.repo.resolve()
+    for i, t in enumerate(tools_list):
         w = f"{where}.tools[{i}]"
         if not _keys(t, ROUND_TOOL_KEYS, ROUND_TOOL_KEYS, w, errors):
             continue
@@ -703,25 +754,50 @@ def validate_round(rec, where, ctx):
         check_tool(t["tool_id"], t["product"], w, ctx, errors)
         if t["role"] not in ROLES:
             errors.append(f"{w}: role must be one of {sorted(ROLES)}")
-        if t["config_id"] is not None and not (isinstance(t["config_id"], str) and CONFIG_ID.match(t["config_id"])):
-            errors.append(f"{w}: config_id must be null (not chosen yet) or a config id")
-        for entry in t["evidence_entry"] if isinstance(t["evidence_entry"], list) else []:
-            path, _, key = str(entry).partition("#")
-            target = ctx.repo / path
+        if t["config_id"] is not None:
+            if not (isinstance(t["config_id"], str) and CONFIG_ID.match(t["config_id"])):
+                errors.append(f"{w}: config_id must be null (not chosen yet) or a config id")
+            elif t["config_id"] in seen_configs:
+                errors.append(f"{w}: duplicate config_id {t['config_id']}")
+            else:
+                seen_configs.add(t["config_id"])
+        if not isinstance(t["evidence_entry"], list):
+            errors.append(f"{w}: evidence_entry must be a list")
+            entries_list = []
+        else:
+            entries_list = t["evidence_entry"]
+        for entry in entries_list:
+            if not _is_str(entry):
+                errors.append(f"{w}: evidence_entry item must be non-empty text")
+                continue
+            path, _, key = entry.partition("#")
+            if not path or path.startswith("/"):
+                errors.append(f"{w}: evidence entry {entry!r} must be a repo-relative path")
+                continue
+            target = (ctx.repo / path).resolve()
+            if not target.is_relative_to(repo_root):
+                errors.append(f"{w}: evidence entry {entry!r} escapes repository root")
+                continue
             if ctx.synthetic:
                 continue
-            if not target.exists():
+            if not target.is_file():
                 errors.append(f"{w}: evidence entry {entry} does not exist")
-            elif key and target.suffix == ".json" and key not in json.loads(target.read_text()):
-                errors.append(f"{w}: evidence entry {entry} has no key {key}")
+            elif key and target.suffix == ".json":
+                try:
+                    payload = json.loads(target.read_text(), parse_constant=_reject_non_finite)
+                except (OSError, ValueError) as exc:
+                    errors.append(f"{w}: evidence entry {entry} unreadable JSON ({exc})")
+                else:
+                    if not isinstance(payload, dict) or key not in payload:
+                        errors.append(f"{w}: evidence entry {entry} has no key {key}")
     check_no_local_paths(rec, where, errors)
     return errors
 
 
 def _load(path, errors):
     try:
-        return json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
+        return json.loads(path.read_text(), parse_constant=_reject_non_finite)
+    except (OSError, ValueError) as exc:
         errors.append(f"{path.name}: cannot read JSON ({exc})")
         return None
 
@@ -801,6 +877,12 @@ def validate_tree(root, ctx):
     for sub in ("configs", "rounds"):
         for p in (root / sub).glob("*/**/*.json") if (root / sub).exists() else []:
             errors.append(f"{rel(p)}: nested files are not read; keep {sub}/ flat")
+    for sub in ("codings", "adapters"):
+        base = root / sub
+        if base.exists():
+            for p in sorted(base.rglob("*.json")):
+                if len(p.relative_to(base).parts) != 2:
+                    errors.append(f"{rel(p)}: {sub}/ files must sit exactly at {sub}/<coder>/<id>.json")
     return errors
 
 

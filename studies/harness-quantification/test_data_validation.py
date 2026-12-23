@@ -438,6 +438,54 @@ class TreeLinks(Base):
         self.edit("rounds/synthetic-1.json", lambda r: r["tools"].pop(0))
         self.assertError(self.errors(), r"tool Z90 is not listed in round")
 
+    def test_hardened_local_paths_nonlist_and_boundary_guards(self):
+        # Backtick, Chinese punctuation, file://, forward-slash Windows paths rejected; /home/node/ allowed
+        for bad_note in ("见 `/Users/alice/x`", "路径：/home/alice/x", "file:///Users/alice/x", "C:/Users/alice/x"):
+            rec = json.loads((self.tmp / f"codings/coder-a/{CFG_A}.json").read_text())
+            rec["fields"]["F01"]["coder_note"] = bad_note
+            self.assertError(vd.validate_coding(rec, "c", self.syn), r"absolute path")
+        rec_ok = json.loads((self.tmp / f"codings/coder-a/{CFG_A}.json").read_text())
+        rec_ok["fields"]["F01"]["coder_note"] = "容器默认目录 `/home/node/.n8n` 与 `/home/dify/.snapshots`"
+        self.assertEqual(vd.validate_coding(rec_ok, "c", self.syn), [])
+
+        # subagents_enabled rejects int 1/0 (bool/int trap); sorted environment_premises accepted
+        cfg = json.loads((self.tmp / f"configs/{CFG_A}.json").read_text())
+        cfg["subagents_enabled"] = 1
+        self.assertError(vd.validate_config(cfg, "cfg", self.syn), r"subagents_enabled")
+        cfg["subagents_enabled"] = True
+        cfg["environment_premises"] = dict(sorted(cfg["environment_premises"].items()))
+        self.assertEqual(vd.validate_config(cfg, "cfg", self.syn), [])
+
+        # R6 借自： requires low confidence; F12 partial-null complement_of overlap rejected
+        rec = json.loads((self.tmp / f"codings/coder-a/{CFG_A}.json").read_text())
+        rec["fields"]["F01"]["value_note"] = "借自：共用核心文档"
+        rec["fields"]["F01"]["confidence"] = "medium"
+        self.assertError(vd.validate_coding(rec, "c", self.syn), r"general rule R6")
+        rec2 = json.loads((self.tmp / f"codings/coder-a/{CFG_A}.json").read_text())
+        rec2["fields"]["F12"]["status"] = "known"
+        rec2["fields"]["F12"]["value"] = ["output_limit"]
+        rec2["fields"]["F12"]["facets"] = {"hard_stop": ["output_limit"], "soft_notice": None, "mode_unknown": ["output_limit"]}
+        self.assertError(vd.validate_coding(rec2, "c", self.syn), r"must not overlap")
+
+        # Non-list tools, duplicate coder id, and repo-escaping evidence_entry rejected
+        rnd = json.loads((self.tmp / "rounds/synthetic-1.json").read_text())
+        rnd["tools"] = "not-a-list"
+        self.assertError(vd.validate_round(rnd, "r", self.syn), r"tools must be a non-empty list")
+        rnd2 = json.loads((self.tmp / "rounds/synthetic-1.json").read_text())
+        rnd2["coders"][1]["id"] = rnd2["coders"][0]["id"]
+        rnd2["tools"][0]["evidence_entry"] = ["/etc/passwd"]
+        errs = vd.validate_round(rnd2, "r", self.syn)
+        self.assertError(errs, r"duplicate coder")
+        self.assertError(errs, r"repo-relative path")
+
+        # Stray 1-level and 3-level files under codings/ rejected
+        (self.tmp / "codings/stray.json").write_text("{}")
+        (self.tmp / "codings/coder-a/nested").mkdir()
+        (self.tmp / "codings/coder-a/nested/stray.json").write_text("{}")
+        errs = self.errors()
+        self.assertError(errs, r"codings/stray\.json.*must sit exactly at codings/<coder>/<id>\.json")
+        self.assertError(errs, r"codings/coder-a/nested/stray\.json.*must sit exactly at codings/<coder>/<id>\.json")
+
 
 class Comparison(Base):
     def test_fixture_agreement(self):

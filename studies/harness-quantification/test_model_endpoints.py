@@ -116,6 +116,45 @@ class ModelEndpointsNegativeTest(unittest.TestCase):
         issues = self._issues(doc)
         self.assertTrue(any("Missing volatile-facts model families" in x and fam in x for x in issues), issues)
 
+    def test_hardened_vocab_cross_model_degraded_and_malformed_guards(self):
+        # 1. Tampering valid_capability_states cannot smuggle custom state past live_verified gate
+        doc = self._load_doc()
+        doc["valid_capability_states"].append("verified_live")
+        doc["endpoints"][0]["interface_capabilities"]["streaming"] = "verified_live"
+        issues = self._issues(doc)
+        self.assertTrue(any("valid_capability_states must equal" in x for x in issues), issues)
+
+        # 2. Cross-model run_ref borrowing rejected
+        doc = self._load_doc()
+        for ep in doc["endpoints"]:
+            if ep["model_id"] != "qwen3.8-max":
+                ep["interface_capabilities"]["structured_tools"] = "live_verified"
+                ep["linked_tables"]["phase3_link_check_refs"] = ["phase3:A04-qwen3.8-max-K01"]
+                break
+        issues = self._issues(doc)
+        self.assertTrue(any("belongs to model 'qwen3.8-max'" in x for x in issues), issues)
+
+        # 3. Degraded K07 ref rejected & missing K07 for multimodal_vision live_verified rejected
+        doc = self._load_doc()
+        doc["endpoints"][0]["linked_tables"]["phase3_link_check_refs"] = [
+            "phase3:A04-qwen3.8-max-K01",
+            "phase3:A04-qwen3.8-max-K03",
+            "phase3:A04-qwen3.8-max-K05",
+            "phase3:A07-qwen3.8-max-K07",  # degraded in link-checks.json
+        ]
+        issues = self._issues(doc)
+        self.assertTrue(any("A07-qwen3.8-max-K07" in x for x in issues), issues)
+        self.assertTrue(any("requires a passing K07 ref" in x for x in issues), issues)
+
+        # 4. Local path in sources & null section handled gracefully (no AttributeError)
+        doc = self._load_doc()
+        doc["endpoints"][0]["linked_tables"]["sources"] = ["/Users/alice/note.md"]
+        doc["endpoints"][1]["metadata"] = None
+        issues = self._issues(doc)
+        self.assertTrue(any("absolute path" in x for x in issues), issues)
+        self.assertTrue(any("https://" in x for x in issues), issues)
+        self.assertTrue(any("metadata must be a non-empty object" in x for x in issues), issues)
+
 
 if __name__ == "__main__":
     unittest.main()
