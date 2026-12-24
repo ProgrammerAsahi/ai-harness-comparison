@@ -91,6 +91,32 @@ class Context:
         self.bench_configs = json.loads(configs.read_text())["configs"] if configs.exists() else {}
 
 
+VERSION_RE = re.compile(r"fields-(\d+)\.(\d+)")
+GATE = (0, 12)  # first codebook version with the hard closed-source and gate-consistency rules
+CANDIDATE_KEYS = {"supersedes", "status"}  # optional top-level keys beyond the active codebook's
+TRUNK_KEYS = ("id", "group", "question", "answer_type_label", "type", "condition", "absent_value", "levels", "range")
+
+
+def parse_schema_version(version):
+    """'fields-0.12' -> (0, 12); raises ValueError for anything else."""
+    m = VERSION_RE.fullmatch(version) if isinstance(version, str) else None
+    if not m:
+        raise ValueError(f"schema_version must look like fields-<major>.<minor>, not {version!r}")
+    return int(m.group(1)), int(m.group(2))
+
+
+def is_gated(schema):
+    try:
+        return parse_schema_version(schema.get("schema_version")) >= GATE
+    except ValueError:
+        return False
+
+
+def _str_set(x):
+    """The string members of a list; anything else counts as empty (type errors are reported by check_value)."""
+    return {v for v in x if isinstance(v, str)} if isinstance(x, list) else set()
+
+
 def _is_str(x, allow_empty=False):
     return isinstance(x, str) and (allow_empty or x.strip() != "")
 
@@ -283,7 +309,8 @@ def check_value(field, value, where, errors):
 
 def _same(field, a, b):
     if field["type"] in ("set", "conditional_set") and isinstance(a, list) and isinstance(b, list):
-        return set(a) == set(b)
+        if all(isinstance(x, str) for x in a + b):
+            return set(a) == set(b)
     return a == b
 
 
@@ -394,7 +421,7 @@ def check_conditions(fields_rec, where, ctx, errors):
 DEFINITION_KEYS = {"question_rule", "scope_rule", "absent_rule", "unknown_rule", "distance_rule"}
 DEFINED_VOCAB_KEYS = {"id", "label", "criterion", "example"}
 FACET_KEYS = {"id", "label", "type", "vocabulary_from", "vocabulary", "subset_of_value", "excludes_value",
-              "complement_of", "in_distance", "rule", "optional"}
+              "complement_of", "in_distance", "rule", "optional", "required", "known_only", "exclusive_values"}
 GENERAL_RULE_KEYS = {"id", "title", "rule"}
 FACET_TYPES = {"set", "nominal"}
 TOOL_ID_RE = re.compile(r"(?<![A-Za-z0-9])[A-Z]\d{2}(?![A-Za-z0-9])")
@@ -463,7 +490,17 @@ def check_definitions(schema, sample_ids=None):
                 errors.append(f"{w}: in_distance must be true or false")
             if "optional" in facet and facet["optional"] is not True:
                 errors.append(f"{w}: optional is either true or left out")
+            for flag in ("required", "known_only"):
+                if flag in facet and not isinstance(facet[flag], bool):
+                    errors.append(f"{w}: {flag} must be true or false")
             own = facet.get("vocabulary")
+            if "exclusive_values" in facet:
+                ex = facet["exclusive_values"]
+                source = f["vocabulary"] if facet.get("vocabulary_from") == "value" else own
+                vocab = [x.get("id") for x in source if isinstance(x, dict)] if isinstance(source, list) else []
+                if not (facet["type"] == "set" and isinstance(ex, list) and ex and all(isinstance(x, str) for x in ex)
+                        and len(set(ex)) == len(ex) and all(x in vocab for x in ex)):
+                    errors.append(f"{w}: exclusive_values must be a non-empty list of unique ids from a set facet's vocabulary")
             if (facet.get("vocabulary_from") == "value") == (own is not None):
                 errors.append(f"{w}: give exactly one of vocabulary_from: \"value\" or an own vocabulary")
             if own is not None and not (isinstance(own, list) and own and all(
@@ -503,6 +540,15 @@ def check_facets(field, entry, where, errors):
     main_vocab = {v["id"] for v in field["vocabulary"]}
     for fid, fc in declared.items():
         w, fv = f"{where}.facets.{fid}", facets.get(fid)
+        strict = bool(fc.get("required") and fc.get("known_only"))  # the key is there in every status
+        if strict:
+            if fid not in facets:
+                errors.append(f"{w}: missing; this facet is required, write null when it does not apply or is unknown")
+                continue
+            if status != "known":
+                if fv is not None:
+                    errors.append(f"{w}: stays null when status is {status}")
+                continue
         if not (status == "known" or (status == "known_absent" and not _tied(fc))):
             if fv is not None:
                 errors.append(f"{w}: stays null when status is {status}")
@@ -526,11 +572,13 @@ def check_facets(field, entry, where, errors):
         bad = [x for x in fv if x not in vocab]
         if bad:
             errors.append(f"{w}: values {bad} are not in the facet vocabulary")
-        if fc.get("subset_of_value") and isinstance(value, list) and not set(fv) <= set(value):
+        if len(fv) > 1 and set(fv) & _str_set(fc.get("exclusive_values")):
+            errors.append(f"{w}: {sorted(set(fv) & _str_set(fc['exclusive_values']))} cannot be combined with other values")
+        if fc.get("subset_of_value") and isinstance(value, list) and not set(fv) <= _str_set(value):
             errors.append(f"{w}: must be a subset of value")
         if fc.get("excludes_value") and isinstance(value, str) and value in fv:
             errors.append(f"{w}: must not repeat the main value")
-        if fc.get("excludes_value") and isinstance(value, list) and set(fv) & set(value):
+        if fc.get("excludes_value") and isinstance(value, list) and set(fv) & _str_set(value):
             errors.append(f"{w}: must not repeat members of value")
     for fid, fc in declared.items():  # e.g. F12 mode_unknown: every value sits in hard_stop, soft_notice or mode_unknown
         refs = fc.get("complement_of")
@@ -543,12 +591,55 @@ def check_facets(field, entry, where, errors):
             if isinstance(got, list) and (set(x for x in got if isinstance(x, str)) & known_union):
                 errors.append(f"{where}.facets.{fid}: must not overlap with known members of {refs}")
             continue
-        rest = set(value) - {x for part in parts for x in part if isinstance(x, str)}
+        rest = _str_set(value) - {x for part in parts for x in part if isinstance(x, str)}
         if got is None:
             if rest:
                 errors.append(f"{where}.facets.{fid}: must list the values in none of {refs}: {sorted(rest)}")
         elif isinstance(got, list) and set(x for x in got if isinstance(x, str)) != rest:
             errors.append(f"{where}.facets.{fid}: must list exactly the values in none of {refs}: {sorted(rest)}")
+
+
+# ---------- hard rules from fields-0.12 ----------
+
+def check_gate_rules(fields_rec, where, errors):
+    """L5-L7: consistency across F25-F28, for one coding or one merged adjudication."""
+    get = lambda fid: fields_rec.get(fid) if isinstance(fields_rec.get(fid), dict) else {}
+    f25, f26, f28 = get("F25"), get("F26"), get("F28")
+    present = f25.get("status") == "known" and f25.get("value") == "present"
+    if present and (f26.get("status") == "known_absent" or f26.get("value") == []):
+        errors.append(f"{where}.F26: F25 is present, so F26 cannot be absent or empty (L5)")
+    if f25.get("status") == "unknown":
+        for fid in ("F26", "F27", "F28"):
+            dep = get(fid)
+            if dep.get("status") == "unknown" and dep.get("unknown_reason") != f25.get("unknown_reason"):
+                errors.append(f"{where}.{fid}: unknown_reason must equal F25's {f25.get('unknown_reason')!r} (L6)")
+    if f28.get("status") in ("known", "known_absent") and "cancel_propagation" not in _str_set(f28.get("value")):
+        facets = f28.get("facets") if isinstance(f28.get("facets"), dict) else {}
+        for fc in ("cancel_depth", "cancel_coverage"):
+            if facets.get(fc) is not None:
+                errors.append(f"{where}.F28.{fc}: must be null without cancel_propagation (L7)")
+
+
+def check_closed_source_rules(fields_rec, cfg, where, errors):
+    """L1, L2 (no implementation evidence) and the narrow L3 (markers that open value_note are canonical)."""
+    closed = is_closed_core_config(cfg)
+    for fid, entry in sorted(fields_rec.items()):
+        if not isinstance(entry, dict):
+            continue
+        note = entry.get("value_note")
+        note = note if isinstance(note, str) else ""  # a wrong type is reported by check_entry
+        if note.lstrip().startswith(("推断：", "推断:", "借自：", "借自:")) and not note.startswith(("推断：", "借自：")):
+            errors.append(f"{where}.{fid}: value_note markers are written 推断： or 借自： with nothing before them (L3)")
+        if not closed or entry.get("status") not in ("known", "known_absent"):
+            continue
+        cards = entry.get("evidence") if isinstance(entry.get("evidence"), list) else []
+        if any(isinstance(c, dict) and c.get("evidence_kind") == LINT_CLOSED_KIND and not _is_doc_only_source_card(c)
+               for c in cards):
+            continue
+        if entry.get("confidence") != "low":
+            errors.append(f"{where}.{fid}: without implementation evidence, confidence must be low (L1)")
+        if not note.startswith("推断："):
+            errors.append(f"{where}.{fid}: without implementation evidence, value_note starts with 推断： (L2)")
 
 
 def validate_config(rec, where, ctx):
@@ -592,7 +683,8 @@ def validate_config(rec, where, ctx):
     return errors
 
 
-def validate_coding(rec, where, ctx):
+def validate_coding(rec, where, ctx, cfg=None):
+    """cfg is the coding's config record; codebooks from fields-0.12 cannot be checked without it."""
     errors = []
     if not _keys(rec, CODING_KEYS, CODING_KEYS, where, errors):
         return errors
@@ -620,6 +712,12 @@ def validate_coding(rec, where, ctx):
     for fid in sorted(set(fields_rec) & set(ctx.fields)):
         check_entry(ctx.fields[fid], fields_rec[fid], f"{where}.{fid}", ctx, errors, cutoff)
     check_conditions(fields_rec, where, ctx, errors)
+    if is_gated(ctx.schema):
+        if isinstance(cfg, dict):
+            check_closed_source_rules(fields_rec, cfg, where, errors)
+        else:
+            errors.append(f"{where}: no config record, so the closed-source rules cannot be checked")
+        check_gate_rules(fields_rec, where, errors)
     check_no_local_paths(rec, where, errors)
     return errors
 
@@ -858,7 +956,8 @@ def validate_tree(root, ctx):
         rec = _load(p, errors)
         if rec is None:
             continue
-        errors += validate_coding(rec, rel(p), ctx)
+        cid = rec.get("config_id") if isinstance(rec, dict) else None
+        errors += validate_coding(rec, rel(p), ctx, configs.get(cid) if isinstance(cid, str) else None)
         if rec.get("config_id") != p.stem:
             errors.append(f"{rel(p)}: file name must equal config_id")
         # subagents_enabled only states whether the product's subagent or delegation feature is on in this
@@ -957,10 +1056,14 @@ def is_closed_config(cfg):
 
 
 def _is_doc_only_source_card(card):
-    url_path = urlsplit(card.get("source_url") or "").path
+    url, locator = (v if isinstance(v, str) else "" for v in (card.get("source_url"), card.get("locator")))
+    try:
+        url_path = urlsplit(url).path
+    except ValueError:
+        url_path = ""
     if url_path and _DOC_ONLY_SOURCE_RE.search(url_path):
         return True
-    loc = re.split(r"[\s（(›·,:]", (card.get("locator") or "").strip())[0]
+    loc = re.split(r"[\s（(›·,:]", locator.strip())[0]
     return bool(loc and _DOC_ONLY_SOURCE_RE.search(loc))
 
 
@@ -976,8 +1079,9 @@ def is_closed_core_config(cfg):
         return True
     if vis == "open":
         return False
+    cards = cfg.get("evidence")
     src_cards = [
-        e for e in cfg.get("evidence", [])
+        e for e in (cards if isinstance(cards, list) else [])
         if isinstance(e, dict) and e.get("evidence_kind") == LINT_CLOSED_KIND
     ]
     return not any(not _is_doc_only_source_card(c) for c in src_cards)
@@ -999,6 +1103,7 @@ def lint_coding(rec, cfg, where, ctx):
         ev = entry.get("evidence") if isinstance(entry.get("evidence"), list) else []
         has_src = any(isinstance(c, dict) and c.get("evidence_kind") == LINT_CLOSED_KIND for c in ev)
         if st in ("known", "known_absent"):
+            note = note if isinstance(note, str) else ""
             if closed and not has_src:
                 if conf != "low":
                     findings.append(f"LINT L1 {where}.{fid}: closed config without source_path has confidence={conf!r} (expected 'low')")
@@ -1011,8 +1116,8 @@ def lint_coding(rec, cfg, where, ctx):
     if isinstance(f06, dict) and isinstance(f23, dict):
         s06, s23 = f06.get("status"), f23.get("status")
         if s06 in ("known", "known_absent") and s23 in ("known", "known_absent"):
-            v06 = set(f06.get("value") or []) if s06 == "known" else set()
-            v23 = set(f23.get("value") or []) if s23 == "known" else set()
+            v06 = _str_set(f06.get("value")) if s06 == "known" else set()
+            v23 = _str_set(f23.get("value")) if s23 == "known" else set()
             if "container" in v06 and "container_policy" not in v23:
                 findings.append(f"LINT L4a {where}: F06 includes 'container' but F23 omits 'container_policy'")
             if "container_policy" in v23 and "container" not in v06:
@@ -1033,7 +1138,7 @@ def lint_coding(rec, cfg, where, ctx):
 
     f28 = fields.get("F28")
     if isinstance(f28, dict) and f28.get("status") in ("known", "known_absent"):
-        v28 = set(f28.get("value") or []) if f28.get("status") == "known" else set()
+        v28 = _str_set(f28.get("value")) if f28.get("status") == "known" else set()
         fac28 = f28.get("facets") if isinstance(f28.get("facets"), dict) else {}
         if "cancel_propagation" not in v28:
             for fc in ("cancel_depth", "cancel_coverage"):
@@ -1070,7 +1175,8 @@ def lint_tree(root, ctx, study_root=None):
         rnd = rec.get("round")
         if rnd:
             cur_rounds.add(rnd)
-        by_cfg.setdefault(cid, []).append((p.parent.name, rnd, rec.get("codebook_version")))
+        ver = rec.get("codebook_version")
+        by_cfg.setdefault(cid, []).append((p.parent.name, rnd, ver if isinstance(ver, str) else repr(ver)))
         findings += lint_coding(rec, configs.get(cid), rel(p), ctx)
 
     if len(cur_rounds) > 1:
@@ -1101,14 +1207,55 @@ def lint_tree(root, ctx, study_root=None):
     return findings
 
 
+def _trunk(schema):
+    return [({k: f[k] for k in TRUNK_KEYS if k in f}, [v["id"] for v in f["vocabulary"]]) for f in schema["fields"]]
+
+
+def check_candidate(path, active):
+    """Errors in a candidate codebook: its own shape, the frozen trunk of the active one, templates. Writes nothing."""
+    errors = []
+    schema = _load(Path(path), errors)
+    if errors:
+        return errors
+    name = Path(path).name
+    try:
+        if parse_schema_version(schema.get("schema_version")) <= parse_schema_version(active["schema_version"]):
+            errors.append(f"{name}: schema_version must be newer than {active['schema_version']}")
+        extra = sorted(set(schema) - set(active) - CANDIDATE_KEYS)
+        missing = sorted(set(active) - set(schema))
+        if extra or missing:
+            errors.append(f"{name}: unexpected top-level keys {extra}, missing {missing}")
+        errors += check_definitions(schema)
+        for key in ("groups", "conditional_groups", "enums"):
+            if schema.get(key) != active.get(key):
+                errors.append(f"{name}: {key} differs from the active codebook")
+        if _trunk(schema) != _trunk(active):
+            errors.append(f"{name}: main fields (id, order, question, type, condition, vocabulary ids) differ from the active codebook")
+        template = make_templates(schema)["coding.template.json"]["fields"]
+        for f in schema["fields"]:
+            want = {fc["id"] for fc in f.get("facets", []) if not fc.get("optional")}
+            if set(template[f["id"]].get("facets", {})) != want:
+                errors.append(f"{name}: template for {f['id']} does not list its required facets")
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        errors.append(f"{name}: malformed codebook ({type(exc).__name__}: {exc})")
+    return errors
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fixtures", action="store_true", help="also validate data/fixtures/synthetic")
     ap.add_argument("--write-templates", action="store_true", help="regenerate data/templates from the schema")
     ap.add_argument("--lint", action="store_true", help="print advisory lint findings without failing")
     ap.add_argument("--lint-strict", action="store_true", help="fail if advisory lint findings are present")
+    ap.add_argument("--check-candidate", type=Path, metavar="PATH",
+                    help="only check a candidate codebook against the active one; writes nothing")
     args = ap.parse_args(argv)
     ctx = Context()
+    if args.check_candidate:
+        errors = check_candidate(args.check_candidate, ctx.schema)
+        for e in errors:
+            print(e)
+        return 1 if errors else 0
     if args.write_templates:
         (DATA / "templates").mkdir(exist_ok=True)
         for name, body in make_templates(ctx.schema).items():
