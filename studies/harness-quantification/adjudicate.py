@@ -704,9 +704,18 @@ def prepare_pairs(schema, with_facets, root=HERE):
     if not cids or cids - set(pairs):
         raise ValueError(f"data/codings has no complete coding pair for {sorted(cids - set(pairs)) or 'any config'}")
     records = [r for _, rec in pairs.values() for r in rec.values()]
-    if len({str(r.get("round")) for r in records}) != 1:
+    rounds = set()
+    versions = set()
+    for r in records:
+        rnd = r.get("round")
+        if not isinstance(rnd, str) or not rnd.strip():
+            raise ValueError(f"coding has invalid round {rnd!r}")
+        rounds.add(rnd)
+        ver = r.get("codebook_version")
+        vd.parse_schema_version(ver)  # raises ValueError on non-string or malformed version
+        versions.add(ver)
+    if len(rounds) != 1:
         raise ValueError("data/codings mixes rounds, so there is no complete pair for one target round")
-    versions = {str(r.get("codebook_version")) for r in records}
     if vd.is_gated(schema) or any(vd.is_gated({"schema_version": v}) for v in versions):
         if versions != {schema["schema_version"]}:
             raise ValueError(f"codings use {sorted(versions)} but the codebook is {schema['schema_version']} (see --schema)")

@@ -627,8 +627,10 @@ def write_explorer_bundle(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     stage_dir = Path(tempfile.mkdtemp(prefix=".explorer-stage-", dir=out_dir))
-    backup_ev = None
-    swapped_ev = False
+    backup_dir = Path(tempfile.mkdtemp(prefix=".explorer-bak-", dir=out_dir))
+    targets = ("explorer-data", "explorer-core.js", "explorer.html", "explorer-manifest.json")
+    backed_up = []
+    placed = []
     try:
         ev_stage = stage_dir / "explorer-data"
         ev_stage.mkdir()
@@ -663,33 +665,37 @@ def write_explorer_bundle(
         if stage_hook is not None:
             stage_hook(stage_dir)
 
-        ev_target = out_dir / "explorer-data"
-        if ev_target.exists():
-            backup_ev = Path(tempfile.mkdtemp(prefix=".explorer-data-bak-", dir=out_dir))
-            backup_ev.rmdir()
-            os.replace(ev_target, backup_ev)
-        os.replace(ev_stage, ev_target)
-        swapped_ev = True
-        for name in ("explorer-core.js", "explorer.html", "explorer-manifest.json"):
-            os.replace(stage_dir / name, out_dir / name)
-        if backup_ev is not None and backup_ev.exists():
-            shutil.rmtree(backup_ev)
-            backup_ev = None
+        for name in targets:
+            dst = out_dir / name
+            if dst.exists():
+                os.replace(dst, backup_dir / name)
+                backed_up.append(name)
+            os.replace(stage_dir / name, dst)
+            placed.append(name)
+        shutil.rmtree(backup_dir, ignore_errors=True)
         return manifest
     except BaseException:
-        if swapped_ev:
-            ev_target = out_dir / "explorer-data"
-            if ev_target.exists():
-                shutil.rmtree(ev_target)
-            if backup_ev is not None and backup_ev.exists():
-                os.replace(backup_ev, ev_target)
-                backup_ev = None
+        for name in reversed(placed):
+            dst = out_dir / name
+            if dst.is_dir():
+                shutil.rmtree(dst, ignore_errors=True)
+            elif dst.exists():
+                dst.unlink(missing_ok=True)
+        for name in reversed(backed_up):
+            bak = backup_dir / name
+            dst = out_dir / name
+            if bak.exists():
+                if dst.is_dir():
+                    shutil.rmtree(dst, ignore_errors=True)
+                elif dst.exists():
+                    dst.unlink(missing_ok=True)
+                os.replace(bak, dst)
         raise
     finally:
         if stage_dir.exists():
             shutil.rmtree(stage_dir, ignore_errors=True)
-        if backup_ev is not None and backup_ev.exists():
-            shutil.rmtree(backup_ev, ignore_errors=True)
+        if backup_dir.exists():
+            shutil.rmtree(backup_dir, ignore_errors=True)
 
 
 def main(argv=None):

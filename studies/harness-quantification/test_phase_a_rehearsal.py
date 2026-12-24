@@ -201,6 +201,30 @@ class ExplorerAtomicAndFailureGuardTests(unittest.TestCase):
             bqe.write_explorer_bundle(output_dir=self.out_dir, stage_hook=boom)
         self.assertEqual(_snapshot_dir(self.out_dir), self.before)
 
+    def test_mid_swap_failure_restores_all_backed_up_files_and_directory(self):
+        real_replace = bqe.os.replace
+        # Case 1: fail right when placing new explorer-data (after old explorer-data moved to backup)
+        def fail_on_ev_place(src, dst):
+            if ".explorer-stage-" in str(src) and Path(dst) == self.out_dir / "explorer-data":
+                raise OSError("simulated swap failure on explorer-data")
+            return real_replace(src, dst)
+
+        with patch.object(bqe.os, "replace", side_effect=fail_on_ev_place):
+            with self.assertRaisesRegex(OSError, "simulated swap failure on explorer-data"):
+                bqe.write_explorer_bundle(output_dir=self.out_dir)
+        self.assertEqual(_snapshot_dir(self.out_dir), self.before)
+
+        # Case 2: fail mid-way through top-level file swap (after explorer-data and explorer-core.js already replaced)
+        def fail_on_html_place(src, dst):
+            if ".explorer-stage-" in str(src) and Path(dst) == self.out_dir / "explorer.html":
+                raise OSError("simulated swap failure on explorer.html")
+            return real_replace(src, dst)
+
+        with patch.object(bqe.os, "replace", side_effect=fail_on_html_place):
+            with self.assertRaisesRegex(OSError, "simulated swap failure on explorer.html"):
+                bqe.write_explorer_bundle(output_dir=self.out_dir)
+        self.assertEqual(_snapshot_dir(self.out_dir), self.before)
+
 
 class PartsWriteGuardTests(unittest.TestCase):
     def setUp(self):

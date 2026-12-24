@@ -233,6 +233,26 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("--force", out)
 
+    def test_prepare_rejects_non_string_and_malformed_codebook_version(self):
+        schema_011 = json.loads(vd.SCHEMA_PATH.read_text(encoding="utf-8"))
+        for bad_ver in (["fields-0.12"], {"v": "0.12"}, None, 12, "not-a-version"):
+            with self.subTest(bad_ver=bad_ver):
+                for name in ("gpt", "gemini"):
+                    rec = coder(name)
+                    if name == "gpt":
+                        rec["codebook_version"] = bad_ver
+                    self.write(f"data/codings/{name}/{CID}.json", rec)
+                with self.assertRaises(ValueError):
+                    adj.prepare_pairs(schema_011, with_facets=False, root=self.root)
+
+    def test_check_candidate_rejects_pilot_taken_version(self):
+        schema_011 = json.loads(vd.SCHEMA_PATH.read_text(encoding="utf-8"))
+        cand02 = self.root / "fields-0.2.json"
+        cand02.write_text(json.dumps({**schema_011, "schema_version": "fields-0.2"}, ensure_ascii=False), encoding="utf-8")
+        active01 = {**schema_011, "schema_version": "fields-0.1"}
+        errors = vd.check_candidate(cand02, active01)
+        self.assertTrue(any("taken by a pilot" in e for e in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()

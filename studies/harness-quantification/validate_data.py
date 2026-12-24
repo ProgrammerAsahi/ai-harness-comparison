@@ -1211,7 +1211,7 @@ def _trunk(schema):
     return [({k: f[k] for k in TRUNK_KEYS if k in f}, [v["id"] for v in f["vocabulary"]]) for f in schema["fields"]]
 
 
-def check_candidate(path, active):
+def check_candidate(path, active, registry=None):
     """Errors in a candidate codebook: its own shape, the frozen trunk of the active one, templates. Writes nothing."""
     errors = []
     schema = _load(Path(path), errors)
@@ -1219,8 +1219,15 @@ def check_candidate(path, active):
         return errors
     name = Path(path).name
     try:
-        if parse_schema_version(schema.get("schema_version")) <= parse_schema_version(active["schema_version"]):
+        ver = schema.get("schema_version")
+        if parse_schema_version(ver) <= parse_schema_version(active["schema_version"]):
             errors.append(f"{name}: schema_version must be newer than {active['schema_version']}")
+        import schema_registry as sr
+        if ver in sr.TAKEN_VERSIONS:
+            errors.append(f"{name}: schema_version {ver!r} is already taken by a {sr.TAKEN_VERSIONS[ver]} codebook")
+        reg = registry if registry is not None else sr.load_registry(DATA.parent)
+        if ver in reg.by_version and (set(reg.by_version[ver].roles) & {sr.PILOT, sr.HISTORICAL, sr.ACTIVE}):
+            errors.append(f"{name}: schema_version {ver!r} conflicts with existing registered roles {reg.by_version[ver].roles}")
         extra = sorted(set(schema) - set(active) - CANDIDATE_KEYS)
         missing = sorted(set(active) - set(schema))
         if extra or missing:
