@@ -17,10 +17,14 @@ Writes:
   - studies/harness-quantification/explorer.html
   - studies/harness-quantification/explorer-manifest.json
 """
+import argparse
 import hashlib
 import json
+import os
 import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -103,18 +107,26 @@ def compact_schema(schema: dict) -> dict:
     }
 
 
-def build_records(ctx: vd.Context):
-    cfg_dir = STUDY / "data" / "configs"
-    cod_dir = STUDY / "data" / "codings"
-    adj_dir = STUDY / "data" / "adjudications"
+def build_records(ctx: vd.Context, *, configs_dir=None, codings_dir=None, adjudications_dir=None):
+    cfg_dir = Path(configs_dir) if configs_dir is not None else (STUDY / "data" / "configs")
+    cod_dir = Path(codings_dir) if codings_dir is not None else (STUDY / "data" / "codings")
+    adj_dir = Path(adjudications_dir) if adjudications_dir is not None else (STUDY / "data" / "adjudications")
 
     core_records = []
     evidence_by_code = {}
     round_name = None
     adj_round = None
     adj_date = None
+    cfg_paths = sorted(cfg_dir.glob("*.json"))
+    seen_codes = {}
+    for p in cfg_paths:
+        cid = p.stem
+        code = cid.split("__")[0]
+        if code in seen_codes:
+            raise RuntimeError(f"Duplicate short code {code!r}: {seen_codes[code]} and {cid}")
+        seen_codes[code] = cid
 
-    for p in sorted(cfg_dir.glob("*.json")):
+    for p in cfg_paths:
         cid = p.stem
         code = cid.split("__")[0]
         cfg = json.loads(p.read_text(encoding="utf-8"))
@@ -133,6 +145,11 @@ def build_records(ctx: vd.Context):
         for rec_obj, label in ((g, "gpt"), (m, "gemini"), (ad, "adj")):
             if rec_obj.get("synthetic") is True:
                 raise RuntimeError(f"Refusing to export synthetic {label} record for {cid}")
+            rec_ver = rec_obj.get("codebook_version")
+            if rec_ver is not None and rec_ver != ctx.schema["schema_version"]:
+                raise RuntimeError(
+                    f"Codebook version mismatch for {cid} ({label}): {rec_ver!r} != {ctx.schema['schema_version']!r}"
+                )
 
         round_name = round_name or g.get("round")
         adj_round = adj_round or ad.get("round")
@@ -546,60 +563,152 @@ def render_html(css: str, theme_js: str, math_js: str, app_js: str, meta: dict) 
 """
 
 
-def main():
-    ctx = vd.Context()
-    meta, core_records, evidence_by_code = build_records(ctx)
-    schema_compact = compact_schema(ctx.schema)
+def _verify_staged_bundle(stage_dir: Path, manifest: dict):
+    html_bytes = (stage_dir / "explorer.html").read_bytes()
+    core_bytes = (stage_dir / "explorer-core.js").read_bytes()
+    if not html_bytes or hashlib.sha256(html_bytes).hexdigest() != manifest["html_sha256"]:
+        raise RuntimeError("Staged explorer.html failed hash check")
+    if not core_bytes or hashlib.sha256(core_bytes).hexdigest() != manifest["core_sha256"]:
+        raise RuntimeError("Staged explorer-core.js failed hash check")
+    ev_stage = stage_dir / "explorer-data"
+    actual_ev = sorted(p.name for p in ev_stage.glob("*.js"))
+    expected_ev = sorted(manifest["evidence_manifest"])
+    if actual_ev != expected_ev:
+        raise RuntimeError(f"Staged evidence files mismatch: {len(actual_ev)} vs {len(expected_ev)}")
+    for fname, info in manifest["evidence_manifest"].items():
+        data = (ev_stage / fname).read_bytes()
+        if not data or len(data) != info["bytes"] or hashlib.sha256(data).hexdigest() != info["sha256"]:
+            raise RuntimeError(f"Staged evidence file {fname} failed hash check")
 
+
+def write_explorer_bundle(
+    output_dir=None,
+    *,
+    ctx=None,
+    schema_path=None,
+    configs_dir=None,
+    codings_dir=None,
+    adjudications_dir=None,
+    stage_hook=None,
+):
+    """Build and atomically swap explorer artefacts; any failure leaves output_dir untouched."""
+    out_dir = Path(output_dir) if output_dir is not None else STUDY
+    if ctx is None:
+        if schema_path is not None:
+            ctx = vd.Context(json.loads(Path(schema_path).read_text(encoding="utf-8")))
+        else:
+            ctx = vd.Context()
+
+    meta, core_records, evidence_by_code = build_records(
+        ctx,
+        configs_dir=configs_dir,
+        codings_dir=codings_dir,
+        adjudications_dir=adjudications_dir,
+    )
+    if not core_records:
+        raise RuntimeError("Refusing to write explorer bundle with 0 configs")
+    record_codes = [r["code"] for r in core_records]
+    if len(set(record_codes)) != len(record_codes) or set(record_codes) != set(evidence_by_code):
+        raise RuntimeError("Core records and evidence bundles are not 1-to-1")
+
+    schema_compact = compact_schema(ctx.schema)
     core_payload = {
         "meta": meta,
         "schema": schema_compact,
         "records": core_records,
     }
     core_js = "window.__QUANT_CORE__=" + json.dumps(core_payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    core_path = STUDY / "explorer-core.js"
-    core_path.write_text(core_js, encoding="utf-8")
-
-    ev_dir = STUDY / "explorer-data"
-    ev_dir.mkdir(exist_ok=True)
-    # Remove any stale js files
-    wanted_names = {f"{code.lower()}.js" for code in evidence_by_code}
-    for old in ev_dir.glob("*.js"):
-        if old.name not in wanted_names:
-            old.unlink()
-
-    ev_manifest = {}
-    for code, ev_obj in sorted(evidence_by_code.items()):
-        fname = f"{code.lower()}.js"
-        js_body = (
-            "window.__QUANT_EV__=window.__QUANT_EV__||{};"
-            f"window.__QUANT_EV__[{json.dumps(code)}]="
-            + json.dumps(ev_obj, ensure_ascii=False, separators=(",", ":"))
-            + ";\n"
-        )
-        (ev_dir / fname).write_text(js_body, encoding="utf-8")
-        ev_manifest[fname] = {"bytes": len(js_body.encode("utf-8")), "sha256": sha256_text(js_body)}
 
     css = (ROOT / "research" / "quantification-explorer.css").read_text(encoding="utf-8")
     theme_js = (ROOT / "research" / "report-theme.js").read_text(encoding="utf-8")
     math_js = strip_esm_exports((ROOT / "research" / "quantification-explorer-math.mjs").read_text(encoding="utf-8"))
     app_js = (ROOT / "research" / "quantification-explorer.js").read_text(encoding="utf-8")
-
     html = render_html(css, theme_js, math_js, app_js, meta)
-    html_path = STUDY / "explorer.html"
-    html_path.write_text(html, encoding="utf-8")
 
-    manifest = {
-        "meta": meta,
-        "html_bytes": len(html.encode("utf-8")),
-        "html_sha256": sha256_text(html),
-        "core_bytes": len(core_js.encode("utf-8")),
-        "core_sha256": sha256_text(core_js),
-        "evidence_files": len(ev_manifest),
-        "evidence_total_bytes": sum(v["bytes"] for v in ev_manifest.values()),
-        "evidence_manifest": ev_manifest,
-    }
-    (STUDY / "explorer-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stage_dir = Path(tempfile.mkdtemp(prefix=".explorer-stage-", dir=out_dir))
+    backup_ev = None
+    swapped_ev = False
+    try:
+        ev_stage = stage_dir / "explorer-data"
+        ev_stage.mkdir()
+        ev_manifest = {}
+        for code, ev_obj in sorted(evidence_by_code.items()):
+            fname = f"{code.lower()}.js"
+            js_body = (
+                "window.__QUANT_EV__=window.__QUANT_EV__||{};"
+                f"window.__QUANT_EV__[{json.dumps(code)}]="
+                + json.dumps(ev_obj, ensure_ascii=False, separators=(",", ":"))
+                + ";\n"
+            )
+            (ev_stage / fname).write_text(js_body, encoding="utf-8")
+            ev_manifest[fname] = {"bytes": len(js_body.encode("utf-8")), "sha256": sha256_text(js_body)}
+
+        (stage_dir / "explorer-core.js").write_text(core_js, encoding="utf-8")
+        (stage_dir / "explorer.html").write_text(html, encoding="utf-8")
+        manifest = {
+            "meta": meta,
+            "html_bytes": len(html.encode("utf-8")),
+            "html_sha256": sha256_text(html),
+            "core_bytes": len(core_js.encode("utf-8")),
+            "core_sha256": sha256_text(core_js),
+            "evidence_files": len(ev_manifest),
+            "evidence_total_bytes": sum(v["bytes"] for v in ev_manifest.values()),
+            "evidence_manifest": ev_manifest,
+        }
+        (stage_dir / "explorer-manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        _verify_staged_bundle(stage_dir, manifest)
+        if stage_hook is not None:
+            stage_hook(stage_dir)
+
+        ev_target = out_dir / "explorer-data"
+        if ev_target.exists():
+            backup_ev = Path(tempfile.mkdtemp(prefix=".explorer-data-bak-", dir=out_dir))
+            backup_ev.rmdir()
+            os.replace(ev_target, backup_ev)
+        os.replace(ev_stage, ev_target)
+        swapped_ev = True
+        for name in ("explorer-core.js", "explorer.html", "explorer-manifest.json"):
+            os.replace(stage_dir / name, out_dir / name)
+        if backup_ev is not None and backup_ev.exists():
+            shutil.rmtree(backup_ev)
+            backup_ev = None
+        return manifest
+    except BaseException:
+        if swapped_ev:
+            ev_target = out_dir / "explorer-data"
+            if ev_target.exists():
+                shutil.rmtree(ev_target)
+            if backup_ev is not None and backup_ev.exists():
+                os.replace(backup_ev, ev_target)
+                backup_ev = None
+        raise
+    finally:
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
+        if backup_ev is not None and backup_ev.exists():
+            shutil.rmtree(backup_ev, ignore_errors=True)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Build offline Harness Quantification Explorer.")
+    ap.add_argument("--schema", default=None, help="Explicit codebook JSON path")
+    ap.add_argument("--configs-dir", default=None, help="Explicit configs directory")
+    ap.add_argument("--codings-dir", default=None, help="Explicit codings directory (contains gpt/ and gemini/)")
+    ap.add_argument("--adjudications-dir", default=None, help="Explicit adjudications directory")
+    ap.add_argument("--output-dir", default=None, help="Explicit output directory")
+    args = ap.parse_args(argv)
+
+    manifest = write_explorer_bundle(
+        output_dir=args.output_dir,
+        schema_path=args.schema,
+        configs_dir=args.configs_dir,
+        codings_dir=args.codings_dir,
+        adjudications_dir=args.adjudications_dir,
+    )
+    meta = manifest["meta"]
     print(
         f"Built quantification explorer: {meta['config_count']} configs, "
         f"core={manifest['core_bytes']/1024:.1f} KiB, "
