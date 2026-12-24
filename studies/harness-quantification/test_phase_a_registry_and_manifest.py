@@ -83,7 +83,8 @@ class RegistryTest(TempStudy):
         self.assertEqual(reg.active.schema_version, "fields-0.11")
         self.assertEqual([e.schema_version for e in reg.with_role("pilot")], ["fields-0.2", "fields-0.3", "fields-0.4"])
         self.assertEqual([e.schema_version for e in reg.with_role("historical")], [f"fields-0.{n}" for n in range(5, 11)])
-        self.assertEqual(reg.with_role("candidate"), [])
+        self.assertEqual([e.schema_version for e in reg.with_role("candidate")], ["fields-0.12"])
+        self.assertEqual(sr.check_candidate_invariance(reg.active.schema, reg.get("fields-0.12").schema, reg), [])
         self.assertEqual(reg.get("fields-0.2").paths, ("pilot/round1/fields-0.2.json",))
         self.assertIs(reg.by_sha256[reg.active.sha256], reg.active)
 
