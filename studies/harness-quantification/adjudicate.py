@@ -9,8 +9,11 @@ and value the field is settled; otherwise a third reader, or the research lead, 
 record in data/adjudications/<config_id>.json names the coder chosen (or "neither"), who settled
 it and why. It is not a rating of any tool.
 
-  python3 studies/harness-quantification/adjudicate.py prepare OUTDIR [--seed N] [--with-facets]
+  python3 studies/harness-quantification/adjudicate.py prepare OUTDIR [--seed N] [--with-facets] [--force]
   python3 studies/harness-quantification/adjudicate.py check
+
+prepare reads only the round in data/codings, which every config must have coded twice; from fields-0.12 it needs
+--with-facets. --schema PATH (both commands) loads a named codebook, e.g. a candidate; nothing else picks one up.
 """
 import argparse
 import json
@@ -58,7 +61,7 @@ def _facet_spec(field, facet_id):
 def _norm_facet(fc, val):
     if fc.get("optional") and val is None:
         return []
-    if fc["type"] == "set" and isinstance(val, list):
+    if fc["type"] == "set" and isinstance(val, list) and all(isinstance(x, str) for x in val):
         return sorted(val)
     return val
 
@@ -107,6 +110,14 @@ def check_facet_light(field, fc, val, where, errors):
     bad = [x for x in val if x not in vocab]
     if bad:
         errors.append(f"{where}: values {bad} are not in the facet vocabulary")
+    alone = sorted(set(val) & set(fc.get("exclusive_values", [])))
+    if alone and len(val) > 1:
+        errors.append(f"{where}: {alone} cannot be combined with other values")
+
+
+def _strict_facets(field):
+    """Facets declared required + known_only (from fields-0.12): never inherited, null unless status is known."""
+    return [fc for fc in field.get("facets", []) if fc.get("required") and fc.get("known_only")]
 
 
 def check_light(field, status, value, reason, ctx, where, errors):
@@ -181,6 +192,7 @@ def check_reading(reading, cid, blinded, ctx):
     want = set(blinded["甲"]["main_fields"]) if has_facets else set(blinded["甲"]["fields"])
     seen = set()
     main_neither = set()
+    read_status = {}  # status this reader settles on per main field
     for i, it in enumerate(reading["items"]):
         w = f"{where}.items[{i}]"
         if not isinstance(it, dict) or not {"field", "pick", "rationale"} <= set(it) or set(it) - ITEM_KEYS:
@@ -196,9 +208,11 @@ def check_reading(reading, cid, blinded, ctx):
         field = ctx.fields[fid]
         pick = it["pick"]
         if pick in LABELS:
+            read_status[fid] = blinded[pick]["fields"][fid].get("status")
             if it.get("status") is not None and not same(field, it, blinded[pick]["fields"][fid]):
                 errors.append(f"{w}: status/value differ from 编码者{pick}'s; leave them null or pick neither")
         elif pick == "neither":
+            read_status[fid] = it.get("status")
             main_neither.add(fid)
             check_light(field, it.get("status"), it.get("value"), it.get("unknown_reason"), ctx, w, errors)
             if any(same(field, it, blinded[lab]["fields"][fid]) for lab in LABELS):
@@ -245,6 +259,12 @@ def check_reading(reading, cid, blinded, ctx):
                         errors.append(f"{w}: neither, but the facet reading equals one coder's")
             else:
                 errors.append(f"{w}: pick must be 甲, 乙 or neither")
+            if fc in _strict_facets(field) and pick in LABELS + ("neither",):
+                got = (it.get("value") if pick == "neither"
+                       else (blinded[pick]["fields"][fid].get("facets") or {}).get(fc_id))
+                status = read_status.get(fid, blinded["甲"]["fields"][fid].get("status"))
+                if status != "known" and got is not None:
+                    errors.append(f"{w}: {fc_id} stays null when status is {status}")
         if want_facets - seen_facets:
             missing = [f"{fid}.{fc_id}" for fid, fc_id in sorted(want_facets - seen_facets)]
             errors.append(f"{where}: no facet_item for {missing}")
@@ -310,16 +330,25 @@ def settle_facets(first, second, ctx):
     return agreed, open_
 
 
-def merged_fields(rec_a, adj, pair=None):
-    """Status/value (and facets when present) per field after adjudication."""
+def merged_fields(rec_a, adj, pair=None, fields=None):
+    """Status/value (and facets when present) per field after adjudication.
+
+    Give `fields` (id -> definition) from fields-0.12: unknown_reason is then kept, and a required known_only
+    facet of a "neither" field comes only from the adjudication, never from the coder listed first."""
+    def start(e):
+        entry = {"status": e["status"], "value": e.get("value")}
+        if fields and e.get("unknown_reason") is not None:
+            entry["unknown_reason"] = e["unknown_reason"]
+        return entry
+
     out = {}
     for fid, e in rec_a["fields"].items():
-        entry = {"status": e["status"], "value": e.get("value")}
+        entry = start(e)
         if "facets" in e:
             entry["facets"] = dict(e["facets"]) if isinstance(e["facets"], dict) else e["facets"]
         out[fid] = entry
     for fid, e in adj["fields"].items():
-        entry = {"status": e["status"], "value": e.get("value")}
+        entry = start(e)
         choice = e.get("choice")
         if pair and choice in pair:
             if "facets" in pair[choice]["fields"][fid]:
@@ -328,6 +357,9 @@ def merged_fields(rec_a, adj, pair=None):
         elif "facets" in out[fid]:
             entry["facets"] = ({} if e["status"] in ("unknown", "not_applicable", "known_absent")
                                else dict(out[fid]["facets"] or {}))
+        if fields and choice not in (pair or ()) and fid in fields:
+            for fc in _strict_facets(fields[fid]):
+                entry.setdefault("facets", {})[fc["id"]] = None
         out[fid] = entry
     for fid, fdict in (adj.get("facets") or {}).items():
         if fid not in out:
@@ -364,6 +396,10 @@ def check_adjudication(rec, codings, ctx):
     where = f"adjudications/{cid}"
     errors = []
     sv = rec.get("schema_version")
+    for key in ("schema_version", "codebook_version"):
+        if key in rec and not isinstance(rec[key], str):
+            return [f"{where}: {key} must be a string, not {rec[key]!r}"]
+    strict = vd.is_gated(ctx.schema)
     is_v2 = sv == SCHEMA_VERSION_V2
     top_keys = TOP_KEYS_V2 if is_v2 else TOP_KEYS
     if set(rec) - top_keys or not TOP_KEYS - {"note"} <= set(rec):
@@ -421,6 +457,12 @@ def check_adjudication(rec, codings, ctx):
         else:
             errors.append(f"{w}: choice must be one of {choices}")
         _check_picks_settled(choice, picks, e["settled_by"], readers, choices, w, errors)
+        if strict and choice == "neither" and e["status"] == "known":
+            given = rec.get("facets") if isinstance(rec.get("facets"), dict) else {}
+            given = given.get(fid) if isinstance(given.get(fid), dict) else {}
+            for fc in _strict_facets(field):
+                if fc["id"] not in given:
+                    errors.append(f"{w}: neither + known needs {fc['id']} adjudicated explicitly (adjudication-0.2 facets)")
         if not vd._is_str(e["rationale"]) or not isinstance(e["evidence"], str):
             errors.append(f"{w}: rationale and evidence are text")
     if is_v2:
@@ -463,29 +505,65 @@ def check_adjudication(rec, codings, ctx):
                         errors.append(f"{w}: neither, but the facet reading equals a coder's")
                 else:
                     errors.append(f"{w}: choice must be one of {choices}")
+                if fc in _strict_facets(field):
+                    check_facet_light(field, fc, fe["value"], w, errors)
                 coupled = fid in fields and fc_id not in want_facets.get(fid, [])
                 _check_picks_settled(choice, fe["picks"], fe["settled_by"], readers, choices, w, errors,
                                      allow_coupled_third=coupled)
                 if not vd._is_str(fe["rationale"]) or not isinstance(fe["evidence"], str):
                     errors.append(f"{w}: rationale and evidence are text")
+    if strict and not is_v2:  # 0.1 records cannot settle facets, so differing strict ones have no decision
+        for fid, fc_ids in sorted(facet_disagreements(ctx.schema, pair[ca], pair[cb]).items()):
+            differing = [fc["id"] for fc in _strict_facets(ctx.fields[fid]) if fc["id"] in fc_ids]
+            if differing:
+                errors.append(f"{where}.{fid}: differing {differing} need adjudication-0.2")
     vd.check_no_local_paths(rec, where, errors)
     if not errors:
-        merged = merged_fields(pair[ca], rec, pair=pair)
+        merged = merged_fields(pair[ca], rec, pair=pair, fields=ctx.fields if strict else None)
         vd.check_conditions(merged, where, ctx, errors)
         if is_v2:
             touched = sorted(set(fields) | set((rec.get("facets") or {}).keys()))
             for fid in touched:
                 if ctx.fields[fid].get("facets"):
                     vd.check_facets(ctx.fields[fid], merged[fid], f"{where}.{fid}", errors)
+        else:
+            touched = []
+        if strict:
+            for fid, field in ctx.fields.items():
+                declared = _strict_facets(field)
+                if declared and fid in merged and fid not in touched:
+                    have = merged[fid].get("facets")
+                    have = have if isinstance(have, dict) else {}
+                    only = {**merged[fid], "facets": {fc["id"]: have[fc["id"]] for fc in declared if fc["id"] in have}}
+                    vd.check_facets({**field, "facets": declared}, only, f"{where}.{fid}", errors)
+            vd.check_gate_rules(merged, where, errors)
     return errors
 
 
-def codebooks(root=HERE):
-    """schema_version -> schema: the current fields.json and the copies archived with earlier rounds."""
+def load_schema(path):
+    """A codebook named with --schema; ValueError says what is wrong with it."""
+    try:
+        schema = td.load_json(path)
+        if not isinstance(schema, dict):
+            raise ValueError("expected a JSON object")
+        vd.parse_schema_version(schema.get("schema_version"))
+        problems = vd.check_definitions(schema)
+    except (OSError, KeyError, TypeError, AttributeError, ValueError) as exc:
+        raise ValueError(f"--schema {Path(path).name}: {exc}") from None
+    if problems:
+        raise ValueError(f"--schema {Path(path).name}: {problems[0]}")
+    return schema
+
+
+def codebooks(root=HERE, extra=None):
+    """schema_version -> schema: the current fields.json, the copies archived with earlier rounds, and `extra`
+    (a codebook the caller named explicitly)."""
     out = {}
     for p in sorted((root / "batches").glob("*/fields-*.json")) + [root / "data" / "schema" / "fields.json"]:
         s = td.load_json(p)
         out[s["schema_version"]] = s
+    if extra:
+        out[extra["schema_version"]] = extra
     return out
 
 
@@ -508,9 +586,9 @@ def _codings_for_record(rec, latest, round_cache, root):
     return {cid: (next(iter(ref.values())), pair)}
 
 
-def check_all(root=HERE):
+def check_all(root=HERE, schema=None):
     root = Path(root)
-    books = codebooks(root)
+    books = codebooks(root, schema)
     ctxs = {}
     latest = td.latest_codings(root)
     round_cache = {}
@@ -586,10 +664,10 @@ def lint_adjudication(rec, codings, ctx):
     return findings
 
 
-def lint_all(root=HERE):
+def lint_all(root=HERE, schema=None):
     """Advisory lint across current and archived adjudication records."""
     root = Path(root)
-    books = codebooks(root)
+    books = codebooks(root, schema)
     ctxs = {}
     latest = td.latest_codings(root)
     round_cache = {}
@@ -604,18 +682,37 @@ def lint_all(root=HERE):
             continue
         if not isinstance(rec, dict):
             continue
-        key = (rec.get("round"), rec.get("config_id"))
+        key = (repr(rec.get("round")), repr(rec.get("config_id")))
         if key in seen and seen[key] != rec:
             findings.append(f"LINT L10 adjudications/{p.name}: duplicate (round, config_id)={key} with differing content")
         seen[key] = rec
         ver = rec.get("codebook_version")
-        if ver not in books:
-            continue
+        if not isinstance(ver, str) or ver not in books or not isinstance(rec.get("config_id"), str):
+            continue  # check_all reports these
         if ver not in ctxs:
             ctxs[ver] = vd.Context(books[ver])
         codings = _codings_for_record(rec, latest, round_cache, root)
         findings += lint_adjudication(rec, codings, ctxs[ver])
     return findings
+
+
+def prepare_pairs(schema, with_facets, root=HERE):
+    """The coding pairs of the round in data/codings; ValueError unless every config there has a complete pair."""
+    folder = root / "data" / "codings"
+    cids = {p.stem for p in folder.glob("*/*.json")}
+    pairs = td.load_round_codings(folder, root=root) if cids else {}
+    if not cids or cids - set(pairs):
+        raise ValueError(f"data/codings has no complete coding pair for {sorted(cids - set(pairs)) or 'any config'}")
+    records = [r for _, rec in pairs.values() for r in rec.values()]
+    if len({str(r.get("round")) for r in records}) != 1:
+        raise ValueError("data/codings mixes rounds, so there is no complete pair for one target round")
+    versions = {str(r.get("codebook_version")) for r in records}
+    if vd.is_gated(schema) or any(vd.is_gated({"schema_version": v}) for v in versions):
+        if versions != {schema["schema_version"]}:
+            raise ValueError(f"codings use {sorted(versions)} but the codebook is {schema['schema_version']} (see --schema)")
+        if not with_facets:
+            raise ValueError("from fields-0.12 adjudication needs facets; pass --with-facets")
+    return pairs
 
 
 def main(argv=None):
@@ -628,17 +725,33 @@ def main(argv=None):
     c = sub.add_parser("check", help="validate data/adjudications")
     c.add_argument("--lint", action="store_true", help="also print advisory lint findings without failing")
     c.add_argument("--lint-strict", action="store_true", help="fail if advisory lint findings are present")
+    p.add_argument("--force", action="store_true", help="write into a non-empty OUTDIR")
+    for cmd in (p, c):
+        cmd.add_argument("--schema", type=Path, help="load this codebook explicitly")
     args = ap.parse_args(argv)
+    try:
+        named = load_schema(args.schema) if args.schema else None
+    except ValueError as exc:
+        print(exc)
+        return 1
     if args.cmd == "check":
-        errors = check_all()
+        errors = check_all(schema=named)
         for e in errors:
             print(e)
-        lints = lint_all() if (args.lint or args.lint_strict) else []
+        lints = lint_all(schema=named) if (args.lint or args.lint_strict) else []
         for l in lints:
             print(l)
         return 1 if (errors or (args.lint_strict and lints)) else 0
-    schema = td.load_json(HERE / "data" / "schema" / "fields.json")
-    inputs = blind_inputs(schema, td.latest_codings(), args.seed, include_facets=args.with_facets)
+    schema = named or td.load_json(HERE / "data" / "schema" / "fields.json")
+    try:
+        pairs = prepare_pairs(schema, args.with_facets)
+        if args.outdir.exists() and not args.force and (not args.outdir.is_dir() or any(args.outdir.iterdir())):
+            raise ValueError(f"{args.outdir} is not an empty directory; choose a new one or pass --force")
+    except (OSError, ValueError) as exc:
+        print(f"prepare: {exc}")
+        return 1
+    inputs = blind_inputs(schema, pairs, args.seed, include_facets=args.with_facets)
+    args.outdir.mkdir(parents=True, exist_ok=True)
     labels = {}
     for cid, (lab, files) in inputs.items():
         d = args.outdir / cid
