@@ -10,12 +10,14 @@ Codings are validated first; invalid data stops the comparison.
 
   python3 studies/harness-quantification/compare_codings.py [--config ID ...] [--coders a,b] [--json]
   python3 studies/harness-quantification/compare_codings.py --fixtures     synthetic fixtures
-  python3 studies/harness-quantification/compare_codings.py --round recode-1 [--codings-dir DIR] [--schema PATH]
+  python3 studies/harness-quantification/compare_codings.py --round recode-1 [--codings-dir DIR | --current] [--schema PATH]
 
 --round keeps only codings whose internal round field equals the request (others are listed as
-excluded); --codings-dir reads an archived folder; --schema compares under another codebook. In
-these explicit modes an empty result exits non-zero, and facets are compared only where the schema
-declares them and the compared rounds actually recorded them.
+excluded) and requires archived batches/<round>/ unless --current or --codings-dir is given;
+--codings-dir reads an explicit folder; --current explicitly reads active data/codings/;
+--schema compares under another codebook. In these explicit modes an empty result exits non-zero,
+and each pair compares a non-optional facet only when both coders recorded its key on that config
+(an explicit null counts as collected and unknown; an absent key is masked as not collected).
 """
 import argparse
 import itertools
@@ -111,35 +113,68 @@ def _show(entry):
 FACET_OUTCOMES = ("agree", "differs", "one_unknown", "both_unknown")
 
 
-def resolve_codings_dir(root, round_name=None, codings_dir=None):
+def resolve_codings_dir(root, round_name=None, codings_dir=None, use_active=False):
     """The folder holding <coder>/<config>.json for a comparison, and whether it is the active tree.
 
-    An explicit codings_dir wins. With only round_name, the archived batches/<round>/ next to the
-    data root is used when it exists, else the active <root>/codings/ (whose files are then
-    filtered on their internal round field, so a stale active tree never passes for the round).
+    An explicit codings_dir wins; use_active explicitly selects active <root>/codings/. With only
+    round_name, archived batches/<round>/ next to the data root is required — if it is missing,
+    raise ValueError rather than silently falling back to active <root>/codings/.
     """
     root = Path(root)
     active = root / "codings"
+    if codings_dir is not None and use_active:
+        raise ValueError("cannot combine codings_dir with --current / use_active")
     if codings_dir is not None:
         folder = Path(codings_dir)
         if not folder.is_dir():
             raise ValueError(f"codings directory does not exist: {folder}")
         return folder, folder.resolve() == active.resolve()
+    if use_active:
+        if not active.is_dir():
+            raise ValueError(f"active codings directory does not exist: {active}")
+        return active, True
     if round_name is not None:
         archived = root.parent / "batches" / round_name
         if archived.is_dir():
             return archived, False
+        raise ValueError(
+            f"archived codings directory does not exist for round {round_name!r}: {archived} "
+            "(not falling back to active codings/; pass --current or --codings-dir to read active codings)"
+        )
     return active, True
 
 
-def collected_facets(records):
-    """round -> {(field id, facet id)} that at least one coding of that round actually recorded."""
-    out = defaultdict(set)
-    for rec in records:
-        for fid, entry in (rec.get("fields") or {}).items():
-            if isinstance(entry, dict) and isinstance(entry.get("facets"), dict):
-                out[rec.get("round")].update((fid, fc) for fc in entry["facets"])
-    return out
+def pair_collected_facets(schema, rec_a, rec_b):
+    """For one coder pair, split declared facets on both-known fields into (keep, uncollected).
+
+    A non-optional facet is collected on a pair only when both coders recorded its key in
+    entry["facets"] (an explicit null value still counts as collected and produces both_unknown /
+    one_unknown; an absent key means that coder did not collect the facet on this config).
+    Optional facets (such as 'unresolved') treat omission as empty and are kept whenever either
+    side recorded the key.
+    """
+    keep, uncollected = set(), set()
+    fields_a = rec_a.get("fields") or {}
+    fields_b = rec_b.get("fields") or {}
+    for f in schema["fields"]:
+        fid = f["id"]
+        ea, eb = fields_a.get(fid), fields_b.get(fid)
+        if not isinstance(ea, dict) or not isinstance(eb, dict):
+            continue
+        if ea.get("status") not in KNOWN or eb.get("status") not in KNOWN:
+            continue
+        fa = ea.get("facets") if isinstance(ea.get("facets"), dict) else {}
+        fb = eb.get("facets") if isinstance(eb.get("facets"), dict) else {}
+        for fc in f.get("facets", []):
+            key = (fid, fc["id"])
+            if fc.get("optional"):
+                if fc["id"] in fa or fc["id"] in fb:
+                    keep.add(key)
+            elif fc["id"] in fa and fc["id"] in fb:
+                keep.add(key)
+            else:
+                uncollected.add(key)
+    return keep, uncollected
 
 
 def masked_schema(schema, keep):
@@ -167,20 +202,22 @@ def _well_formed(rec, schema):
     return f"fields without a status: {', '.join(missing)}" if missing else None
 
 
-def compare_tree(root, ctx, configs=None, coders=None, round_name=None, codings_dir=None, schema=None):
+def compare_tree(root, ctx, configs=None, coders=None, round_name=None, codings_dir=None, schema=None,
+                 use_active=False):
     """Compare every config coded by two or more coders.
 
     With no keyword beyond configs/coders this is the original behaviour: validate root, compare
-    root/codings/ under ctx.schema. round_name, codings_dir and schema make the comparison
-    explicit (see resolve_codings_dir): files whose internal round differs from round_name are
-    left out and listed in "excluded"; facets are compared only where the comparison schema
-    declares them and every compared round actually recorded them (so a sub-dimension an older
-    round never collected is not counted as both_unknown); and each pair also carries
-    facet_outcomes and main_value_differs.
+    root/codings/ under ctx.schema. round_name, codings_dir, schema and use_active make the
+    comparison explicit (see resolve_codings_dir): files whose internal round differs from
+    round_name are left out and listed in "excluded"; each pair compares a non-optional facet only
+    when both coders recorded its key on that config (so a sub-dimension uncollected on a config
+    is listed in facets_not_compared instead of being counted as both_unknown, while an explicit
+    null value still counts as collected and unknown); and each pair also carries facet_outcomes,
+    facets_not_compared, and main_value_differs.
     """
-    explicit = round_name is not None or codings_dir is not None or schema is not None
+    explicit = round_name is not None or codings_dir is not None or schema is not None or use_active
     try:
-        folder, active = resolve_codings_dir(root, round_name, codings_dir)
+        folder, active = resolve_codings_dir(root, round_name, codings_dir, use_active=use_active)
     except ValueError as exc:
         return None, [str(exc)]
     if active:
@@ -188,7 +225,7 @@ def compare_tree(root, ctx, configs=None, coders=None, round_name=None, codings_
         if errors:
             return None, errors
     cmp_schema = schema if schema is not None else ctx.schema
-    by_config, excluded, loaded = defaultdict(dict), [], []
+    by_config, excluded = defaultdict(dict), []
     for p in sorted(folder.glob("*/*.json")):
         try:
             rec = json.loads(p.read_text(encoding="utf-8"))
@@ -212,9 +249,6 @@ def compare_tree(root, ctx, configs=None, coders=None, round_name=None, codings_
         if coders and rec["coder"]["id"] not in coders:
             continue
         by_config[rec["config_id"]][rec["coder"]["id"]] = rec
-        loaded.append(rec)
-    collected = collected_facets(loaded) if explicit else None
-    declared = {(f["id"], fc["id"]) for f in cmp_schema["fields"] for fc in f.get("facets", [])}
     masked_out = set()
     pairs, per_field = [], defaultdict(lambda: {"compared": 0, "agree": 0, "status_differs": 0, "value_differs": 0,
                                                  "reason_differs": 0, "facet_compared": 0, "facet_differs": 0,
@@ -222,9 +256,10 @@ def compare_tree(root, ctx, configs=None, coders=None, round_name=None, codings_
     for cid, recs in sorted(by_config.items()):
         for ca, cb in itertools.combinations(sorted(recs), 2):
             pair_schema = cmp_schema
+            pair_uncollected = set()
             if explicit:
-                keep = declared & collected[recs[ca].get("round")] & collected[recs[cb].get("round")]
-                masked_out |= declared - keep
+                keep, pair_uncollected = pair_collected_facets(cmp_schema, recs[ca], recs[cb])
+                masked_out |= pair_uncollected
                 pair_schema = masked_schema(cmp_schema, keep)
             result = compare_pair(pair_schema, recs[ca], recs[cb])
             pair = {"config_id": cid, "coders": [ca, cb], **{k: v for k, v in result.items() if k != "rows"}}
@@ -234,6 +269,7 @@ def compare_tree(root, ctx, configs=None, coders=None, round_name=None, codings_
                     for outcome in row.get("facets", {}).values():
                         fo[outcome] += 1
                 pair["facet_outcomes"] = fo
+                pair["facets_not_compared"] = [f"{fid}.{fc}" for fid, fc in sorted(pair_uncollected)]
                 pair["main_value_differs"] = (result["outcomes"].get("status_differs", 0)
                                               + result["outcomes"].get("value_differs", 0))
             pairs.append(pair)
@@ -328,9 +364,11 @@ def main(argv=None):
     ap.add_argument("--coders", help="comma-separated coder ids to compare")
     ap.add_argument("--fixtures", action="store_true", help="compare the synthetic fixtures instead of real data")
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
-    ap.add_argument("--round", help="compare only codings whose internal round is this one (archived "
-                                    "batches/<round>/ when it exists, else the active codings/)")
+    ap.add_argument("--round", help="compare only codings whose internal round is this one "
+                                    "(requires archived batches/<round>/ unless --current or --codings-dir is given)")
     ap.add_argument("--codings-dir", help="read <coder>/<config>.json from this folder instead")
+    ap.add_argument("--current", action="store_true",
+                    help="explicitly read active data/codings/ instead of archived batches/<round>/")
     ap.add_argument("--schema", help="codebook JSON to compare under (default: data/schema/fields.json)")
     args = ap.parse_args(argv)
     root = FIXTURES if args.fixtures else DATA
@@ -344,9 +382,10 @@ def main(argv=None):
         except (OSError, ValueError) as exc:
             print(f"Error: cannot read schema {args.schema}: {exc}", file=sys.stderr)
             return 2
-    explicit = args.round is not None or args.codings_dir is not None
+    explicit = args.round is not None or args.codings_dir is not None or args.schema is not None or args.current
     result, errors = compare_tree(root, ctx, args.config, args.coders.split(",") if args.coders else None,
-                                  round_name=args.round, codings_dir=args.codings_dir, schema=schema)
+                                  round_name=args.round, codings_dir=args.codings_dir, schema=schema,
+                                  use_active=args.current)
     if errors:
         print("Validation failed; fix these before comparing:", *errors, sep="\n")
         return 1

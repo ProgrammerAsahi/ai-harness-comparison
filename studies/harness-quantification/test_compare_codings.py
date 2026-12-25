@@ -302,10 +302,94 @@ class ExplicitRoundAndCrossVersionTests(unittest.TestCase):
             # F10.edit_contract was not collected in 0.11 fixtures -> masked out rather than inflating both_unknown
             self.assertIn("F10.edit_contract", res["facets_not_compared"])
             pair = res["pairs"][0]
+            self.assertIn("F10.edit_contract", pair["facets_not_compared"])
             self.assertIn("facet_outcomes", pair)
             self.assertIn("main_value_differs", pair)
             self.assertEqual(pair["facet_outcomes"]["both_unknown"],
                              res011["pairs"][0]["facet_outcomes"]["both_unknown"])
+
+    def test_schema_only_explicit_mode_exits_nonzero_on_empty_pairs(self):
+        import subprocess
+        s012_path = STUDY / "data" / "schema" / "fields-0.12.json"
+        proc = subprocess.run(
+            [sys.executable, str(STUDY / "compare_codings.py"), "--fixtures",
+             "--schema", str(s012_path), "--config", "Z99__nonexistent__local-default"],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("no configuration has a complete pair", proc.stderr)
+
+    def test_per_pair_facet_collection_distinguishes_uncollected_from_explicit_null(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            arch = root / "batches" / "recode-3"
+            (arch / "coder-a").mkdir(parents=True)
+            (arch / "coder-b").mkdir(parents=True)
+            s011 = json.loads((STUDY / "data" / "schema" / "fields.json").read_text(encoding="utf-8"))
+            s012 = json.loads((STUDY / "data" / "schema" / "fields-0.12.json").read_text(encoding="utf-8"))
+            for coder in ("coder-a", "coder-b"):
+                # CFG_A: both coders explicitly collected F10.edit_contract as null (collected, both_unknown)
+                # and coder-a also flagged optional F03.unresolved while coder-b omitted it
+                rec_a = json.loads((vd.FIXTURES / "codings" / coder / f"{CFG_A}.json").read_text(encoding="utf-8"))
+                rec_a["round"] = "recode-3"
+                rec_a["fields"]["F10"].setdefault("facets", {})["edit_contract"] = None
+                if coder == "coder-a":
+                    rec_a["fields"]["F03"].setdefault("facets", {})["unresolved"] = ["budget"]
+                (arch / coder / f"{CFG_A}.json").write_text(json.dumps(rec_a, ensure_ascii=False), encoding="utf-8")
+                # CFG_B in the SAME round: neither coder collected F10.edit_contract (key absent on
+                # both sides), and coder-b also omitted F12.mode_unknown while coder-a kept it ->
+                # neither may leak from CFG_A or inflate both_unknown / one_unknown on CFG_B.
+                rec_b = json.loads((vd.FIXTURES / "codings" / coder / f"{CFG_B}.json").read_text(encoding="utf-8"))
+                rec_b["round"] = "recode-3"
+                if coder == "coder-b":
+                    rec_b["fields"]["F12"].get("facets", {}).pop("mode_unknown", None)
+                (arch / coder / f"{CFG_B}.json").write_text(json.dumps(rec_b, ensure_ascii=False), encoding="utf-8")
+
+            res011, errs011 = cc.compare_tree(
+                root / "data", vd.Context(synthetic=True),
+                round_name="recode-3", codings_dir=arch, schema=s011,
+            )
+            res012, errs012 = cc.compare_tree(
+                root / "data", vd.Context(synthetic=True),
+                round_name="recode-3", codings_dir=arch, schema=s012,
+            )
+            self.assertEqual(errs011, [])
+            self.assertEqual(errs012, [])
+            by_11 = {p["config_id"]: p for p in res011["pairs"]}
+            by_12 = {p["config_id"]: p for p in res012["pairs"]}
+            # CFG_A explicitly recorded null on both sides -> compared and +1 both_unknown
+            self.assertNotIn("F10.edit_contract", by_12[CFG_A]["facets_not_compared"])
+            self.assertEqual(by_12[CFG_A]["facet_outcomes"]["both_unknown"],
+                             by_11[CFG_A]["facet_outcomes"]["both_unknown"] + 1)
+            # Optional F03.unresolved recorded on one side is still compared (differs)
+            self.assertGreaterEqual(by_12[CFG_A]["facet_outcomes"]["differs"], 1)
+            # CFG_B never recorded F10.edit_contract (both absent) and lacks F12.mode_unknown on
+            # coder-b (one absent) -> both masked out on CFG_B, neither both_unknown nor one_unknown changes
+            self.assertIn("F10.edit_contract", by_12[CFG_B]["facets_not_compared"])
+            self.assertIn("F12.mode_unknown", by_12[CFG_B]["facets_not_compared"])
+            self.assertEqual(by_12[CFG_B]["facet_outcomes"]["both_unknown"],
+                             by_11[CFG_B]["facet_outcomes"]["both_unknown"])
+            self.assertEqual(by_12[CFG_B]["facet_outcomes"]["one_unknown"],
+                             by_11[CFG_B]["facet_outcomes"]["one_unknown"])
+
+    def test_missing_archived_round_refuses_fallback_unless_current_explicit(self):
+        import shutil, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            data_dir = root / "data"
+            shutil.copytree(vd.FIXTURES, data_dir)
+            # Active codings have round "synthetic-1", while batches/synthetic-1/ does NOT exist.
+            # Default --round without archived dir must fail closed, NOT read active codings.
+            res, errs = cc.compare_tree(data_dir, vd.Context(synthetic=True), round_name="synthetic-1")
+            self.assertIsNone(res)
+            self.assertTrue(any("not falling back" in e for e in errs), errs)
+            # Explicitly opting into active codings (use_active=True / --current) succeeds
+            res_cur, errs_cur = cc.compare_tree(
+                data_dir, vd.Context(synthetic=True), round_name="synthetic-1", use_active=True,
+            )
+            self.assertEqual(errs_cur, [])
+            self.assertEqual(sorted(p["config_id"] for p in res_cur["pairs"]), [CFG_A, CFG_B])
 
 
 if __name__ == "__main__":
