@@ -261,5 +261,94 @@ class SyntheticRecodeTwo(unittest.TestCase):
             self.assertEqual(r["other_new"], (20, 21))
 
 
+class ExplicitTwoRoundComparison(unittest.TestCase):
+    """P1-5 explicit --base-round / --target-round, no-fallback, mismatch, and coder-change tests."""
+
+    def _make_tree(self, root: Path):
+        import shutil
+        (root / "data" / "schema").mkdir(parents=True)
+        shutil.copy2(STUDY / "data" / "schema" / "fields.json", root / "data" / "schema" / "fields.json")
+        shutil.copy2(STUDY / "data" / "schema" / "fields-0.12.json", root / "data" / "schema" / "fields-0.12.json")
+        for folder in (
+            "data/codings/gpt", "data/codings/gemini",
+            "batches/recode-2/gpt", "batches/recode-2/gemini",
+            "batches/recode-3/gpt", "batches/recode-3/gemini",
+        ):
+            (root / folder).mkdir(parents=True)
+
+    def _write_coding(self, path: Path, cid: str, rnd: str, coder_id: str, overrides=None, *,
+                      ver="fields-0.11", model="m1", prompt="v12"):
+        rec = coding(cid, rnd, coder_id, overrides or {})
+        rec["codebook_version"] = ver
+        rec["coder"]["model"] = model
+        rec["coder"]["prompt_version"] = prompt
+        path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+
+    def test_explicit_adjacent_rounds_cross_version_unpaired_and_coder_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self._make_tree(root)
+            # Paired config CFG_A: 0.11 in recode-2 -> 0.12 in recode-3; gpt changes model & prompt_version
+            self._write_coding(root / "batches/recode-2/gpt" / f"{CFG_A}.json", CFG_A, "recode-2", "gpt",
+                               {"F01": "a"}, ver="fields-0.11", model="gpt-6.2", prompt="v12")
+            self._write_coding(root / "batches/recode-2/gemini" / f"{CFG_A}.json", CFG_A, "recode-2", "gemini",
+                               {"F01": "b"}, ver="fields-0.11", model="gem-4", prompt="v12")
+            self._write_coding(root / "batches/recode-3/gpt" / f"{CFG_A}.json", CFG_A, "recode-3", "gpt",
+                               {"F01": "a"}, ver="fields-0.12", model="gpt-6.3", prompt="v13")
+            self._write_coding(root / "batches/recode-3/gemini" / f"{CFG_A}.json", CFG_A, "recode-3", "gemini",
+                               {"F01": "a"}, ver="fields-0.12", model="gem-4", prompt="v12")
+
+            # Unpaired 1: only in base
+            self._write_coding(root / "batches/recode-2/gpt" / f"{CFG_B}.json", CFG_B, "recode-2", "gpt")
+            self._write_coding(root / "batches/recode-2/gemini" / f"{CFG_B}.json", CFG_B, "recode-2", "gemini")
+
+            # Unpaired 2: internal round mismatch in target
+            cfg_c = "Z92__synthetic-c__local-default"
+            self._write_coding(root / "batches/recode-2/gpt" / f"{cfg_c}.json", cfg_c, "recode-2", "gpt")
+            self._write_coding(root / "batches/recode-2/gemini" / f"{cfg_c}.json", cfg_c, "recode-2", "gemini")
+            self._write_coding(root / "batches/recode-3/gpt" / f"{cfg_c}.json", cfg_c, "recode-2", "gpt")  # wrong!
+            self._write_coding(root / "batches/recode-3/gemini" / f"{cfg_c}.json", cfg_c, "recode-3", "gemini")
+
+            res = rc.compare_rounds("recode-2", "recode-3", root=root)
+            self.assertTrue(res["main_only"])
+            self.assertEqual(res["codebook_versions"], {"recode-2": ["fields-0.11"], "recode-3": ["fields-0.12"]})
+            self.assertEqual(len(res["rows"]), 1)
+            self.assertEqual(res["rows"][0]["config_id"], CFG_A)
+            self.assertEqual(res["rows"][0]["original"], round(35 / N_FIELDS, 4))
+            self.assertEqual(res["rows"][0]["new"], 1.0)
+            reasons = {(u["config_id"], u["reason"]) for u in res["unpaired"]}
+            self.assertIn((CFG_B, "only_in_base"), reasons)
+            self.assertIn((cfg_c, "round_mismatch"), reasons)
+            self.assertTrue(any(ch["coder"] == "gpt" and rc.SAME_NAME_NOTE in ch["note"]
+                                for ch in res["coder_changes"]), res["coder_changes"])
+
+            # CLI smoke check returns 0
+            import contextlib, io
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = rc.main(argv=["--base-round", "recode-2", "--target-round", "recode-3",
+                                     "--root", str(root), "--json"])
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(buf.getvalue())["rows"][0]["config_id"], CFG_A)
+
+    def test_missing_archived_round_refuses_silent_fallback_to_active_codings(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self._make_tree(root)
+            # Put codings ONLY in active data/codings/, NOT in batches/recode-9/
+            self._write_coding(root / "data/codings/gpt" / f"{CFG_A}.json", CFG_A, "recode-9", "gpt")
+            self._write_coding(root / "data/codings/gemini" / f"{CFG_A}.json", CFG_A, "recode-9", "gemini")
+            self._write_coding(root / "batches/recode-2/gpt" / f"{CFG_A}.json", CFG_A, "recode-2", "gpt")
+            self._write_coding(root / "batches/recode-2/gemini" / f"{CFG_A}.json", CFG_A, "recode-2", "gemini")
+            with self.assertRaisesRegex(ValueError, "not falling back"):
+                rc.compare_rounds("recode-2", "recode-9", root=root)
+            import contextlib, io
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = rc.main(argv=["--base-round", "recode-2", "--target-round", "recode-9", "--root", str(root)])
+            self.assertEqual(code, 2)
+            self.assertIn("not falling back", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

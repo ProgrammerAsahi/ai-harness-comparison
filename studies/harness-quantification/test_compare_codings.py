@@ -254,5 +254,59 @@ class CompareTreeOnFixtures(unittest.TestCase):
                 self.assertEqual(f["agree"], f["compared"])
 
 
+class ExplicitRoundAndCrossVersionTests(unittest.TestCase):
+    """P1-5 explicit --round / --codings-dir / --schema, non-zero empty exit, and facet masking."""
+
+    def test_empty_explicit_codings_dir_exits_nonzero(self):
+        import subprocess, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            empty_dir = Path(d) / "empty-codings"
+            empty_dir.mkdir()
+            proc = subprocess.run(
+                [sys.executable, str(STUDY / "compare_codings.py"), "--codings-dir", str(empty_dir), "--round", "recode-9"],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_round_mismatch_excluded_and_uncollected_012_facet_masked(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            arch = root / "batches" / "recode-2"
+            (arch / "coder-a").mkdir(parents=True)
+            (arch / "coder-b").mkdir(parents=True)
+            s012 = json.loads((STUDY / "data" / "schema" / "fields-0.12.json").read_text(encoding="utf-8"))
+            for coder in ("coder-a", "coder-b"):
+                rec = json.loads((vd.FIXTURES / "codings" / coder / f"{CFG_A}.json").read_text(encoding="utf-8"))
+                rec["round"] = "recode-2"
+                (arch / coder / f"{CFG_A}.json").write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+                # Add a mismatched-round second config that must be excluded
+                bad = json.loads((vd.FIXTURES / "codings" / coder / f"{CFG_B}.json").read_text(encoding="utf-8"))
+                bad["round"] = "batch-1"
+                (arch / coder / f"{CFG_B}.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+
+            res, errs = cc.compare_tree(
+                root / "data", vd.Context(synthetic=True),
+                round_name="recode-2", codings_dir=arch, schema=s012,
+            )
+            self.assertEqual(errs, [])
+            self.assertEqual([p["config_id"] for p in res["pairs"]], [CFG_A])
+            self.assertTrue(any(e.get("config_id") == CFG_B and e.get("reason") == "round_mismatch"
+                                for e in res["excluded"]), res["excluded"])
+            s011 = json.loads((STUDY / "data" / "schema" / "fields.json").read_text(encoding="utf-8"))
+            res011, errs011 = cc.compare_tree(
+                root / "data", vd.Context(synthetic=True),
+                round_name="recode-2", codings_dir=arch, schema=s011,
+            )
+            self.assertEqual(errs011, [])
+            # F10.edit_contract was not collected in 0.11 fixtures -> masked out rather than inflating both_unknown
+            self.assertIn("F10.edit_contract", res["facets_not_compared"])
+            pair = res["pairs"][0]
+            self.assertIn("facet_outcomes", pair)
+            self.assertIn("main_value_differs", pair)
+            self.assertEqual(pair["facet_outcomes"]["both_unknown"],
+                             res011["pairs"][0]["facet_outcomes"]["both_unknown"])
+
+
 if __name__ == "__main__":
     unittest.main()
