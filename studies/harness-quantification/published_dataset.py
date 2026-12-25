@@ -357,15 +357,25 @@ def load_published_release(manifest_path, root_dir=None, path_overrides=None, ve
 
 # ---------- explicit generation ----------
 
-def build_release_manifest(root_dir=HERE, release_id=RELEASE_ID):
-    """Build and fully verify the manifest of a known release from the live layout. Returns it; writes nothing."""
+def build_release_manifest(root_dir=HERE, release_id=RELEASE_ID, path_overrides=None):
+    """Build and fully verify the manifest of a known release. Returns it; writes nothing.
+
+    By default reads the live layout; pass path_overrides (same exact/prefix mapping as
+    load_published_release, e.g. {"data/schema/fields.json": "batches/recode-2/fields-0.11.json",
+    "data/codings/": "batches/recode-2/", "data/adjudications/": "batches/adjudication-2/adjudications/"})
+    to generate a manifest pointing at archived Phase B locations without touching active data/.
+    """
     if release_id not in RELEASES:
         raise ValueError(f"unknown release {release_id!r}; known: {sorted(RELEASES)}")
     root, spec = Path(root_dir), RELEASES[release_id]
     sr.admit_round_schema("published_release", spec["round_id"], spec["schema_version"], sr.load_registry(root))
+    overrides = dict(path_overrides or {})
 
-    def ref(path):
-        return {"path": path, "sha256": hashlib.sha256(_read(root / path, path)).hexdigest()}
+    def ref(default_path):
+        actual = _relocate(default_path, overrides) if overrides else default_path
+        if not _is_inside(actual):
+            raise ValueError(f"path override must stay inside study root: {actual!r}")
+        return {"path": actual, "sha256": hashlib.sha256(_read(root / actual, actual)).hexdigest()}
 
     core = {key: ref(path.format(round_id=spec["round_id"])) for key, path in CORE_FILES.items()}
     round_path = core["round_record"]["path"]
@@ -374,9 +384,10 @@ def build_release_manifest(root_dir=HERE, release_id=RELEASE_ID):
     try:
         for cid in sorted(t["config_id"] for t in record["tools"]):
             path = f"data/configs/{cid}.json"
-            config = _parse_object(_read(root / path, path), path)
+            config_ref = ref(path)
+            config = _parse_object(_read(root / config_ref["path"], config_ref["path"]), config_ref["path"])
             rows.append({"config_id": cid, "short_code": config["tool_id"], "product_name": config["product"],
-                         "config": ref(path),
+                         "config": config_ref,
                          "codings": {c: ref(f"data/codings/{c}/{cid}.json") for c in spec["coders"]},
                          "adjudication": ref(f"data/adjudications/{cid}.json")})
     except _SHAPE_ERRORS as exc:

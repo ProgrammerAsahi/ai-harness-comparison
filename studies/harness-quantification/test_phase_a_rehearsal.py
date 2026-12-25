@@ -125,6 +125,52 @@ class PhaseBArchivalRehearsalTests(unittest.TestCase):
         self.assertEqual(manifest["html_sha256"], live_manifest["html_sha256"])
         self.assertEqual(manifest["evidence_manifest"], live_manifest["evidence_manifest"])
 
+    def test_phase_b_manifest_regeneration_and_default_explorer_rebuild_under_012_active_schema(self):
+        # Simulate Phase B: active fields.json promoted to fields-0.12 while data/codings and
+        # data/adjudications are empty and 0.11 data lives under batches/.
+        with tempfile.TemporaryDirectory() as d:
+            arch = _make_archived_study_copy(Path(d))
+            shutil.copy2(arch / "data" / "schema" / "fields-0.12.json", arch / "data" / "schema" / "fields.json")
+            overrides = {
+                "data/schema/fields.json": "batches/recode-2/fields-0.11.json",
+                "data/codings/": "batches/recode-2/",
+                "data/adjudications/": "batches/adjudication-2/adjudications/",
+            }
+            live_manifest = json.loads((STUDY / "explorer-manifest.json").read_text(encoding="utf-8"))
+
+            # 1. Regenerating the 0.11 release manifest from archived paths succeeds & verifies hashes
+            rebuilt = pd_mod.build_release_manifest(root_dir=arch, path_overrides=overrides)
+            self.assertEqual(rebuilt["schema"]["path"], "batches/recode-2/fields-0.11.json")
+            self.assertEqual(rebuilt["schema_version"], "fields-0.11")
+            self.assertEqual(len(rebuilt["configs"]), 52)
+            self.assertTrue(rebuilt["configs"][0]["codings"]["gpt"]["path"].startswith("batches/recode-2/gpt/"))
+            self.assertTrue(
+                rebuilt["configs"][0]["adjudication"]["path"].startswith("batches/adjudication-2/adjudications/")
+            )
+
+            # 2. Explorer rebuild via original manifest + path_overrides matches live bundle byte-for-byte
+            out1 = Path(d) / "explorer-override-out"
+            m1 = bqe.write_explorer_bundle(
+                output_dir=out1,
+                manifest_path=arch / "data" / "releases" / "adjudication-2-0.11.json",
+                root_dir=arch,
+                path_overrides=overrides,
+            )
+            self.assertEqual(m1["core_sha256"], live_manifest["core_sha256"])
+            self.assertEqual(m1["html_sha256"], live_manifest["html_sha256"])
+            self.assertEqual(m1["evidence_manifest"], live_manifest["evidence_manifest"])
+
+            # 3. With archived-path manifest stored in data/releases/, default root_dir rebuild
+            # (no explicit schema/dirs/overrides) ignores active 0.12 schema & empty codings/
+            (arch / "data" / "releases" / "adjudication-2-0.11.json").write_text(
+                pd_mod.manifest_text(rebuilt), encoding="utf-8"
+            )
+            out2 = Path(d) / "explorer-default-out"
+            m2 = bqe.write_explorer_bundle(output_dir=out2, root_dir=arch)
+            self.assertEqual(m2["core_sha256"], live_manifest["core_sha256"])
+            self.assertEqual(m2["html_sha256"], live_manifest["html_sha256"])
+            self.assertEqual(m2["evidence_manifest"], live_manifest["evidence_manifest"])
+
 
 class ExplorerAtomicAndFailureGuardTests(unittest.TestCase):
     def setUp(self):

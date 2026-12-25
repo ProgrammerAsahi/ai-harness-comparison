@@ -32,6 +32,7 @@ STUDY = ROOT / "studies" / "harness-quantification"
 sys.path.insert(0, str(STUDY))
 
 import adjudicate as adj  # noqa: E402
+import published_dataset as pd_mod  # noqa: E402
 import trial_distance as td  # noqa: E402
 import validate_data as vd  # noqa: E402
 
@@ -107,35 +108,93 @@ def compact_schema(schema: dict) -> dict:
     }
 
 
-def build_records(ctx: vd.Context, *, configs_dir=None, codings_dir=None, adjudications_dir=None):
-    cfg_dir = Path(configs_dir) if configs_dir is not None else (STUDY / "data" / "configs")
-    cod_dir = Path(codings_dir) if codings_dir is not None else (STUDY / "data" / "codings")
-    adj_dir = Path(adjudications_dir) if adjudications_dir is not None else (STUDY / "data" / "adjudications")
+def _manifest_entries(manifest_path, *, root_dir=None, path_overrides=None):
+    """Load and verify a frozen release manifest and return (ctx, [(cid, cfg_path, g_path, m_path, a_path)])."""
+    mpath = Path(manifest_path)
+    if root_dir is None:
+        folder = mpath.resolve().parent
+        root = folder.parent.parent if (folder.parent.name, folder.name) == ("data", "releases") else STUDY
+    else:
+        root = Path(root_dir)
+    rel = pd_mod.load_published_release(mpath, root_dir=root, path_overrides=path_overrides)
+    manifest = rel["manifest"]
+    if set(manifest["coders"]) != {"gpt", "gemini"}:
+        raise RuntimeError(f"Explorer requires gpt/gemini coders, got {manifest['coders']!r}")
+    overrides = dict(path_overrides or {})
+
+    def resolve(rel_path):
+        actual = pd_mod._relocate(rel_path, overrides) if overrides else rel_path
+        return root / actual
+
+    ctx = vd.Context(rel["schema"])
+    entries = []
+    for row in sorted(manifest["configs"], key=lambda r: r["config_id"]):
+        cid = row["config_id"]
+        entries.append((
+            cid,
+            resolve(row["config"]["path"]),
+            resolve(row["codings"]["gpt"]["path"]),
+            resolve(row["codings"]["gemini"]["path"]),
+            resolve(row["adjudication"]["path"]),
+        ))
+    return ctx, entries
+
+
+def build_records(
+    ctx: vd.Context = None,
+    *,
+    configs_dir=None,
+    codings_dir=None,
+    adjudications_dir=None,
+    manifest_path=None,
+    root_dir=None,
+    path_overrides=None,
+    _entries=None,
+):
+    if _entries is not None:
+        entries = _entries
+        if ctx is None:
+            raise ValueError("ctx is required when _entries is supplied")
+    else:
+        use_manifest = manifest_path is not None or (
+            ctx is None and configs_dir is None and codings_dir is None and adjudications_dir is None
+        )
+        if use_manifest:
+            if any(x is not None for x in (configs_dir, codings_dir, adjudications_dir)):
+                raise ValueError("cannot combine manifest_path with explicit configs_dir/codings_dir/adjudications_dir")
+            mpath = Path(manifest_path) if manifest_path is not None else pd_mod.manifest_path_for(root_dir or STUDY)
+            manifest_ctx, entries = _manifest_entries(mpath, root_dir=root_dir, path_overrides=path_overrides)
+            if ctx is None:
+                ctx = manifest_ctx
+        else:
+            if ctx is None:
+                ctx = vd.Context()
+            cfg_dir = Path(configs_dir) if configs_dir is not None else (STUDY / "data" / "configs")
+            cod_dir = Path(codings_dir) if codings_dir is not None else (STUDY / "data" / "codings")
+            adj_dir = Path(adjudications_dir) if adjudications_dir is not None else (STUDY / "data" / "adjudications")
+            entries = [
+                (p.stem, p, cod_dir / "gpt" / f"{p.stem}.json", cod_dir / "gemini" / f"{p.stem}.json", adj_dir / f"{p.stem}.json")
+                for p in sorted(cfg_dir.glob("*.json"))
+            ]
 
     core_records = []
     evidence_by_code = {}
     round_name = None
     adj_round = None
     adj_date = None
-    cfg_paths = sorted(cfg_dir.glob("*.json"))
     seen_codes = {}
-    for p in cfg_paths:
-        cid = p.stem
+    for cid, *_ in entries:
         code = cid.split("__")[0]
         if code in seen_codes:
             raise RuntimeError(f"Duplicate short code {code!r}: {seen_codes[code]} and {cid}")
         seen_codes[code] = cid
 
-    for p in cfg_paths:
-        cid = p.stem
+    for cid, p, g_path, m_path, a_path in entries:
         code = cid.split("__")[0]
         cfg = json.loads(p.read_text(encoding="utf-8"))
         if cfg.get("synthetic") is True:
             raise RuntimeError(f"Refusing to export synthetic config {cid}")
 
-        g_path = cod_dir / "gpt" / f"{cid}.json"
-        m_path = cod_dir / "gemini" / f"{cid}.json"
-        a_path = adj_dir / f"{cid}.json"
         if not (g_path.exists() and m_path.exists() and a_path.exists()):
             raise RuntimeError(f"Missing coding or adjudication for {cid}")
 
@@ -589,22 +648,42 @@ def write_explorer_bundle(
     configs_dir=None,
     codings_dir=None,
     adjudications_dir=None,
+    manifest_path=None,
+    root_dir=None,
+    path_overrides=None,
     stage_hook=None,
 ):
-    """Build and atomically swap explorer artefacts; any failure leaves output_dir untouched."""
-    out_dir = Path(output_dir) if output_dir is not None else STUDY
-    if ctx is None:
-        if schema_path is not None:
-            ctx = vd.Context(json.loads(Path(schema_path).read_text(encoding="utf-8")))
-        else:
-            ctx = vd.Context()
+    """Build and atomically swap explorer artefacts; any failure leaves output_dir untouched.
 
-    meta, core_records, evidence_by_code = build_records(
-        ctx,
-        configs_dir=configs_dir,
-        codings_dir=codings_dir,
-        adjudications_dir=adjudications_dir,
+    By default (when no explicit schema/directory overrides are given) loads inputs from the frozen
+    published release manifest so Phase B archival and fields-0.12 promotion never divert a 0.11
+    explorer rebuild onto active data/.
+    """
+    out_dir = Path(output_dir) if output_dir is not None else STUDY
+    explicit_dirs = any(x is not None for x in (configs_dir, codings_dir, adjudications_dir))
+    use_manifest = manifest_path is not None or (
+        ctx is None and schema_path is None and not explicit_dirs
     )
+    if use_manifest:
+        if schema_path is not None or explicit_dirs:
+            raise ValueError("cannot combine manifest_path with explicit schema_path or directory overrides")
+        mpath = Path(manifest_path) if manifest_path is not None else pd_mod.manifest_path_for(root_dir or STUDY)
+        manifest_ctx, entries = _manifest_entries(mpath, root_dir=root_dir, path_overrides=path_overrides)
+        if ctx is None:
+            ctx = manifest_ctx
+        meta, core_records, evidence_by_code = build_records(ctx, _entries=entries)
+    else:
+        if ctx is None:
+            if schema_path is not None:
+                ctx = vd.Context(json.loads(Path(schema_path).read_text(encoding="utf-8")))
+            else:
+                ctx = vd.Context()
+        meta, core_records, evidence_by_code = build_records(
+            ctx,
+            configs_dir=configs_dir,
+            codings_dir=codings_dir,
+            adjudications_dir=adjudications_dir,
+        )
     if not core_records:
         raise RuntimeError("Refusing to write explorer bundle with 0 configs")
     record_codes = [r["code"] for r in core_records]
@@ -700,6 +779,8 @@ def write_explorer_bundle(
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build offline Harness Quantification Explorer.")
+    ap.add_argument("--manifest", default=None, help="Frozen release manifest JSON (default when no dirs given)")
+    ap.add_argument("--root-dir", default=None, help="Study root directory for resolving manifest paths")
     ap.add_argument("--schema", default=None, help="Explicit codebook JSON path")
     ap.add_argument("--configs-dir", default=None, help="Explicit configs directory")
     ap.add_argument("--codings-dir", default=None, help="Explicit codings directory (contains gpt/ and gemini/)")
@@ -713,6 +794,8 @@ def main(argv=None):
         configs_dir=args.configs_dir,
         codings_dir=args.codings_dir,
         adjudications_dir=args.adjudications_dir,
+        manifest_path=args.manifest,
+        root_dir=args.root_dir,
     )
     meta = manifest["meta"]
     print(
