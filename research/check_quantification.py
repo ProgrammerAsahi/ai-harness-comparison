@@ -214,10 +214,10 @@ def check_explorer(dir_path, root):
 
 
 def check_published_release(study_dir: Path) -> list[str]:
-    """Read-only verification of the frozen 0.11 release manifest when present."""
+    """Read-only verification of the frozen 0.11 release manifest."""
     manifest_path = study_dir / "data" / "releases" / "adjudication-2-0.11.json"
     if not manifest_path.exists():
-        return []
+        return [f"Missing frozen release manifest: {manifest_path.relative_to(study_dir)}"]
     if str(study_dir) not in sys.path:
         sys.path.insert(0, str(study_dir))
     import published_dataset as pd_mod

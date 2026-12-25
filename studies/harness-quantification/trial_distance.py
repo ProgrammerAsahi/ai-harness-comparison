@@ -425,8 +425,8 @@ def compute(root=HERE, as_of=None, adjudication=None, schema=None, release_manif
     codings = latest_codings(root, as_of)
     if schema is not None:
         schema = resolve_schema(root, schema)
-    elif adjudication or as_of:
-        rounds = [adjudication, as_of] + sorted({rnd for rnd, _ in codings.values()})
+    elif adjudication or as_of or codings:
+        rounds = [r for r in (adjudication, as_of) if r] + sorted({rnd for rnd, _ in codings.values()})
         recs = adjudication_records(root, adjudication) if adjudication else None
         schema = schema_for_rounds(root, rounds, _recorded_versions(codings, recs))
     else:
@@ -519,12 +519,17 @@ def compute_release(manifest_path, root_dir=None, path_overrides=None, schema=No
 def round_schema(root, name, recorded, schema, registry=None):
     """Codebook to compare one round under: `schema` (the run's codebook) while the round may be replayed
     under it, else the newest registered frozen copy of a version the round was coded under, so that an
-    upgraded data/schema/fields.json is never applied to an archived round. Falls back to `schema` when no
-    frozen copy exists (the codebook column still names the recorded versions)."""
+    upgraded data/schema/fields.json is never silently applied to an archived round."""
     allowed = replay_versions([name], recorded)
     if not allowed or schema.get("schema_version") in allowed:
         return schema
-    return _frozen_from_registry(root, allowed, registry) or schema
+    frozen = _frozen_from_registry(root, allowed, registry)
+    if frozen is not None:
+        return frozen
+    raise ValueError(
+        f"round {name!r} was coded under {' or '.join(allowed)}, cannot silently compare under "
+        f"{schema.get('schema_version')!r} without a frozen codebook copy"
+    )
 
 
 def round_rows(res, root=None):

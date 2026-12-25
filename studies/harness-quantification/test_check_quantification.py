@@ -443,6 +443,11 @@ class PublishedReleaseCheckTest(unittest.TestCase):
             issues2 = cq.check_published_release(dst)
             self.assertTrue(issues2 and any("Frozen release manifest invalid" in x for x in issues2), issues2)
 
+            # Missing manifest itself must fail closed
+            manifest_p.unlink()
+            issues3 = cq.check_published_release(dst)
+            self.assertTrue(issues3 and any("Missing frozen release manifest" in x for x in issues3), issues3)
+
 
 if __name__ == "__main__":
     unittest.main()

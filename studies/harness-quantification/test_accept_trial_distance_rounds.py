@@ -375,7 +375,16 @@ class PhaseBLayout(unittest.TestCase):
     def test_default_run_on_empty_active_folders_has_no_adjudicated_variant(self):
         res = td.compute(self.root)
         self.assertNotIn("adjudicated", res["variants"])
-        self.assertEqual(res["schema"]["schema_version"], "fields-0.12")
+        self.assertEqual(res["schema"]["schema_version"], "fields-0.11")
+
+    def test_round_schema_raises_when_frozen_copy_missing(self):
+        s012 = td.load_json(self.root / "data" / "schema" / "fields.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            (troot / "data" / "schema").mkdir(parents=True)
+            shutil.copy2(self.root / "data" / "schema" / "fields.json", troot / "data" / "schema" / "fields.json")
+            with self.assertRaisesRegex(ValueError, "without a frozen codebook copy"):
+                td.round_schema(troot, "recode-2", ["fields-0.11"], s012)
 
     def test_round_rows_compare_archived_rounds_under_their_own_codebook(self):
         rows = td.round_rows(td.compute(self.root), self.root)

@@ -215,6 +215,8 @@ class AdjudicateGuardAndLintTests(unittest.TestCase):
                 shutil.move(str(root / "data" / "codings" / c), str(r2 / c))
                 (root / "data" / "codings" / c).mkdir(parents=True, exist_ok=True)
             shutil.copy2(root / "data" / "schema" / "fields.json", r2 / "fields-0.11.json")
+            # Upgrade active fields.json to fields-0.12 to test active-upgrade + empty-active archival together
+            shutil.copy2(root / "data" / "schema" / "fields-0.12.json", root / "data" / "schema" / "fields.json")
             a2 = root / "batches" / "adjudication-2" / "adjudications"
             a2.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(root / "data" / "adjudications"), str(a2))
@@ -225,11 +227,26 @@ class AdjudicateGuardAndLintTests(unittest.TestCase):
             self.assertEqual(adj.check_all(root), [])
             self.assertEqual(adj.lint_all(root), [])
 
+            # Inject a controlled L10 lint hit on an archived adjudication-2 record to prove lint_all scans it
+            target_a2 = None
+            for cand in sorted(a2.glob("*.json")):
+                obj = json.loads(cand.read_text(encoding="utf-8"))
+                if obj.get("fields"):
+                    target_a2 = (cand, obj)
+                    break
+            self.assertIsNotNone(target_a2)
+            cand_path, cand_obj = target_a2
+            first_fid = next(iter(cand_obj["fields"]))
+            cand_obj["fields"][first_fid]["settled_by"] = "third_reader"
+            cand_obj["fields"][first_fid]["picks"] = {"r1": "gpt", "r2": "gpt", "r3": "gemini"}
+            cand_path.write_text(json.dumps(cand_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            lint_hits = adj.lint_all(root)
+            self.assertTrue(any("LINT L10" in h and cand_path.stem in h for h in lint_hits), lint_hits)
+
             # Tamper one archived adjudication-2 file to prove check_all still scans all 52 archived records
-            sample = next(sorted(a2.glob("*.json")).__iter__())
-            sample.write_text("{broken json", encoding="utf-8")
+            cand_path.write_text("{broken json", encoding="utf-8")
             errs = adj.check_all(root)
-            self.assertTrue(any(sample.name in e and "invalid JSON" in e for e in errs), errs)
+            self.assertTrue(any(cand_path.name in e and "invalid JSON" in e for e in errs), errs)
 
     def test_lint_adjudication_catches_l9_and_l10(self):
         g = _minimal_coding("Z99__demo__cli-default")

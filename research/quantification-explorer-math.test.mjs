@@ -287,20 +287,25 @@ test('fields-0.12 candidate schema edit_contract and hard_stop in_distance=false
   assert.deepEqual(editContract.exclusive_values, ['shell_only']);
   assert.equal(hardStop.in_distance, false);
 
-  const makeRec = (code, editVal, hardVal) => {
+  const makeRec = (code, f01Val, editVal, hardVal) => {
     const fields = {};
     for (const f of s012.fields) {
       fields[f.id] = f.type === 'nominal'
-        ? { s: 'known', v: f.vocabulary[0].id }
+        ? { s: 'known', v: f.id === 'F01' ? f01Val : f.vocabulary[0].id }
         : { s: 'known', v: [f.vocabulary[0].id] };
     }
     fields.F10.f = { edit_contract: editVal };
     fields.F12.f = { hard_stop: hardVal };
     return { code, id: `${code}__demo`, product: code, closed: false, fields };
   };
-  const a = makeRec('Z01', ['search_replace_or_patch'], ['call_count']);
-  const b = makeRec('Z02', ['shell_only'], []);
-  const res = comparePair(a.fields, b.fields, s012, 0.75);
-  assert.equal(res.d_obs, 0);
-  assert.ok(Math.abs(res.coverage - 1) < 1e-12);
+  const aSame = makeRec('Z01', 'model_loop', ['search_replace_or_patch'], ['call_count']);
+  const bSame = makeRec('Z02', 'user_stepwise', ['search_replace_or_patch'], ['call_count']);
+  const bDiffFacets = makeRec('Z03', 'user_stepwise', ['shell_only'], []);
+  const resSame = comparePair(aSame.fields, bSame.fields, s012, 0.75);
+  const resDiff = comparePair(aSame.fields, bDiffFacets.fields, s012, 0.75);
+  assert.ok(resSame.d_obs > 0, 'main-field difference must produce non-zero distance');
+  assert.equal(resDiff.d_obs, resSame.d_obs);
+  assert.equal(resDiff.coverage, resSame.coverage);
+  assert.deepEqual(resDiff.bounds, resSame.bounds);
+  assert.ok(Math.abs(resSame.coverage - 1) < 1e-12);
 });
