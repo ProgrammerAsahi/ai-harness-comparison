@@ -10,12 +10,19 @@ Codings are validated first; invalid data stops the comparison.
 
   python3 studies/harness-quantification/compare_codings.py [--config ID ...] [--coders a,b] [--json]
   python3 studies/harness-quantification/compare_codings.py --fixtures     synthetic fixtures
+  python3 studies/harness-quantification/compare_codings.py --round recode-1 [--codings-dir DIR] [--schema PATH]
+
+--round keeps only codings whose internal round field equals the request (others are listed as
+excluded); --codings-dir reads an archived folder; --schema compares under another codebook. In
+these explicit modes an empty result exits non-zero, and facets are compared only where the schema
+declares them and the compared rounds actually recorded them.
 """
 import argparse
 import itertools
 import json
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 from validate_data import DATA, FIXTURES, Context, validate_tree
 
@@ -101,26 +108,135 @@ def _show(entry):
     return entry["status"]
 
 
-def compare_tree(root, ctx, configs=None, coders=None):
-    errors = validate_tree(root, ctx)
-    if errors:
-        return None, errors
-    by_config = defaultdict(dict)
-    for p in sorted((root / "codings").glob("*/*.json")):
-        rec = json.loads(p.read_text())
+FACET_OUTCOMES = ("agree", "differs", "one_unknown", "both_unknown")
+
+
+def resolve_codings_dir(root, round_name=None, codings_dir=None):
+    """The folder holding <coder>/<config>.json for a comparison, and whether it is the active tree.
+
+    An explicit codings_dir wins. With only round_name, the archived batches/<round>/ next to the
+    data root is used when it exists, else the active <root>/codings/ (whose files are then
+    filtered on their internal round field, so a stale active tree never passes for the round).
+    """
+    root = Path(root)
+    active = root / "codings"
+    if codings_dir is not None:
+        folder = Path(codings_dir)
+        if not folder.is_dir():
+            raise ValueError(f"codings directory does not exist: {folder}")
+        return folder, folder.resolve() == active.resolve()
+    if round_name is not None:
+        archived = root.parent / "batches" / round_name
+        if archived.is_dir():
+            return archived, False
+    return active, True
+
+
+def collected_facets(records):
+    """round -> {(field id, facet id)} that at least one coding of that round actually recorded."""
+    out = defaultdict(set)
+    for rec in records:
+        for fid, entry in (rec.get("fields") or {}).items():
+            if isinstance(entry, dict) and isinstance(entry.get("facets"), dict):
+                out[rec.get("round")].update((fid, fc) for fc in entry["facets"])
+    return out
+
+
+def masked_schema(schema, keep):
+    """A copy of schema whose facets are limited to the (field id, facet id) pairs in keep."""
+    fields = []
+    for f in schema["fields"]:
+        g = dict(f)
+        if "facets" in f:
+            g["facets"] = [fc for fc in f["facets"] if (f["id"], fc["id"]) in keep]
+        fields.append(g)
+    return {**schema, "fields": fields}
+
+
+def _well_formed(rec, schema):
+    """Why a coding read from an unvalidated folder cannot be compared, or None."""
+    if not isinstance(rec, dict) or not isinstance(rec.get("config_id"), str):
+        return "missing config_id"
+    if not isinstance(rec.get("coder"), dict) or not isinstance(rec["coder"].get("id"), str):
+        return "missing coder.id"
+    fields = rec.get("fields")
+    if not isinstance(fields, dict):
+        return "missing fields"
+    missing = [f["id"] for f in schema["fields"]
+               if not isinstance(fields.get(f["id"]), dict) or "status" not in fields[f["id"]]]
+    return f"fields without a status: {', '.join(missing)}" if missing else None
+
+
+def compare_tree(root, ctx, configs=None, coders=None, round_name=None, codings_dir=None, schema=None):
+    """Compare every config coded by two or more coders.
+
+    With no keyword beyond configs/coders this is the original behaviour: validate root, compare
+    root/codings/ under ctx.schema. round_name, codings_dir and schema make the comparison
+    explicit (see resolve_codings_dir): files whose internal round differs from round_name are
+    left out and listed in "excluded"; facets are compared only where the comparison schema
+    declares them and every compared round actually recorded them (so a sub-dimension an older
+    round never collected is not counted as both_unknown); and each pair also carries
+    facet_outcomes and main_value_differs.
+    """
+    explicit = round_name is not None or codings_dir is not None or schema is not None
+    try:
+        folder, active = resolve_codings_dir(root, round_name, codings_dir)
+    except ValueError as exc:
+        return None, [str(exc)]
+    if active:
+        errors = validate_tree(root, ctx)
+        if errors:
+            return None, errors
+    cmp_schema = schema if schema is not None else ctx.schema
+    by_config, excluded, loaded = defaultdict(dict), [], []
+    for p in sorted(folder.glob("*/*.json")):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            if not explicit:
+                raise
+            excluded.append({"file": f"{p.parent.name}/{p.name}", "reason": f"unreadable JSON ({exc})"})
+            continue
+        if explicit:
+            problem = _well_formed(rec, cmp_schema)
+            if problem:
+                excluded.append({"file": f"{p.parent.name}/{p.name}", "reason": problem})
+                continue
+            if round_name is not None and rec.get("round") != round_name:
+                excluded.append({"file": f"{p.parent.name}/{p.name}", "config_id": rec["config_id"],
+                                 "coder": rec["coder"]["id"], "reason": "round_mismatch",
+                                 "detail": f"internal round {rec.get('round')!r} != requested {round_name!r}"})
+                continue
         if configs and rec["config_id"] not in configs:
             continue
         if coders and rec["coder"]["id"] not in coders:
             continue
         by_config[rec["config_id"]][rec["coder"]["id"]] = rec
+        loaded.append(rec)
+    collected = collected_facets(loaded) if explicit else None
+    declared = {(f["id"], fc["id"]) for f in cmp_schema["fields"] for fc in f.get("facets", [])}
+    masked_out = set()
     pairs, per_field = [], defaultdict(lambda: {"compared": 0, "agree": 0, "status_differs": 0, "value_differs": 0,
                                                  "reason_differs": 0, "facet_compared": 0, "facet_differs": 0,
                                                  "cases": [], "proposals": []})
     for cid, recs in sorted(by_config.items()):
         for ca, cb in itertools.combinations(sorted(recs), 2):
-            result = compare_pair(ctx.schema, recs[ca], recs[cb])
-            pairs.append({"config_id": cid, "coders": [ca, cb],
-                          **{k: v for k, v in result.items() if k != "rows"}})
+            pair_schema = cmp_schema
+            if explicit:
+                keep = declared & collected[recs[ca].get("round")] & collected[recs[cb].get("round")]
+                masked_out |= declared - keep
+                pair_schema = masked_schema(cmp_schema, keep)
+            result = compare_pair(pair_schema, recs[ca], recs[cb])
+            pair = {"config_id": cid, "coders": [ca, cb], **{k: v for k, v in result.items() if k != "rows"}}
+            if explicit:
+                fo = {k: 0 for k in FACET_OUTCOMES}
+                for row in result["rows"]:
+                    for outcome in row.get("facets", {}).values():
+                        fo[outcome] += 1
+                pair["facet_outcomes"] = fo
+                pair["main_value_differs"] = (result["outcomes"].get("status_differs", 0)
+                                              + result["outcomes"].get("value_differs", 0))
+            pairs.append(pair)
             for row in result["rows"]:
                 fid, s = row["field"], per_field[row["field"]]
                 s["compared"] += 1
@@ -149,19 +265,29 @@ def compare_tree(root, ctx, configs=None, coders=None):
                                        cb: _show(recs[cb]["fields"][fid]), "outcome": "unknown_reason_differs"})
         for coder, rec in sorted(recs.items()):
             for fid, entry in rec["fields"].items():
-                for prop in entry.get("vocabulary_proposals", []):
+                for prop in (entry.get("vocabulary_proposals", []) if isinstance(entry, dict) else []):
                     per_field[fid]["proposals"].append({"config_id": cid, "coder": coder, **prop})
     fields_out = []
-    for f in ctx.schema["fields"]:
+    for f in cmp_schema["fields"]:
         s = per_field.get(f["id"])
         if not s:
             continue
         fields_out.append({"field": f["id"], "question": f["question"],
                            "agreement_rate": round(s["agree"] / s["compared"], 4) if s["compared"] else None, **s})
-    return {"pairs": pairs, "fields": fields_out,
-            "note": "Agreement counts equal statuses and equal values; both-unknown is counted as agreement on status "
-                    "but reported separately, because it carries no shared evidence (report §8.1). Facets are "
-                    "compared only where both coders know the value, and are counted apart from field agreement."}, []
+    out = {"pairs": pairs, "fields": fields_out,
+           "note": "Agreement counts equal statuses and equal values; both-unknown is counted as agreement on status "
+                   "but reported separately, because it carries no shared evidence (report §8.1). Facets are "
+                   "compared only where both coders know the value, and are counted apart from field agreement."}
+    if explicit:
+        out.update({
+            "round": round_name,
+            "codings_dir": str(folder),
+            "schema_version": cmp_schema.get("schema_version"),
+            "excluded": excluded,
+            "unpaired": sorted(cid for cid, recs in by_config.items() if len(recs) < 2),
+            "facets_not_compared": [f"{fid}.{fc}" for fid, fc in sorted(masked_out)],
+        })
+    return out, []
 
 
 def render_text(result):
@@ -202,16 +328,43 @@ def main(argv=None):
     ap.add_argument("--coders", help="comma-separated coder ids to compare")
     ap.add_argument("--fixtures", action="store_true", help="compare the synthetic fixtures instead of real data")
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
+    ap.add_argument("--round", help="compare only codings whose internal round is this one (archived "
+                                    "batches/<round>/ when it exists, else the active codings/)")
+    ap.add_argument("--codings-dir", help="read <coder>/<config>.json from this folder instead")
+    ap.add_argument("--schema", help="codebook JSON to compare under (default: data/schema/fields.json)")
     args = ap.parse_args(argv)
     root = FIXTURES if args.fixtures else DATA
     ctx = Context(synthetic=args.fixtures)
-    result, errors = compare_tree(root, ctx, args.config, args.coders.split(",") if args.coders else None)
+    schema = None
+    if args.schema:
+        try:
+            schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
+            if not isinstance(schema, dict) or not isinstance(schema.get("fields"), list):
+                raise ValueError("no 'fields' list")
+        except (OSError, ValueError) as exc:
+            print(f"Error: cannot read schema {args.schema}: {exc}", file=sys.stderr)
+            return 2
+    explicit = args.round is not None or args.codings_dir is not None
+    result, errors = compare_tree(root, ctx, args.config, args.coders.split(",") if args.coders else None,
+                                  round_name=args.round, codings_dir=args.codings_dir, schema=schema)
     if errors:
         print("Validation failed; fix these before comparing:", *errors, sep="\n")
         return 1
     if not result["pairs"]:
+        if explicit:
+            where = result.get("codings_dir")
+            print(f"Error: no configuration has a complete pair of codings in {where}"
+                  + (f" for round {args.round}" if args.round else "")
+                  + f" ({len(result.get('excluded', []))} file(s) excluded).", file=sys.stderr)
+            for e in result.get("excluded", []):
+                print(f"  excluded {e['file']}: {e['reason']}" + (f" ({e['detail']})" if "detail" in e else ""),
+                      file=sys.stderr)
+            return 1
         print("No configuration has two codings yet.")
         return 0
+    for e in result.get("excluded", []):
+        print(f"Warning: excluded {e['file']}: {e['reason']}" + (f" ({e['detail']})" if "detail" in e else ""),
+              file=sys.stderr)
     print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render_text(result))
     return 0
 
