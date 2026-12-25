@@ -18,10 +18,14 @@ import itertools
 import json
 import math
 import os
+import shutil
+import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
+import published_dataset as pd
 import structural_analysis as sa
 import trial_distance as td
 import validate_data as vd
@@ -123,6 +127,35 @@ def snapshot_tree(root):
 
 def digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+@contextmanager
+def archived_release():
+    """Copy the frozen inputs into a study tree laid out as after Phase B."""
+    overrides = {
+        "data/codings/": "batches/recode-2/",
+        "data/adjudications/": "batches/adjudication-2/adjudications/",
+        "data/schema/fields.json": "batches/recode-2/fields-0.11.json",
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for src, dst in (("data/configs", "data/configs"),
+                         ("data/codings/gpt", "batches/recode-2/gpt"),
+                         ("data/codings/gemini", "batches/recode-2/gemini"),
+                         ("data/adjudications", overrides["data/adjudications/"])):
+            shutil.copytree(HERE / src, root / dst)
+        manifest = pd.manifest_path_for().relative_to(HERE)
+        for src, dst in ((manifest, manifest),
+                         ("data/rounds/recode-2.json", "data/rounds/recode-2.json"),
+                         ("pilot/coding-card.md", "pilot/coding-card.md"),
+                         ("data/schema/fields.json", overrides["data/schema/fields.json"]),
+                         ("data/schema/fields-0.12.json", "data/schema/fields.json")):
+            target = root / dst
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(HERE / src, target)
+        for folder in ("data/codings", "data/adjudications"):
+            (root / folder).mkdir()
+        yield root, overrides
 
 
 # --------------------------------------------------------------------------------------
@@ -1011,6 +1044,36 @@ class RobustnessRealDataTests(unittest.TestCase):
     def test_missing_coding_is_an_error(self):
         with self.assertRaises(RuntimeError):
             sa.load_coder_disputes(HERE, [{"id": "Z99__none"}], self.schema)
+
+    def test_archived_release_matches_live_data_and_all_results(self):
+        with archived_release() as (root, overrides):
+            before = snapshot_tree(root)
+            schema, records = sa.load_adjudicated_dataset(root_dir=root, path_overrides=overrides)
+            self.assertEqual((schema, records), (self.schema, self.records))
+            self.assertEqual(sa.load_coder_disputes(None, records, schema, root_dir=root,
+                                                    path_overrides=overrides), self.disputes)
+            self.assertEqual(sa.run_analysis(root_dir=root, path_overrides=overrides, mc_draws=1), self.result)
+            self.assertEqual(snapshot_tree(root), before)
+
+    def test_archived_release_rejects_changed_or_missing_coding(self):
+        with archived_release() as (root, overrides):
+            coding = next((root / "batches/recode-2/gpt").glob("*.json"))
+            coding.write_bytes(coding.read_bytes() + b"\n")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                sa.run_analysis(root_dir=root, path_overrides=overrides, mc_draws=1)
+            coding.unlink()
+            with self.assertRaisesRegex(ValueError, rf"{coding.name}: cannot read file"):
+                sa.run_analysis(root_dir=root, path_overrides=overrides, mc_draws=1)
+
+    def test_archived_release_rejects_a_shortened_manifest(self):
+        with archived_release() as (root, overrides):
+            path = pd.manifest_path_for(root)
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest["configs"].pop()
+            manifest["counts"] = {"configs": 51, "codings": 102, "adjudications": 51}
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "counts of release"):
+                sa.run_analysis(root_dir=root, path_overrides=overrides, mc_draws=1)
 
     def test_coding_dispute_resampling_pinned(self):
         self.assertEqual(self.result["perturbations"]["coding_dispute_resampling"], {

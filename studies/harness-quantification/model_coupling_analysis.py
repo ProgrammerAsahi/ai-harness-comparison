@@ -296,8 +296,10 @@ def analyze_bipartite_configs(configs_path: Path):
     }
 
 
-def run_analysis(root: Path = HERE, repo_root: Path = ROOT, reference_draws: int = 200, reference_seed: int = 42):
-    schema, records = sa.load_adjudicated_dataset(root)
+def run_analysis(root: Path | None = None, repo_root: Path = ROOT, reference_draws: int = 200,
+                 reference_seed: int = 42, *, manifest_path=None, root_dir=None, path_overrides=None):
+    schema, records = sa.load_adjudicated_dataset(
+        root, manifest_path=manifest_path, root_dir=root_dir, path_overrides=path_overrides)
     fmap = {f["id"]: f for f in schema["fields"]}
     n = len(records)
 
