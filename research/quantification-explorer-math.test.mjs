@@ -248,3 +248,59 @@ test('includes_any hard constraint treats unresolved set members as unknown rath
   assert.equal(ev.failed.length, 0);
   assert.equal(ev.unknown.length, 1);
 });
+
+test('preset tri-state buckets on real 52-config core data are complete and deterministic', () => {
+  const coreText = fs.readFileSync(path.join(study, 'explorer-core.js'), 'utf8');
+  const payload = JSON.parse(coreText.replace(/^window\.__QUANT_CORE__=/, '').replace(/;\s*$/, ''));
+  assert.equal(payload.records.length, 52);
+  const cMap = new Map(SCENARIO_CONSTRAINTS.map(c => [c.id, c]));
+  for (const presetId of ['safe_repo', 'multi_agent_orch', 'unattended_bg']) {
+    const preset = SCENARIO_PRESETS.find(p => p.id === presetId);
+    assert.ok(preset, `missing preset ${presetId}`);
+    const cs = preset.constraints.map(id => cMap.get(id));
+    const buckets = { pass: [], unknown: [], fail: [] };
+    for (const r of payload.records) {
+      const ev = evaluateConstraints(r, cs);
+      buckets[ev.overall].push(r.code);
+    }
+    assert.equal(buckets.pass.length + buckets.unknown.length + buckets.fail.length, 52, presetId);
+    assert.ok(buckets.pass.length > 0, `${presetId} should have passing configs`);
+    assert.ok(buckets.fail.length > 0, `${presetId} should have failing configs`);
+    // Deterministic second pass yields identical bucket membership
+    const buckets2 = { pass: [], unknown: [], fail: [] };
+    for (const r of payload.records) buckets2[evaluateConstraints(r, cs).overall].push(r.code);
+    assert.deepEqual(buckets2, buckets, presetId);
+  }
+});
+
+test('fields-0.12 candidate schema edit_contract and hard_stop in_distance=false stay outside baseline distance', () => {
+  const s012 = JSON.parse(fs.readFileSync(path.join(study, 'data/schema/fields-0.12.json'), 'utf8'));
+  assert.equal(s012.schema_version, 'fields-0.12');
+  const f10 = s012.fields.find(f => f.id === 'F10');
+  const f12 = s012.fields.find(f => f.id === 'F12');
+  const editContract = f10.facets.find(fc => fc.id === 'edit_contract');
+  const hardStop = f12.facets.find(fc => fc.id === 'hard_stop');
+  assert.ok(editContract, 'F10.edit_contract missing in fields-0.12.json');
+  assert.equal(editContract.required, true);
+  assert.equal(editContract.known_only, true);
+  assert.equal(editContract.in_distance, false);
+  assert.deepEqual(editContract.exclusive_values, ['shell_only']);
+  assert.equal(hardStop.in_distance, false);
+
+  const makeRec = (code, editVal, hardVal) => {
+    const fields = {};
+    for (const f of s012.fields) {
+      fields[f.id] = f.type === 'nominal'
+        ? { s: 'known', v: f.vocabulary[0].id }
+        : { s: 'known', v: [f.vocabulary[0].id] };
+    }
+    fields.F10.f = { edit_contract: editVal };
+    fields.F12.f = { hard_stop: hardVal };
+    return { code, id: `${code}__demo`, product: code, closed: false, fields };
+  };
+  const a = makeRec('Z01', ['search_replace_or_patch'], ['call_count']);
+  const b = makeRec('Z02', ['shell_only'], []);
+  const res = comparePair(a.fields, b.fields, s012, 0.75);
+  assert.equal(res.d_obs, 0);
+  assert.ok(Math.abs(res.coverage - 1) < 1e-12);
+});

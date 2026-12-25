@@ -213,6 +213,21 @@ def check_explorer(dir_path, root):
     return issues, summary
 
 
+def check_published_release(study_dir: Path) -> list[str]:
+    """Read-only verification of the frozen 0.11 release manifest when present."""
+    manifest_path = study_dir / "data" / "releases" / "adjudication-2-0.11.json"
+    if not manifest_path.exists():
+        return []
+    if str(study_dir) not in sys.path:
+        sys.path.insert(0, str(study_dir))
+    import published_dataset as pd_mod
+    try:
+        pd_mod.load_published_release(manifest_path, root_dir=study_dir, verify_hashes=True)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return [f"Frozen release manifest invalid ({manifest_path.name}): {exc}"]
+    return []
+
+
 def main():
     page = (DIR / "index.html").read_text()
     markdown = (DIR / "report.md").read_text()
@@ -261,6 +276,8 @@ def main():
 
     explorer_issues, _ = check_explorer(DIR, ROOT)
     issues.extend(explorer_issues)
+
+    issues.extend(check_published_release(DIR))
 
     sys.path.insert(0, str(DIR))
     from calculate_examples import examples

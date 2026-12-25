@@ -178,6 +178,59 @@ class AdjudicateGuardAndLintTests(unittest.TestCase):
         # All 52 adjudication-2 records and 51 archived adjudication-1 records should have 0 L9/L10 findings.
         self.assertEqual(adj.lint_all(HERE), [])
 
+    def test_controlled_011_lint_becomes_012_hard_error(self):
+        cfg = _closed_config()
+        ctx011 = vd.Context(CTX.schema, synthetic=True)
+        rec011 = _minimal_coding("Z99__demo__cli-default")
+        rec011["fields"]["F01"].update({
+            "status": "known", "value": "model_loop", "unknown_reason": None,
+            "confidence": "medium", "value_note": "普通说明未加推断前缀",
+            "evidence": [{
+                "evidence_kind": "official_doc", "source_url": "https://example.com/docs",
+                "locator": "docs.md", "lines": "1-10", "retrieved_at": "2026-12-01", "note": "doc",
+            }],
+        })
+        self.assertEqual(vd.validate_coding(rec011, "Z99", ctx011, cfg), [])
+        lint_hits = vd.lint_coding(rec011, cfg, "Z99", ctx011)
+        self.assertTrue(any("LINT L1" in h for h in lint_hits), lint_hits)
+
+        s012 = json.loads((HERE / "data" / "schema" / "fields-0.12.json").read_text(encoding="utf-8"))
+        ctx012 = vd.Context(s012, synthetic=True)
+        rec012 = copy.deepcopy(rec011)
+        rec012["codebook_version"] = "fields-0.12"
+        rec012["fields"]["F10"]["facets"] = {"edit_contract": None}
+        errs012 = vd.validate_coding(rec012, "Z99", ctx012, cfg)
+        self.assertTrue(any("(L1)" in e for e in errs012), errs012)
+        self.assertTrue(any("(L2)" in e for e in errs012), errs012)
+
+    def test_lint_all_covers_archived_adjudication_2_plus_adjudication_1_when_active_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(HERE / "data", root / "data")
+            shutil.copytree(HERE / "batches", root / "batches")
+            # Simulate Phase B archival with empty active data/codings and data/adjudications
+            r2 = root / "batches" / "recode-2"
+            r2.mkdir(parents=True, exist_ok=True)
+            for c in ("gpt", "gemini"):
+                shutil.move(str(root / "data" / "codings" / c), str(r2 / c))
+                (root / "data" / "codings" / c).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / "data" / "schema" / "fields.json", r2 / "fields-0.11.json")
+            a2 = root / "batches" / "adjudication-2" / "adjudications"
+            a2.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(root / "data" / "adjudications"), str(a2))
+            (root / "data" / "adjudications").mkdir(parents=True, exist_ok=True)
+
+            self.assertEqual(len(list(a2.glob("*.json"))), 52)
+            self.assertEqual(len(list((root / "batches" / "adjudication-1" / "adjudications").glob("*.json"))), 51)
+            self.assertEqual(adj.check_all(root), [])
+            self.assertEqual(adj.lint_all(root), [])
+
+            # Tamper one archived adjudication-2 file to prove check_all still scans all 52 archived records
+            sample = next(sorted(a2.glob("*.json")).__iter__())
+            sample.write_text("{broken json", encoding="utf-8")
+            errs = adj.check_all(root)
+            self.assertTrue(any(sample.name in e and "invalid JSON" in e for e in errs), errs)
+
     def test_lint_adjudication_catches_l9_and_l10(self):
         g = _minimal_coding("Z99__demo__cli-default")
         m = _minimal_coding("Z99__demo__cli-default")

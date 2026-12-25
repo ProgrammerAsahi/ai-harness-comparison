@@ -416,5 +416,33 @@ class MainTest(unittest.TestCase):
         self.assertEqual(bool(code), bool(report["issues"]))
 
 
+class PublishedReleaseCheckTest(unittest.TestCase):
+    def test_live_release_manifest_passes(self):
+        self.assertIsNotNone(cq, f"import failed: {_import_error!r}")
+        self.assertEqual(cq.check_published_release(STUDY), [])
+
+    def test_tampered_manifest_hash_and_missing_file_reported(self):
+        import shutil
+        self.assertIsNotNone(cq, f"import failed: {_import_error!r}")
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp) / "study"
+            shutil.copytree(STUDY / "data", dst / "data")
+            shutil.copytree(STUDY / "pilot", dst / "pilot")
+            self.assertEqual(cq.check_published_release(dst), [])
+
+            manifest_p = dst / "data" / "releases" / "adjudication-2-0.11.json"
+            m = json.loads(manifest_p.read_text(encoding="utf-8"))
+            m["schema"]["sha256"] = "0" * 64
+            manifest_p.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            issues = cq.check_published_release(dst)
+            self.assertTrue(issues and any("Frozen release manifest invalid" in x for x in issues), issues)
+
+            # Restore valid manifest, delete one required coding file
+            shutil.copy2(STUDY / "data" / "releases" / "adjudication-2-0.11.json", manifest_p)
+            next(sorted((dst / "data" / "codings" / "gpt").glob("*.json")).__iter__()).unlink()
+            issues2 = cq.check_published_release(dst)
+            self.assertTrue(issues2 and any("Frozen release manifest invalid" in x for x in issues2), issues2)
+
+
 if __name__ == "__main__":
     unittest.main()
