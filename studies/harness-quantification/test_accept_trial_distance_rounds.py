@@ -277,5 +277,202 @@ class RealRecompute(unittest.TestCase):
         self.assertEqual(sum(counts), n)
 
 
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import trial_distance as td  # noqa: E402
+
+MANIFEST = Path("data") / "releases" / "adjudication-2-0.11.json"
+OVERRIDES = {"data/codings/": "batches/recode-2/",
+             "data/adjudications/": "batches/adjudication-2/adjudications/",
+             "data/schema/fields.json": "batches/recode-2/fields-0.11.json"}
+
+
+def make_phase_b_tree(dst):
+    """The study as it will look after Phase B: recode-2 and adjudication-2 archived, the active folders
+    empty, and data/schema/fields.json upgraded to the fields-0.12 candidate."""
+    copy_scripts(dst)
+    for name in ("data", "batches", "pilot"):
+        shutil.copytree(HERE / name, dst / name)
+    recode2 = dst / "batches" / "recode-2"
+    recode2.mkdir(parents=True, exist_ok=True)
+    codings = dst / "data" / "codings"
+    for coder in sorted(d.name for d in codings.iterdir() if d.is_dir()):
+        shutil.move(str(codings / coder), str(recode2 / coder))
+    shutil.copy2(dst / "data" / "schema" / "fields.json", recode2 / "fields-0.11.json")
+    adj2 = dst / "batches" / "adjudication-2" / "adjudications"
+    adj2.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(dst / "data" / "adjudications"), str(adj2))
+    (dst / "data" / "adjudications").mkdir()
+    shutil.copy2(dst / "data" / "schema" / "fields-0.12.json", dst / "data" / "schema" / "fields.json")
+
+
+def assert_same_pairs(case, want, got, variants):
+    case.assertEqual(want["ids"], got["ids"])
+    case.assertEqual(len(got["pairs"]), 1326)
+    for wp, gp in zip(want["pairs"], got["pairs"]):
+        case.assertEqual((wp["a"], wp["b"], wp["kind"]), (gp["a"], gp["b"], gp["kind"]))
+        for v in variants:
+            for g in td.GATE_COSTS:
+                w, x = wp[v, g], gp[v, g]
+                if w["d_obs"] is None or x["d_obs"] is None:
+                    case.assertEqual(w["d_obs"], x["d_obs"])
+                else:
+                    case.assertLess(abs(w["d_obs"] - x["d_obs"]), 1e-12)
+                case.assertLess(abs(w["coverage"] - x["coverage"]), 1e-12)
+                for i in (0, 1):
+                    case.assertLess(abs(w["bounds"][i] - x["bounds"][i]), 1e-12)
+                case.assertEqual(w["groups"], x["groups"])
+
+
+class PhaseBLayout(unittest.TestCase):
+    """Frozen-codebook replay on an isolated copy where fields.json is already fields-0.12."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name) / "study"
+        cls.root.mkdir()
+        make_phase_b_tree(cls.root)
+        cls.live2 = td.compute(HERE, adjudication="adjudication-2")
+        cls.manifest = cls.root / MANIFEST
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def release(self, **kw):
+        return td.compute_release(self.manifest, root_dir=self.root, **{"path_overrides": OVERRIDES, **kw})
+
+    def test_active_codebook_really_is_0_12(self):
+        self.assertEqual(td.load_json(self.root / "data" / "schema" / "fields.json")["schema_version"], "fields-0.12")
+        self.assertEqual(list((self.root / "data" / "adjudications").iterdir()), [])
+
+    def test_release_reproduces_live_adjudication_2(self):
+        res = self.release()
+        self.assertEqual(res["schema"]["schema_version"], "fields-0.11")
+        self.assertEqual(res["variants"], self.live2["variants"])
+        self.assertEqual(len(res["ids"]), 52)
+        assert_same_pairs(self, self.live2, res, self.live2["variants"])
+
+    def test_compute_with_release_manifest_argument(self):
+        res = td.compute(self.root, release_manifest=self.manifest, path_overrides=OVERRIDES)
+        assert_same_pairs(self, self.live2, res, ("adjudicated",))
+
+    def test_adjudication_2_replay_uses_frozen_0_11(self):
+        res = td.compute(self.root, adjudication="adjudication-2")
+        self.assertEqual(res["schema"]["schema_version"], "fields-0.11")
+        assert_same_pairs(self, self.live2, res, self.live2["variants"])
+
+    def test_adjudication_1_replay_keeps_historical_anchors(self):
+        res = td.compute(root=self.root, adjudication="adjudication-1")
+        self.assertNotEqual(res["schema"]["schema_version"], "fields-0.12")
+        self.assertEqual((len(res["ids"]), len(res["closed"] & set(res["ids"])), len(res["pairs"])), (52, 14, 1326))
+        out = td.summarize(res, root=self.root)
+        self.assertIn("configs 52 (closed 14), pairs 1326", out)
+        self.assertIn("Spearman all: adjudicated~opus 0.972, ~gpt 0.945, ~agreed 0.920", out)
+        assert_same_pairs(self, td.compute(HERE, adjudication="adjudication-1"), res, res["variants"])
+
+    def test_default_run_on_empty_active_folders_has_no_adjudicated_variant(self):
+        res = td.compute(self.root)
+        self.assertNotIn("adjudicated", res["variants"])
+        self.assertEqual(res["schema"]["schema_version"], "fields-0.12")
+
+    def test_round_rows_compare_archived_rounds_under_their_own_codebook(self):
+        rows = td.round_rows(td.compute(self.root), self.root)
+        by = {r["round"]: r for r in rows}
+        self.assertEqual(by["recode-2"]["codebooks"], ["fields-0.11"])
+        self.assertEqual(by["recode-2"]["compared_under"], "fields-0.11")
+        self.assertTrue(all(r["compared_under"] != "fields-0.12" for r in rows), rows)
+        live = {r["round"]: r for r in td.round_rows(self.live2, HERE)}
+        for name in ("recode-1", "recode-2"):
+            self.assertEqual(by[name]["configs"], live[name]["configs"])
+            self.assertLess(abs(by[name]["mean"] - live[name]["mean"]), 1e-12)
+
+    def test_missing_coding_is_refused(self):
+        p = next(iter(sorted((self.root / "batches" / "recode-2" / "gemini").glob("*.json"))))
+        held = p.with_suffix(".held")
+        p.rename(held)
+        try:
+            with self.assertRaises(ValueError):
+                self.release()
+        finally:
+            held.rename(p)
+
+    def test_changed_file_is_refused(self):
+        p = next(iter(sorted((self.root / "batches" / "adjudication-2" / "adjudications").glob("*.json"))))
+        data = p.read_bytes()
+        p.write_bytes(data + b"\n")
+        try:
+            with self.assertRaises(ValueError) as cm:
+                self.release()
+            self.assertIn("SHA-256", str(cm.exception))
+        finally:
+            p.write_bytes(data)
+
+    def test_mixing_active_and_archived_folders_is_refused(self):
+        partial = {k: v for k, v in OVERRIDES.items() if k != "data/adjudications/"}
+        with self.assertRaises(ValueError):
+            self.release(path_overrides=partial)
+        with self.assertRaises(ValueError):  # the active 0.12 codebook is not the frozen one
+            self.release(path_overrides={k: v for k, v in OVERRIDES.items() if k != "data/schema/fields.json"})
+
+    def test_explicit_schema_must_match_release(self):
+        with self.assertRaises(ValueError):
+            self.release(schema="fields-0.12")
+        self.assertEqual(self.release(schema="fields-0.11")["schema"]["schema_version"], "fields-0.11")
+
+    def test_replay_without_frozen_copy_is_refused_not_upgraded(self):
+        p = self.root / "batches" / "recode-2" / "fields-0.11.json"
+        held = p.with_suffix(".held")
+        p.rename(held)
+        try:
+            with self.assertRaises(ValueError):
+                td.compute(self.root, adjudication="adjudication-2")
+        finally:
+            held.rename(p)
+
+
+class SummarizeRoot(unittest.TestCase):
+    """summarize/round_rows read the tree the result came from, not the module's own folder."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name) / "legacy"
+        cls.root.mkdir()
+        build_synthetic(cls.root, with_recode_2=False, adj1_place="data", with_adj2=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def round_names(self, text):
+        lines = text.split("## inter-coder agreement by round\n", 1)[1].split("\n\n", 1)[0].splitlines()
+        return [line.split(" | ", 1)[0] for line in lines[1:]]
+
+    def test_summarize_reads_only_the_given_root(self):
+        res = td.compute(self.root)
+        for out in (td.summarize(res), td.summarize(res, root=self.root)):
+            self.assertEqual(self.round_names(out), ["batch-1", "recode-1"])
+        self.assertEqual([r["round"] for r in td.round_rows(res)], ["batch-1", "recode-1"])
+
+    def test_summarize_matches_subprocess_run(self):
+        res = td.compute(self.root)
+        self.assertEqual(td.summarize(res).strip(), run(self.root).stdout.strip())
+
+    def test_replay_refuses_upgraded_codebook_without_frozen_copy(self):
+        if SCHEMA["schema_version"] == "fields-0.12":
+            self.skipTest("the synthetic records already name the upgraded codebook")
+        upgraded = Path(self.tmp.name) / "upgraded"
+        shutil.copytree(self.root, upgraded)
+        shutil.copy2(HERE / "data" / "schema" / "fields-0.12.json", upgraded / "data" / "schema" / "fields.json")
+        with self.assertRaises(ValueError):
+            td.compute(upgraded, adjudication="adjudication-1")
+        shutil.copy2(self.root / "data" / "schema" / "fields.json", upgraded / "batches" / "recode-1" / "fields-0.11.json")
+        want, got = td.compute(self.root, adjudication="adjudication-1"), td.compute(upgraded, adjudication="adjudication-1")
+        self.assertEqual(got["schema"]["schema_version"], SCHEMA["schema_version"])
+        self.assertEqual(want["pairs"], got["pairs"])
+
+
 if __name__ == "__main__":
     unittest.main()

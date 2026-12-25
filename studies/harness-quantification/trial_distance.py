@@ -25,12 +25,20 @@ Rules (fixed before looking at results):
   (adjudicate.py): fields the coders agree on keep that reading, the others take the adjudicated one.
 """
 import argparse
+import copy
 import itertools
 import json
 import statistics
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+try:  # optional: trimmed temporary trees may lack the registry
+    import schema_registry as _sr
+except ImportError:  # pragma: no cover - exercised only in trimmed copies
+    _sr = None
 DATA = HERE / "data"
 KNOWN = ("known", "known_absent")
 GATE, DEPENDENTS = "F25", ("F26", "F27", "F28")
@@ -46,6 +54,86 @@ RELATED = [("A09", "A17", "Step Code derives from Pi"), ("A09", "D05", "the omo 
 
 def load_json(p):
     return json.loads(Path(p).read_text(encoding="utf-8"))
+
+
+# ---------- codebook selection ----------
+
+def _version_key(version):
+    try:
+        return _sr.parse_schema_version(version) if _sr is not None else (-1, -1)
+    except ValueError:
+        return (-1, -1)
+
+
+def _registry(root):
+    """schema_registry.load_registry(root), or None without the module or on a tree it cannot read."""
+    if _sr is None:
+        return None
+    try:
+        return _sr.load_registry(Path(root))
+    except ValueError:
+        return None
+
+
+def replay_versions(round_names, recorded=()):
+    """Codebook versions a replay of the named finished rounds may use: the ones they were coded or
+    adjudicated under (schema_registry.HISTORICAL_ROUNDS), the carried-forward scope record version, and
+    the versions the records themselves name (`recorded`)."""
+    out = []
+    for name in round_names:
+        if not name or _sr is None:
+            continue
+        out += _sr.HISTORICAL_ROUNDS.get(name, ())
+        if name in _sr.SCOPE_RECORD_ROUNDS:
+            out.append(_sr.SCOPE_RECORD_VERSION)
+    out += [v for v in recorded if isinstance(v, str)]
+    return tuple(dict.fromkeys(out))
+
+
+def _frozen_from_registry(root, allowed, registry=None):
+    """Newest released (active or archived, never candidate-only) codebook among `allowed`, or None."""
+    reg = registry if registry is not None else _registry(root)
+    if reg is None:
+        return None
+    for version in sorted(allowed, key=_version_key, reverse=True):
+        entry = reg.by_version.get(version)
+        if entry is not None and entry.is_released:
+            return copy.deepcopy(entry.schema)
+    return None
+
+
+def schema_for_rounds(root, round_names, recorded=(), active=None):
+    """Codebook to recompute finished rounds under, never a later upgrade of data/schema/fields.json.
+
+    The active codebook is kept while its version is one the rounds may be replayed under (so today's
+    results stay byte for byte); otherwise the newest registered frozen copy of an allowed version is used
+    (e.g. batches/recode-2/fields-0.11.json once fields.json moves on to fields-0.12). With nothing frozen
+    to fall back to, ValueError: a replay is never silently moved to another codebook."""
+    root = Path(root)
+    if active is None:
+        active = load_json(root / "data" / "schema" / "fields.json")
+    allowed = replay_versions(round_names, recorded)
+    if not allowed or active.get("schema_version") in allowed:
+        return active
+    frozen = _frozen_from_registry(root, allowed)
+    if frozen is not None:
+        return frozen
+    names = ", ".join(r for r in round_names if r)
+    raise ValueError(f"rounds {names} were frozen under {' or '.join(allowed)}, the active codebook is "
+                     f"{active.get('schema_version')!r}, and no frozen copy of those versions is registered")
+
+
+def resolve_schema(root, schema):
+    """An explicit codebook: a dict is used as given, a version string is looked up in the registry."""
+    if isinstance(schema, dict):
+        return copy.deepcopy(schema)
+    reg = _registry(root)
+    if reg is None:
+        active = load_json(Path(root) / "data" / "schema" / "fields.json")
+        if active.get("schema_version") == schema:
+            return active
+        raise ValueError(f"codebook {schema!r} requested, but no schema registry is available below {root}")
+    return reg.schema(schema)
 
 
 def archived_rounds(root=HERE):
@@ -208,15 +296,30 @@ def adjudication_as_of(root, recs):
     return max(named, key=order.index) if named else None
 
 
-def load_adjudications(root, codings, round_name=None):
+def _recorded_versions(codings, recs=None):
+    out = {r.get("codebook_version") for _, rec in codings.values() for r in rec.values()}
+    out |= {r.get("codebook_version") for r in (recs or {}).values()}
+    return tuple(sorted(v for v in out if isinstance(v, str)))
+
+
+def load_adjudications(root, codings, round_name=None, schema=None):
     """config_id -> adjudication record, or None unless every config with disagreements has a matching one.
-    With `round_name`, only that round's records are used (archived under batches/ or in data/adjudications)."""
+    With `round_name`, only that round's records are used (archived under batches/ or in data/adjudications),
+    and disagreements are found under that round's frozen codebook (schema_for_rounds) unless `schema`
+    (a codebook dict or version) is given."""
     from compare_codings import compare_pair
-    schema = load_json(root / "data" / "schema" / "fields.json")
+    root = Path(root)
     if round_name:
         recs = adjudication_records(root, round_name)
     else:
         recs = {p.stem: load_json(p) for p in (root / "data" / "adjudications").glob("*.json")}
+    if schema is not None:
+        schema = resolve_schema(root, schema)
+    elif round_name:
+        rounds = [round_name] + sorted({rnd for rnd, _ in codings.values()})
+        schema = schema_for_rounds(root, rounds, _recorded_versions(codings, recs))
+    else:
+        schema = load_json(root / "data" / "schema" / "fields.json")
     for cid, (_, rec) in codings.items():
         ca, cb = list(rec)[:2]
         rows = compare_pair(schema, rec[ca], rec[cb])["rows"]
@@ -297,22 +400,48 @@ def spearman(xs, ys):
     return num / den if den else None
 
 
-def compute(root=HERE, as_of=None, adjudication=None):
+def _is_closed(config):
+    return not any(e.get("evidence_kind") == "source_path" for e in config.get("evidence", []))
+
+
+def compute(root=HERE, as_of=None, adjudication=None, schema=None, release_manifest=None, path_overrides=None):
     """`as_of` limits codings to rounds up to the named one; `adjudication` names an adjudication round whose
-    records are loaded and whose referenced coding rounds select the codings (unless as_of is given)."""
+    records are loaded and whose referenced coding rounds select the codings (unless as_of is given).
+
+    Codebook: an explicit `schema` (dict or registered version) wins; with `as_of` or `adjudication` the
+    rounds are replayed under their own frozen codebook (schema_for_rounds), so a later fields.json does not
+    leak into them; otherwise data/schema/fields.json. `release_manifest` (with `path_overrides`) computes
+    from a frozen release instead of scanning folders: see compute_release."""
+    if release_manifest is not None:
+        if as_of is not None or adjudication is not None:
+            raise ValueError("release_manifest fixes its own rounds; do not combine it with as_of or adjudication")
+        return compute_release(release_manifest, root_dir=root if root is not HERE else None,
+                               path_overrides=path_overrides, schema=schema)
+    root = Path(root)
     if adjudication and as_of is None:
         as_of = adjudication_as_of(root, adjudication_records(root, adjudication))
         if as_of is None:
             raise ValueError(f"no adjudication records for round {adjudication!r}")
-    schema = load_json(root / "data" / "schema" / "fields.json")
     codings = latest_codings(root, as_of)
+    if schema is not None:
+        schema = resolve_schema(root, schema)
+    elif adjudication or as_of:
+        rounds = [adjudication, as_of] + sorted({rnd for rnd, _ in codings.values()})
+        recs = adjudication_records(root, adjudication) if adjudication else None
+        schema = schema_for_rounds(root, rounds, _recorded_versions(codings, recs))
+    else:
+        schema = load_json(root / "data" / "schema" / "fields.json")
     coders = common_coders(codings)
     configs = {p.stem: load_json(p) for p in (root / "data" / "configs").glob("*.json")}
-    closed = {c for c, r in configs.items() if not any(e.get("evidence_kind") == "source_path" for e in r.get("evidence", []))}
-    adj = load_adjudications(root, codings, adjudication)
+    closed = {c for c, r in configs.items() if _is_closed(r)}
+    adj = load_adjudications(root, codings, adjudication, schema=schema)
     if adjudication and adj is None:
         raise ValueError(f"adjudication round {adjudication!r} does not cover the codings up to {as_of!r}")
     variants = coders + ("agreed",) + (("adjudicated",) if adj is not None else ())
+    return _assemble(schema, codings, coders, configs, closed, adj, variants, as_of, root)
+
+
+def _assemble(schema, codings, coders, configs, closed, adj, variants, as_of, root):
     fields = {}
     for cid, (_, rec) in codings.items():
         ca, cb = list(rec)[:2]
@@ -330,19 +459,86 @@ def compute(root=HERE, as_of=None, adjudication=None):
                 row[v, g] = distance(fields[a, v], fields[b, v], schema, g)
         pairs.append(row)
     return {"schema": schema, "codings": codings, "coders": coders, "configs": configs,
-            "closed": closed, "ids": ids, "pairs": pairs, "variants": variants, "as_of": as_of}
+            "closed": closed, "ids": ids, "pairs": pairs, "variants": variants, "as_of": as_of,
+            "root": Path(root)}
 
 
-def round_rows(res, root=HERE):
-    """Inter-coder agreement per round, recomputed with compare_codings.compare_pair under the current codebook.
+def compute_release(manifest_path, root_dir=None, path_overrides=None, schema=None, verify_hashes=True):
+    """compute() on exactly the files a frozen release manifest lists (published_dataset), nothing scanned.
+
+    Every listed config must load with both coders and its adjudication, under the manifest's codebook,
+    with matching SHA-256; a missing, changed, extra or mixed-in file raises ValueError, and there is no
+    fallback to the active folders. `path_overrides` says where archived files are now, e.g.
+    {"data/codings/": "batches/recode-2/", "data/adjudications/": "batches/adjudication-2/adjudications/",
+     "data/schema/fields.json": "batches/recode-2/fields-0.11.json"}. An explicit `schema` must carry the
+    manifest's version."""
+    import published_dataset as pd
+    rel = pd.load_published_release(manifest_path, root_dir=root_dir, path_overrides=path_overrides,
+                                    verify_hashes=verify_hashes)
+    m, merged = rel["manifest"], rel["merged_records"]
+    if root_dir is None:
+        folder = Path(manifest_path).resolve().parent
+        root_dir = folder.parent.parent if (folder.parent.name, folder.name) == ("data", "releases") else HERE
+    frozen = rel["schema"]
+    if schema is not None:
+        schema = resolve_schema(root_dir, schema)
+        if schema.get("schema_version") != m["schema_version"]:
+            raise ValueError(f"release {m['release_id']} is frozen under {m['schema_version']}, "
+                             f"not {schema.get('schema_version')}")
+    else:
+        schema = frozen
+    coders = tuple(m["coders"])
+    listed = [row["config_id"] for row in m["configs"]]
+    expected = pd.RELEASES.get(m["release_id"], {}).get("counts", m["counts"])
+    if len(listed) != expected["configs"] or sorted(merged) != sorted(listed):
+        raise ValueError(f"release {m['release_id']}: {len(merged)} of {expected['configs']} configs loaded")
+    codings, configs, adj = {}, {}, {}
+    for cid in listed:
+        rec = merged[cid]
+        per_coder = {c: {**rec["codings"][c], "fields": {fid: copy.deepcopy(e["coders"][c])
+                                                          for fid, e in rec["fields"].items()}}
+                     for c in coders}
+        rounds = {r.get("round") for r in per_coder.values()}
+        if rounds != {m["round_id"]} or rec["adjudication"].get("round") != m["adjudication_id"]:
+            raise ValueError(f"release {m['release_id']}: {cid} mixes rounds {sorted(map(str, rounds))}")
+        versions = {r.get("codebook_version") for r in per_coder.values()} | {rec["adjudication"].get("codebook_version")}
+        if versions != {m["schema_version"]}:
+            raise ValueError(f"release {m['release_id']}: {cid} mixes codebooks {sorted(map(str, versions))}")
+        codings[cid] = (m["round_id"], per_coder)
+        configs[cid] = rec["config"]
+        adj[cid] = {**rec["adjudication"],
+                    "fields": {fid: e["adjudication"] for fid, e in rec["fields"].items() if e["adjudication"]}}
+    closed = {c for c, r in configs.items() if _is_closed(r)}
+    variants = coders + ("agreed", "adjudicated")
+    res = _assemble(schema, codings, coders, configs, closed, adj, variants, m["round_id"], root_dir)
+    res["release"] = {"release_id": m["release_id"], "adjudication_id": m["adjudication_id"],
+                      "schema_version": m["schema_version"]}
+    return res
+
+
+def round_schema(root, name, recorded, schema, registry=None):
+    """Codebook to compare one round under: `schema` (the run's codebook) while the round may be replayed
+    under it, else the newest registered frozen copy of a version the round was coded under, so that an
+    upgraded data/schema/fields.json is never applied to an archived round. Falls back to `schema` when no
+    frozen copy exists (the codebook column still names the recorded versions)."""
+    allowed = replay_versions([name], recorded)
+    if not allowed or schema.get("schema_version") in allowed:
+        return schema
+    return _frozen_from_registry(root, allowed, registry) or schema
+
+
+def round_rows(res, root=None):
+    """Inter-coder agreement per round, recomputed with compare_codings.compare_pair.
 
     One dict per round, in archived_rounds order and then data/codings (when non-empty, named after the
     round field of its first record). Codings whose round field differs from the round are skipped.
     Rates are fractions; closed and open are (mean or None, count); mean and agree_value_among_both_known
-    are None when nothing was compared."""
+    are None when nothing was compared. `codebooks` are the versions the round's records name;
+    `compared_under` is the codebook used (round_schema). `root` defaults to the run's own root."""
     from compare_codings import compare_pair
-    root = Path(root)
+    root = Path(root if root is not None else res.get("root", HERE))
     schema, closed = res["schema"], res["closed"]
+    registry = _registry(root)
     keep = set(rounds_up_to(root, res.get("as_of")))
     rounds = [(b.name, b) for b in archived_rounds(root) if b.name in keep]
     cur_dir = root / "data" / "codings"
@@ -359,6 +555,7 @@ def round_rows(res, root=HERE):
             continue
         ca, cb = coders[:2]
         rates, cl, op, av, bk, cbv = [], [], [], 0, 0, set()
+        pairs = []
         for p in sorted((base / ca).glob("*.json")):
             other = base / cb / p.name
             if not other.exists():
@@ -366,19 +563,24 @@ def round_rows(res, root=HERE):
             a, b = load_json(p), load_json(other)
             if a["round"] != name or b["round"] != name:
                 continue
-            r = compare_pair(schema, a, b)
+            pairs.append((p, a, b))
+        recorded = sorted({r.get("codebook_version") for _, a, b in pairs for r in (a, b)} - {None})
+        used = round_schema(root, name, recorded, schema, registry)
+        for p, a, b in pairs:
+            r = compare_pair(used, a, b)
             rates.append(r["agreement_rate"])
             (cl if p.stem in closed else op).append(r["agreement_rate"])
             av += r["outcomes"].get("agree_value", 0)
             bk += r["both_known"]
             cbv.add(a["codebook_version"])
-        rows.append({"round": name, "codebooks": sorted(cbv), "configs": len(rates), "mean": mean(rates),
+        rows.append({"round": name, "codebooks": sorted(cbv), "compared_under": used.get("schema_version"),
+                     "configs": len(rates), "mean": mean(rates),
                      "closed": (mean(cl), len(cl)), "open": (mean(op), len(op)),
                      "agree_value_among_both_known": av / bk if bk else None})
     return rows
 
 
-def round_agreement(res, root=HERE):
+def round_agreement(res, root=None):
     """round_rows laid out as a table."""
     pct = lambda x: "-" if x is None else f"{100 * x:.1f}%"
     m = lambda g: f"{pct(g[0])} ({g[1]})"
@@ -388,13 +590,15 @@ def round_agreement(res, root=HERE):
     return "\n".join(out)
 
 
-def summarize(res):
+def summarize(res, root=None):
+    """Summary tables; the round table reads `root`, by default the folder `res` was computed from."""
     pairs, ids, closed, configs = res["pairs"], res["ids"], res["closed"], res["configs"]
     variants = res["variants"]
     coders = res.get("coders", CODERS)
     name = lambda c: f"{c[:3]} {configs[c]['product']}"
     pct = lambda x: f"{100 * x:.1f}%"
-    out = ["## inter-coder agreement by round", round_agreement(res), ""]
+    root = Path(root if root is not None else res.get("root", HERE))
+    out = ["## inter-coder agreement by round", round_agreement(res, root), ""]
     out.append(f"configs {len(ids)} (closed {len(closed & set(ids))}), pairs {len(pairs)}")
     rounds = {}
     for cid, (rnd, rec) in res["codings"].items():
