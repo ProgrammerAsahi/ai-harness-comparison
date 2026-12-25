@@ -370,6 +370,9 @@ def build_release_manifest(root_dir=HERE, release_id=RELEASE_ID, path_overrides=
     root, spec = Path(root_dir), RELEASES[release_id]
     sr.admit_round_schema("published_release", spec["round_id"], spec["schema_version"], sr.load_registry(root))
     overrides = dict(path_overrides or {})
+    for old, new in overrides.items():
+        if not _is_inside(old) or not _is_inside(new):
+            raise ValueError(f"path_overrides: {old!r} -> {new!r} must be relative paths inside the study folder")
 
     def ref(default_path):
         actual = _relocate(default_path, overrides) if overrides else default_path

@@ -139,6 +139,10 @@ class PhaseBArchivalRehearsalTests(unittest.TestCase):
             live_manifest = json.loads((STUDY / "explorer-manifest.json").read_text(encoding="utf-8"))
 
             # 1. Regenerating the 0.11 release manifest from archived paths succeeds & verifies hashes
+            with self.assertRaisesRegex(ValueError, "path_overrides"):
+                pd_mod.build_release_manifest(
+                    root_dir=arch, path_overrides={**overrides, "unused/key": "../escape"}
+                )
             rebuilt = pd_mod.build_release_manifest(root_dir=arch, path_overrides=overrides)
             self.assertEqual(rebuilt["schema"]["path"], "batches/recode-2/fields-0.11.json")
             self.assertEqual(rebuilt["schema_version"], "fields-0.11")
