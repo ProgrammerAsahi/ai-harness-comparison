@@ -22,8 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import adjudicate as adj  # noqa: E402
 import compare_codings as cc  # noqa: E402
+import published_dataset as pd  # noqa: E402
 import trial_distance as td  # noqa: E402
 import validate_data as vd  # noqa: E402
 
@@ -33,6 +33,7 @@ DEPENDENTS = td.DEPENDENTS
 DEFAULT_GATE = 0.75
 F25_QUARTER_GATE = "f25_quarter_gate"
 GATE_MODES = (None, F25_QUARTER_GATE)
+PUBLISHED_RELEASE_ID = "adjudication-2-0.11"
 DISPUTE_ROUND = "recode-2"
 DISPUTE_CODERS = ("gpt", "gemini")
 DISPUTE_OUTCOMES = ("value_differs", "status_differs")
@@ -41,35 +42,43 @@ RELATED_MAP = {(a, b): why for a, b, why in td.RELATED}
 RELATED_MAP.update({(b, a): why for a, b, why in td.RELATED})
 
 
-def load_adjudicated_dataset(root: Path = HERE):
-    """Load the 52 real adjudication-2 merged configs with full fields & facets."""
-    schema = json.loads((root / "data" / "schema" / "fields.json").read_text(encoding="utf-8"))
-    cfg_dir = root / "data" / "configs"
-    cod_dir = root / "data" / "codings"
-    adj_dir = root / "data" / "adjudications"
+def _load_release(root, manifest_path, root_dir, path_overrides):
+    root_dir = root if root_dir is None else root_dir
+    if manifest_path is None:
+        manifest_path = pd.manifest_path_for(HERE if root_dir is None else root_dir, release_id=PUBLISHED_RELEASE_ID)
+    release = pd.load_published_release(manifest_path, root_dir=root_dir, path_overrides=path_overrides)
+    if release["manifest"]["release_id"] != PUBLISHED_RELEASE_ID:
+        raise ValueError(f"analysis requires the frozen release {PUBLISHED_RELEASE_ID}")
+    return release
 
+
+def _analysis_records(release):
     records = []
-    for p in sorted(cfg_dir.glob("*.json")):
-        cid = p.stem
-        code = cid.split("__")[0]
-        cfg = json.loads(p.read_text(encoding="utf-8"))
-        if cfg.get("synthetic") is True:
-            raise RuntimeError(f"Refusing synthetic config {cid}")
-        g = json.loads((cod_dir / "gpt" / f"{cid}.json").read_text(encoding="utf-8"))
-        m = json.loads((cod_dir / "gemini" / f"{cid}.json").read_text(encoding="utf-8"))
-        ad = json.loads((adj_dir / f"{cid}.json").read_text(encoding="utf-8"))
-        merged = adj.merged_fields(g, ad, pair={"gpt": g, "gemini": m})
+    for cid, record in release["merged_records"].items():
+        code = record["short_code"]
+        cfg = record["config"]
+        fields = {}
+        for fid, entry in record["fields"].items():
+            fields[fid] = {"status": entry["status"], "value": entry["value"]}
+            if entry["facets"] is not None:
+                fields[fid]["facets"] = entry["facets"]
         records.append({
             "id": cid,
             "code": code,
             "cat": code[0],
-            "product": cfg.get("product", code),
+            "product": record["product_name"],
             "closed": vd.is_closed_config(cfg),
             "closed_core": vd.is_closed_core_config(cfg),
-            "known_count": sum(1 for v in merged.values() if v["status"] in KNOWN),
-            "fields": merged,
+            "known_count": sum(1 for v in fields.values() if v["status"] in KNOWN),
+            "fields": fields,
         })
-    return schema, records
+    return records
+
+
+def load_adjudicated_dataset(root: Path | None = None, *, manifest_path=None, root_dir=None, path_overrides=None):
+    """Load the frozen 52-config schema and merged fields with facets. `root` is the legacy study path."""
+    release = _load_release(root, manifest_path, root_dir, path_overrides)
+    return release["schema"], _analysis_records(release)
 
 
 def _set_jaccard_diff(a, b):
@@ -79,7 +88,7 @@ def _set_jaccard_diff(a, b):
 
 
 def field_diff_with_facets(field, x, y, facet_mode=None):
-    """Return (diff, is_known) for one field, optionally blending focus facets within field budget."""
+    """Return a scalar difference or None, optionally blending focus facets within the field budget."""
     if x["status"] not in KNOWN or y["status"] not in KNOWN:
         return None
     base = td.field_diff(field, x, y)
@@ -486,24 +495,35 @@ def partition_labels(dist, k=ROBUSTNESS_K):
     return cut_upgma(n, upgma_clustering(dist)[0], min(k, n))[0]
 
 
-def load_coder_disputes(root, records, schema, round_name=DISPUTE_ROUND):
-    """Main fields on which the two raw codings of a round differ in status or value (facets ignored)."""
-    codings = td.codings_for_round(round_name, root)
-    ca, cb = DISPUTE_CODERS
+def load_coder_disputes(root, records, schema, round_name=DISPUTE_ROUND, *,
+                        manifest_path=None, root_dir=None, path_overrides=None):
+    """Find main-field disputes using both raw codings from the verified release."""
+    release = _load_release(root, manifest_path, root_dir, path_overrides)
+    if round_name != release["manifest"]["round_id"] or schema != release["schema"]:
+        raise ValueError("dispute analysis requires the frozen round and codebook")
+    return _coder_disputes(release, records)
+
+
+def _coder_disputes(release, records):
+    manifest = release["manifest"]
+    ca, cb = manifest["coders"]
+    merged = release["merged_records"]
     disputes = []
     for idx, r in enumerate(records):
-        pair = codings.get(r["id"], {})
-        if ca not in pair or cb not in pair:
-            raise RuntimeError(f"{r['id']}: missing {ca}/{cb} coding of {round_name}")
-        for f in schema["fields"]:
-            a, b = pair[ca]["fields"][f["id"]], pair[cb]["fields"][f["id"]]
+        if r["id"] not in merged:
+            raise RuntimeError(f"{r['id']}: missing {ca}/{cb} coding of {manifest['round_id']}")
+        fields = merged[r["id"]]["fields"]
+        for f in release["schema"]["fields"]:
+            pair = fields[f["id"]]["coders"]
+            a, b = pair[ca], pair[cb]
             outcome = cc.compare_entry(f, a, b)["outcome"]
             if outcome in DISPUTE_OUTCOMES:
                 disputes.append({"index": idx, "field": f["id"], "outcome": outcome, "a": a, "b": b})
     return disputes
 
 
-def coding_dispute_resampling(records, schema, disputes, n_draws=200, seed=42, k=ROBUSTNESS_K):
+def coding_dispute_resampling(records, schema, disputes, n_draws=200, seed=42, k=ROBUSTNESS_K, *,
+                               round_name=DISPUTE_ROUND, coders=DISPUTE_CODERS):
     """Monte Carlo over coding error: every disputed field independently takes coder A's or coder B's raw
     entry with probability 1/2; undisputed fields keep the adjudicated reading. Each draw is compared
     with the adjudicated baseline."""
@@ -531,8 +551,8 @@ def coding_dispute_resampling(records, schema, disputes, n_draws=200, seed=42, k
         aris.append(adjusted_rand_index(base_labels, partition_labels(dist, k)))
     outcomes = Counter(d["outcome"] for d in disputes)
     return {
-        "round": DISPUTE_ROUND,
-        "coders": list(DISPUTE_CODERS),
+        "round": round_name,
+        "coders": list(coders),
         "draws": n_draws,
         "seed": seed,
         "disputed_field_count": len(disputes),
@@ -651,9 +671,12 @@ def category_visibility_control(records, dist, cov, category="B"):
     return out
 
 
-def run_analysis(root: Path = HERE, mc_draws: int = 1000, seed: int = 20261218,
-                 coding_draws: int = 200, mask_draws: int = 100, robustness_seed: int = 42):
-    schema, records = load_adjudicated_dataset(root)
+def run_analysis(root: Path | None = None, mc_draws: int = 1000, seed: int = 20261218,
+                 coding_draws: int = 200, mask_draws: int = 100, robustness_seed: int = 42, *,
+                 manifest_path=None, root_dir=None, path_overrides=None):
+    release = _load_release(root, manifest_path, root_dir, path_overrides)
+    manifest = release["manifest"]
+    schema, records = release["schema"], _analysis_records(release)
     n = len(records)
     dist, cov, bmin, bmax = build_distance_matrix(records, schema)
     base_vec = upper_triangle(dist)
@@ -1038,7 +1061,8 @@ def run_analysis(root: Path = HERE, mc_draws: int = 1000, seed: int = 20261218,
             "gate_cost": gate_summary,
             "unknown_bounds": bounds_summary,
             "coding_dispute_resampling": coding_dispute_resampling(
-                records, schema, load_coder_disputes(root, records, schema), coding_draws, robustness_seed),
+                records, schema, _coder_disputes(release, records), coding_draws, robustness_seed,
+                round_name=manifest["round_id"], coders=manifest["coders"]),
         },
         "missingness_controls": {
             "closed_mask_transplant": closed_mask_transplant(records, schema, mask_draws, robustness_seed),

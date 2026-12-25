@@ -11,6 +11,8 @@ from pathlib import Path
 from unittest import mock
 
 import model_coupling_analysis as mca
+import published_dataset as pd
+from test_structural_analysis import archived_release, snapshot_tree
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -438,6 +440,20 @@ class RealDataRobustnessTests(unittest.TestCase):
     def test_no_write_side_effects_and_deterministic(self):
         self.assertEqual(self.before, self.after)
         self.assertEqual(mca.run_analysis(HERE, ROOT), self.result)
+
+    def test_archived_release_matches_all_live_results(self):
+        with archived_release() as (root, overrides):
+            before = snapshot_tree(root)
+            result = mca.run_analysis(manifest_path=pd.manifest_path_for(root), path_overrides=overrides)
+            self.assertEqual(result, self.result)
+            self.assertEqual(snapshot_tree(root), before)
+
+    def test_archived_release_rejects_missing_adjudication(self):
+        with archived_release() as (root, overrides):
+            decision = next((root / "batches/adjudication-2/adjudications").glob("*.json"))
+            decision.unlink()
+            with self.assertRaisesRegex(ValueError, rf"{decision.name}: cannot read file"):
+                mca.run_analysis(root_dir=root, path_overrides=overrides)
 
     def test_random_reference_pinned(self):
         sd = self.result["subspace_decoupling"]
